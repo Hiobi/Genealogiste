@@ -408,7 +408,8 @@ Non ouverts : **AD27** (formulaire « Plans cadastraux » relevé, mais ses 44 p
 comme images : le filtre d'images en ligne du plugin n'en rend aucun ; type de média à étudier) ; les autres
 services Mnesys n'exposent pas de formulaire de cadastre sur leur page des fonds. Matricules d'**AD14** : le
 formulaire indexe chaque fiche individuelle par le nom du soldat ; sans nom envoyé, la recherche ne ferait que
-feuilleter des centaines de fiches : non ouvert, en attente d'une décision.
+feuilleter des centaines de fiches. Non ouvert, par décision du mainteneur (2026-11-28) : aucun nom n'est
+envoyé à ce formulaire.
 
 Depuis #380, ces relevés AD59 sont suivis : `make veille-ad59` (étape réseau explicite du mainteneur, hors
 `make test`, aucun outil MCP) signale la dérive des douze formulaires de recherche, les fils du forum des ajouts
