@@ -4,10 +4,13 @@ import json
 import os
 import secrets
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
+import httpx
 from genealogiste_mcp.gramps.client import GrampsClient
+from genealogiste_mcp.gramps.mapping import GENDER
 from verifier_codex import ROOT, verifier
 
 
@@ -51,16 +54,19 @@ def scenario(appeler, client, api, password):
     assert len(avant["Person"]) == outil("arbre_info")["personnes"] == 8
     vivant = outil("matchid_recherche", {"personne": "I9", "nom": "MARTIN", "prenom": "Lucas"})
     assert "refus" in vivant and "vivant" in json.dumps(vivant).lower()
+    personne = next(h for h, obj in avant["Person"].items() if obj["gramps_id"] == "I1")
+    assert avant["Person"][personne]["gender"] == GENDER["M"]
     obsolete = proposer("U")
     concurrent = proposer("F")
     intact()
     accord = outil("arbre_appliquer", {"jeton": concurrent["jeton"]}, avant=intact)
     assert "erreur" not in accord, accord
     apres = etat()
-    assert apres != avant
+    assert apres["Person"][personne]["gender"] == GENDER["F"]
     avant = apres
     conflit = outil("arbre_appliquer", {"jeton": obsolete["jeton"]}, avant=intact)
     assert "conflit" in conflit["erreur"].lower(), conflit
+    # La comparaison complète inclut la valeur F acceptée pour I1.
     intact()
     return {"gramps_webapi": api, "resultat": "OK"}
 
@@ -87,16 +93,27 @@ def main():
                     user, password, "--role", "3", capture_output=True)
         except subprocess.CalledProcessError:
             raise RuntimeError("Échec de la création du compte Editor jetable.") from None
-        client = GrampsClient(url, user, password)
+        client = GrampsClient(url, user, password, transport=httpx.HTTPTransport(trust_env=False))
+        # Le fournisseur de test et Gramps écoutent uniquement sur la boucle locale.
+        bypass = ",".join(filter(None, (os.environ.get("NO_PROXY"), os.environ.get("no_proxy"),
+                                        "127.0.0.1", "localhost", "::1")))
+        os.environ.update(NO_PROXY=bypass, no_proxy=bypass)
         api = client.request("GET", "/metadata/").json()["gramps_webapi"]["version"]
         assert api == image["api"]
         with tempfile.TemporaryDirectory(prefix=projet) as dossier:
             verifier(Path(dossier), environnement_mcp={"GENEALOGISTE_BACKEND": "gramps",
                      "GENEALOGISTE_GRAMPS_URL": url, "GENEALOGISTE_GRAMPS_USER": user,
-                     "GENEALOGISTE_GRAMPS_PASSWORD": password, "GENEALOGISTE_GRAMPS_TTL": "0"},
+                     "GENEALOGISTE_GRAMPS_PASSWORD": password, "GENEALOGISTE_GRAMPS_TTL": "0",
+                     "NO_PROXY": bypass, "no_proxy": bypass},
                      parcours=lambda outil: scenario(outil, client, api, password))
     finally:
-        compose("down", "-v")
+        erreur = sys.exception()
+        try:
+            compose("down", "-v")
+        except (OSError, subprocess.SubprocessError) as nettoyage:
+            if erreur is None:
+                raise
+            erreur.add_note(f"Le nettoyage du projet {projet} a aussi échoué : {nettoyage}")
 
 
 if __name__ == "__main__":

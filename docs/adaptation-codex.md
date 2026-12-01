@@ -218,6 +218,6 @@ seconde connexion à l’API confirme que le refus laisse l’arbre vide, puis q
 huit personnes de la fixture. Deux propositions modifient ensuite la même personne. Après application
 de la seconde, la première est refusée pour conflit et l’état du serveur reste identique.
 Le client vérifie aussi la présentation du diff dans le chat, le blocage de la recherche externe d’une
-personne vivante et l’absence du mot de passe éphémère dans les résultats MCP. Cette exécution couvre
+personne vivante et l’absence du mot de passe éphémère dans les résultats MCP renvoyés au scénario par ces douze appels. Cette exécution couvre
 l’image épinglée et des réponses d’approbation automatisées. La matrice du moteur se lance séparément
 avec `make test-gramps-matrice`.
