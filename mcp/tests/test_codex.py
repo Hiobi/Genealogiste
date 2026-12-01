@@ -94,14 +94,18 @@ def test_profil_resout_liens_symboliques(tmp_path):
     ("codex-cli 0.169.0", True),
     ("codex-cli 0.169.3", True),
     ("codex-cli 0.165.9", False),
+    ("codex-cli 0.172.0", True),
     ("codex-cli 0.170.0", False),
+    ("codex-cli 0.171.0", False),
+    ("codex-cli 0.172.1", False),
+    ("codex-cli 0.173.0", False),
     ("codex-cli 1.0.0", False),
     ("codex-cli 0.169.0-alpha.1", False),
     ("autre 0.169.0", False),
     ("", False),
 ])
 def test_recette_codex_plage_de_versions(monkeypatch, texte, attendu):
-    """La recette native refuse une version de Codex CLI qui n'a pas été exécutée (#224)."""
+    """La recette native refuse une version de Codex CLI hors de la plage acceptée."""
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     spec_v = importlib.util.spec_from_file_location("verifier_codex", ROOT / "scripts/verifier_codex.py")
     verifier = importlib.util.module_from_spec(spec_v)

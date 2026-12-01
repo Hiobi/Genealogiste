@@ -1,4 +1,4 @@
-"""Recette native Codex CLI 0.166 à 0.169 : fournisseur déterministe local, aucune clé API.
+"""Recette native Codex CLI 0.166 à 0.169 et 0.172.0 : fournisseur local, aucune clé API.
 
 Lance le vrai app-server et le vrai MCP sur une famille fictive. Simule les réponses du client aux
 approbations natives ; ne démontre pas qu'une personne a cliqué dans l'interface desktop.
@@ -22,11 +22,11 @@ from pathlib import Path
 
 from configurer_codex import ROOT, profil
 
-# Plage acceptée : du minimum conçu (0.166.0) à la dernière série exécutée (0.169.x), bornes du
-# protocole app-server expérimental. Élargir seulement après une exécution réelle consignée.
+# Conserver la plage historique et n'ajouter que la version récente réellement exécutée.
 VERSION_MIN = (0, 166, 0)
 VERSION_MAX = (0, 170, 0)  # exclue
-PLAGE = "codex-cli >= 0.166.0, < 0.170.0"
+VERSIONS_SUPPLEMENTAIRES = {(0, 172, 0)}
+PLAGE = "codex-cli >= 0.166.0, < 0.170.0 ou 0.172.0"
 
 
 def version_codex(texte: str) -> tuple[int, ...] | None:
@@ -40,7 +40,7 @@ def version_codex(texte: str) -> tuple[int, ...] | None:
 
 def version_acceptee(texte: str) -> bool:
     version = version_codex(texte)
-    return version is not None and VERSION_MIN <= version < VERSION_MAX
+    return version is not None and (VERSION_MIN <= version < VERSION_MAX or version in VERSIONS_SUPPLEMENTAIRES)
 
 
 def verifier_catalogue(client, thread):

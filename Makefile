@@ -18,7 +18,7 @@ test-aleatoire: ## Tests en ordre aléatoire (graine affichée ; rejouer avec SE
 	echo "Ordre aléatoire, graine $$graine (rejouer : make test-aleatoire SEED=$$graine)"; \
 	$(UV) run pytest --random-order-seed=$$graine
 
-test-codex: ## Recette native Codex CLI 0.166 à 0.169, fournisseur local et données fictives
+test-codex: ## Recette native Codex CLI 0.166 à 0.169 et 0.172.0, fournisseur local et données fictives
 	python3 scripts/verifier_codex.py
 
 # Image : GRAMPSWEB_IMAGE (défaut : l'image épinglée de docker-compose.test.yml) ; GRAMPSWEB_API = version d'API

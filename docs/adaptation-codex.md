@@ -5,7 +5,7 @@ les parcours `genealogiste` et `genealogiste-verifier`. Les commandes slash et l
 propres à Claude ; leur syntaxe ne s’applique pas à Codex.
 La [matrice de compatibilité](matrice-codex.md) détaille les équivalences documentées et les parcours encore à vérifier.
 
-**Surface validée : Codex CLI 0.166 à 0.169 (dernière exécution : 0.169.0), app-server local en stdio, backend fichier, données fictives.**
+**Surface validée : Codex CLI 0.169.0 et 0.172.0, app-server local en stdio, backend fichier, données fictives.**
 L’app-server est une interface expérimentale. La recette contrôle le vrai moteur d’approbation et simule
 les réponses du client ; elle ne constitue pas une validation visuelle du bouton dans Codex desktop.
 Codex Cloud, ChatGPT Work et les autres versions ne sont pas couverts par cette recette.
@@ -137,10 +137,10 @@ make lint
 make test-codex
 ```
 
-`make test-codex` requiert uv et Codex CLI dans la plage `>= 0.166.0, < 0.170.0` (constantes
-`VERSION_MIN`/`VERSION_MAX` de `scripts/verifier_codex.py`) ; toute autre version est refusée avant
-le moindre appel. L’app-server étant expérimental, la borne haute n’est relevée qu’après une exécution
-réelle consignée ci-dessous. Il crée un `CODEX_HOME`, un cache, un arbre,
+`make test-codex` requiert uv et Codex CLI dans la plage `>= 0.166.0, < 0.170.0`, ou la version exacte
+`0.172.0` (constantes de `scripts/verifier_codex.py`) ; toute autre version est refusée avant
+le moindre appel. L’app-server étant expérimental, toute extension exige une exécution réelle consignée
+ci-dessous. Il crée un `CODEX_HOME`, un cache, un arbre,
 des notes et des médias temporaires, installe le paquet local puis les supprime à la fin. Aucun compte ni
 clé API n’est requis. Un fournisseur HTTP local déterministe émet les appels imposés par la recette :
 aucun modèle distant ne choisit les outils.
@@ -179,6 +179,14 @@ skill `genealogiste`) : `make test-codex` rend le même résultat (sept skills, 
 1er décembre 2026, Linux, `codex-cli 0.169.0` : recette étendue réussie sur données fictives avec huit skills,
 110 outils découverts et 20 approbations simulées. Les liens vers les procédures et rôles sont présents dans
 le paquet installé ; leur présence ne valide pas l'exécution individuelle de tous les parcours.
+
+Le 1er décembre 2026, sous Linux avec Codex CLI 0.172.0 et uv 0.13.6 (#409),
+`make test-codex` a découvert les huit skills et vérifié l’absence de serveur implicite.
+Le fournisseur sur la boucle locale et le backend fichier ont traité les données fictives.
+Le client de test a répondu à 20 demandes natives, dont quatre refus pour
+`arbre_appliquer`, `archives_registres`, `notes_ajouter` et `media_enregistrer`.
+Toutes les assertions ont réussi (`"resultat": "OK"`, code de sortie 0).
+Les versions 0.170 et 0.171 restent à tester et ne sont pas admises par la recette.
 
 ## Mise à jour
 
