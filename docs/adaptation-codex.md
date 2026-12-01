@@ -247,3 +247,6 @@ Le client vérifie aussi la présentation du diff dans le chat, le blocage de la
 personne vivante et l’absence du mot de passe éphémère dans les résultats MCP renvoyés au scénario par ces douze appels. Cette exécution couvre
 l’image épinglée et des réponses d’approbation automatisées. La matrice du moteur se lance séparément
 avec `make test-gramps-matrice`.
+
+La même recette a réussi le 1er décembre 2026 avec Codex CLI 0.172.0 et cette image Gramps Web ;
+les approbations restent simulées par le client de test.
