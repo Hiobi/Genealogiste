@@ -207,7 +207,7 @@ class Client:
                 return payload
 
 
-def verifier(base: Path):
+def verifier(base: Path, *, environnement_mcp=None, parcours=None):
     home = base / "codex"
     home.mkdir()
     data = base / "donnees"
@@ -265,7 +265,8 @@ requires_openai_auth = false
     (home / "genealogiste.config.toml").write_text(profil(data) +
         f'GENEALOGISTE_NOTES_DIR = {json.dumps(str(base / "notes"))}\nGENEALOGISTE_OFFLINE = "1"\n'
         f'GENEALOGISTE_CACHE = {json.dumps(str(base / "cache.sqlite"))}\n'
-        f'UV_CACHE_DIR = {json.dumps(env["UV_CACHE_DIR"])}\n')
+        f'UV_CACHE_DIR = {json.dumps(env["UV_CACHE_DIR"])}\n' +
+        "".join(f"{key} = {json.dumps(value)}\n" for key, value in (environnement_mcp or {}).items()))
     # app-server n'accepte pas -p ; valider le profil via la CLI, puis matérialiser sa même config.
     subprocess.run(["codex", "-p", "genealogiste", "mcp", "get", "genealogiste", "--json"],
                    env=env, check=True, capture_output=True)
@@ -281,6 +282,11 @@ requires_openai_auth = false
             catalogue = verifier_catalogue(client, thread)
             def outil(name, args=None, **kwargs):
                 return client.outil(provider, thread, name, args or {}, **kwargs)
+            if parcours is not None:
+                bilan = parcours(outil)
+                print(json.dumps({"codex": version, "approbations_natives": client.approbations, **bilan},
+                                 ensure_ascii=False, indent=2))
+                return
             assert outil("arbre_info")["personnes"] == 0
             arbre = data / "arbre.ged"
             original = arbre.read_bytes()

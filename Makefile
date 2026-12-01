@@ -119,3 +119,7 @@ verifier-telechargements: ## Recette réseau explicite sur une vue publique (SER
 # FORUM=flux|html|non ; OPTIONS="--sans-formulaires --sans-classeur --sortie veille.json"
 veille-ad59: ## Veille AD59 (réseau, ~15 requêtes espacées) : dérive des formulaires, fils d'ajouts du forum, classeur 3 E
 	$(UV) run python ../scripts/veiller_ad59.py --forum $(or $(FORUM),flux) $(OPTIONS)
+
+.PHONY: test-codex-gramps
+test-codex-gramps: ## Recette native Codex sur le Gramps Web épinglé, port local dynamique
+	$(UV) run --locked python ../scripts/verifier_codex_gramps.py

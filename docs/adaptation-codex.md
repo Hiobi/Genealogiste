@@ -101,7 +101,7 @@ profil Codex ne les lit pas, et une classe autorisée côté Claude (collecte co
 | Identifiants | Accès aux services configurés ; l’ancien exporteur FamilySearch demeure désactivé |
 
 Le profil configure le backend fichier par défaut. Pour Gramps Web, utiliser la [configuration du backend](gramps-web.md)
-dans le dossier privé ; cette recette Codex ne valide pas un serveur Gramps réel.
+dans le dossier privé. La recette ci-dessous exerce cette configuration sur un serveur Gramps Web jetable.
 
 ## Garanties et limites du client
 
@@ -202,3 +202,22 @@ Documentation OpenAI consultée le 8 novembre 2026 :
 - [Politique native des outils MCP](https://learn.chatgpt.com/docs/extend/mcp)
 - [Protocole app-server](https://learn.chatgpt.com/docs/app-server)
 - [Limites des hooks PreToolUse](https://learn.chatgpt.com/docs/hooks)
+
+### Parcours sur Gramps Web (#411)
+
+Lancer `make test-codex-gramps` avec Docker Compose, uv et une version de Codex CLI acceptée par
+`make test-codex`. La cible reprend le profil public et le fournisseur local de la recette fichier.
+Elle crée un projet Compose à nom aléatoire avec l’image de rôle `epinglee` de
+`compatibilite-gramps.json`, un port dynamique sur la boucle locale, un compte Editor temporaire et un
+répertoire de données privé. Elle détruit le projet et ses volumes en fin de parcours, y compris sur échec.
+
+Exécution du 1er décembre 2026 sous Linux avec Codex CLI 0.169.0, Docker Engine 29.8.0,
+Gramps Web 26.11.0 et API 3.25.1 (version relue sur le serveur). Les 12 demandes d’approbation du
+véritable app-server ont reçu 11 accords et un refus du client de test. L’état des objets relu par une
+seconde connexion à l’API confirme que le refus laisse l’arbre vide, puis que l’import accepté ajoute les
+huit personnes de la fixture. Deux propositions modifient ensuite la même personne. Après application
+de la seconde, la première est refusée pour conflit et l’état du serveur reste identique.
+Le client vérifie aussi la présentation du diff dans le chat, le blocage de la recherche externe d’une
+personne vivante et l’absence du mot de passe éphémère dans les résultats MCP. Cette exécution couvre
+l’image épinglée et des réponses d’approbation automatisées. La matrice du moteur se lance séparément
+avec `make test-gramps-matrice`.
