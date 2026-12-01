@@ -1,0 +1,76 @@
+name: Recette Codex
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codex-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_LOCKED: "true"
+
+jobs:
+  recette:
+    name: Approbations natives ${{ matrix.codex.version }} (Linux x64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        codex:
+          - version: "0.169.0"
+            sha256: 3b8ed091149cc63a59046b9f094bcfa21cdb4dda15ede441ce369bcee4a71ba0
+          - version: "0.172.0"
+            sha256: 63e3b00065ed7f62166d0522e17f663cb866a31d80d03e63365482ed34a1d991
+    env:
+      CODEX_VERSION: ${{ matrix.codex.version }}
+      CODEX_SHA256: ${{ matrix.codex.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.11.14"
+          python-version: "3.11"
+          enable-cache: true
+          cache-dependency-glob: mcp/uv.lock
+      - name: Installer les dépendances verrouillées
+        run: uv --directory mcp sync --locked
+      - name: Installer Codex CLI depuis la publication officielle
+        shell: bash
+        run: |
+          paquet=codex-package-x86_64-unknown-linux-musl.tar.gz
+          archive="$RUNNER_TEMP/$paquet"
+          dossier="$RUNNER_TEMP/genealogiste-codex-cli"
+          curl --fail --silent --show-error --location --retry 2 --connect-timeout 10 --max-time 120 \
+            "https://github.com/openai/codex/releases/download/rust-v$CODEX_VERSION/$paquet" --output "$archive"
+          printf '%s  %s\n' "$CODEX_SHA256" "$archive" | sha256sum --check
+          mkdir -p "$dossier"
+          tar -xzf "$archive" -C "$dossier"
+          echo "$dossier/bin" >> "$GITHUB_PATH"
+      - name: Vérifier la version exacte et lancer la recette
+        shell: bash
+        env:
+          UV_OFFLINE: "true"
+        run: |
+          version=$(codex --version)
+          echo "$version"
+          if [[ "$version" != "codex-cli $CODEX_VERSION" ]]; then
+            echo "Version Codex attendue $CODEX_VERSION" >&2
+            exit 1
+          fi
+          make test-codex
+      - name: Vérifier Codex avec Gramps Web jetable
+        if: matrix.codex.version == '0.172.0'
+        env:
+          UV_OFFLINE: "true"
+        run: make test-codex-gramps

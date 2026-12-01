@@ -145,13 +145,39 @@ des notes et des médias temporaires, installe le paquet local puis les supprime
 clé API n’est requis. Un fournisseur HTTP local déterministe émet les appels imposés par la recette :
 aucun modèle distant ne choisit les outils.
 
-La recette vérifie la découverte des skills présents et l’absence de serveur implicite, puis passe les appels
+La recette vérifie la découverte des skills du paquet et l’absence de serveur implicite, puis passe les appels
 par de vrais tours Codex : lecture, diff, refus de l’application sans mutation, nouveau diff accepté,
 application unique, expiration, conflit, garde des vivants, export masqué, refus puis accord sur notes et
-médias. Les réponses d’approbation sont **simulées par le client de test**. Les tests Python couvrent les
-autres invariants du moteur ; la recette native est distincte de pytest et n’est pas exécutée par la CI ordinaire.
+médias. Les réponses d’approbation sont **simulées par le client de test**.
 Elle compare aussi le catalogue MCP découvert dans le fil au catalogue partagé et vérifie que les procédures
 et rôles référencés par le skill installé existent dans le paquet. Elle ne prouve pas l'exécution de chaque parcours.
+
+### Couverture en CI
+
+- **Codex CLI.** La recette native tourne sous Ubuntu x64 sur chaque PR vers `main`, après chaque push sur
+  `main` et sur déclenchement manuel. Elle épingle Codex CLI à `0.169.0` et `0.172.0`, vérifie l’empreinte SHA-256 du
+  paquet OpenAI et installe les dépendances Python de `mcp/uv.lock`. Le journal du workflow affiche la
+  version et le résultat JSON de `make test-codex`. Tout échec fait échouer le contrôle. [Recette Codex](https://github.com/Hiobi/Genealogiste/actions/workflows/codex.yml)
+- **Distribution, profil et catalogue.** La suite pytest tourne sous Python 3.11 et 3.13, dont
+  `test_codex.py`, `test_version.py` et `test_outils.py`. La CI valide aussi les manifestes Claude avec
+  `claude plugin validate`. [CI](https://github.com/Hiobi/Genealogiste/actions/workflows/ci.yml)
+- **Gramps Web et Gramps Desktop.** La CI exécute les matrices définies dans `compatibilite-gramps.json`,
+  avec des instances Web jetables et des bibliothèques Desktop sans interface. La recette Codex utilise le
+  backend fichier pour chaque version CLI de la matrice et un serveur Gramps Web jetable pour la CLI 0.172.0.
+  Les vérifications dans l’interface Codex Desktop restent manuelles. [Intégration Gramps](https://github.com/Hiobi/Genealogiste/actions/workflows/gramps.yml)
+
+Le contrôle Codex utilise des données fictives et un fournisseur HTTP local, sans compte ni secret GitHub
+à configurer. Les versions CLI autres que celle épinglée et les autres plateformes se vérifient localement
+avec `make test-codex` lorsque l’app-server est disponible.
+
+Pour mettre à jour la version en CI, autoriser temporairement la version candidate dans un checkout local,
+rejouer `make test-codex` avec cette version et vérifier
+le résultat `OK` et les demandes d’approbation attendues. Relever l’empreinte du paquet Linux x64 dans la
+publication officielle OpenAI. [Publications de Codex CLI](https://github.com/openai/codex/releases)
+
+Mettre à jour ensemble la version et son empreinte dans `.github/workflows/codex.yml`, puis vérifier
+le journal du workflow sur la PR. Si la plage locale évolue, mettre à jour les bornes du vérificateur, ses
+cas de test et cette page d’après les versions effectivement vérifiées.
 
 ### Exécution consignée
 
