@@ -252,6 +252,10 @@ requires_openai_auth = false
             assert {Path(lien).parent.name for lien in liens} == {"commands", "agents"}, liens
             for lien in liens:
                 assert (routeur.parent / lien).is_file(), lien
+            verificateur = installes["genealogiste-verifier"]
+            cible = "../methodologie-gps/references/verification-independante.md"
+            assert f"]({cible})" in verificateur.read_text()
+            assert (verificateur.parent / cible).is_file()
             inventory = client.rpc("mcpServerStatus/list", {})
             assert not inventory["data"], inventory
         finally:
