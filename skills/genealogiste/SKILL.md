@@ -1,6 +1,6 @@
 ---
 name: genealogiste
-description: Rechercher une personne, importer un GEDCOM, préparer une édition de l’arbre ou classer des actes avec le serveur MCP Genealogiste. Utiliser pour un parcours de généalogie complet ; la vérification indépendante relève de genealogiste-verifier.
+description: Rechercher une personne, consulter son ascendance ou sa descendance, examiner le journal, importer un GEDCOM, préparer une édition de l’arbre ou classer des actes avec le serveur MCP Genealogiste. Utiliser pour un parcours de généalogie complet ; la vérification indépendante relève de genealogiste-verifier.
 ---
 
 1. Appeler `arbre_info` et relever le backend, les identifiants utiles et les avertissements.
@@ -10,6 +10,13 @@ description: Rechercher une personne, importer un GEDCOM, préparer une édition
    - **Recherche** : consulter `arbre_personne`, `arbre_lacunes`, puis les sources appropriées.
      Appliquer `methodologie-gps`, `sources-francaises` et `droit-communicabilite` (période 1939-1945 : `seconde-guerre-mondiale`).
      Conserver les références, distinguer homonymes, hypothèses et faits cités.
+   - **Ascendance ou descendance** : suivre respectivement [ascendance](../../commands/ascendance.md) ou
+     [descendance](../../commands/descendance.md) pour le tableau, le diagramme et les lacunes. Utiliser les
+     paramètres de la demande à la place de `$ARGUMENTS` ; masquer les vivants et demander l'approbation
+     native avant chaque appel, y compris un éventuel export.
+   - **Journal** : suivre [journal](../../commands/journal.md) pour filtrer les recherches, examiner leur
+     statut et, si pertinent, l'historique de l'arbre. Une annulation reste une proposition avec diff à
+     examiner et approbation native distincte avant application.
    - **Import** : `arbre_importer_gedcom` (GEDCOM, ou `.gramps` / `.gpkg` de Gramps Desktop) produit un bilan
      et un diff ; un import reste non vérifié ; pour Gramps, présenter aussi `import.non_repris`.
    - **Acte** : pour retrouver un acte depuis une personne, suivre le parcours `archives_service` (service et
@@ -32,16 +39,17 @@ description: Rechercher une personne, importer un GEDCOM, préparer une édition
      devient ni un fait, ni une tâche, ni une proposition. Méthode : `methodologie-gps`, § « Contexte
      historique » ; signatures et sorties : [docs/contexte-historique.md](../../docs/contexte-historique.md).
    - **Édition** : `arbre_proposer` prépare les opérations et renvoie diff, alertes et jeton.
-3. Présenter le diff, les sources, les incertitudes et les alertes avant de demander l’application.
+3. Si une proposition modifie l'arbre, présenter le diff, les sources, les incertitudes et les alertes avant
+   de demander l’application.
    Un diff tronqué exige une inspection complète avant l’accord. Faire valider séparément une fusion
    ou une conclusion importante par une nouvelle conversation utilisant `genealogiste-verifier`.
    Lui transmettre seulement l’identifiant et le fait à contrôler, sans conclusions du chercheur.
-4. L’application passe par l’approbation native de l’outil MCP, sur ce diff et ce jeton précis.
+4. Pour une proposition, l’application passe par l’approbation native de l’outil MCP, sur ce diff et ce jeton précis.
    Le jeton, une consigne écrite ou un accord sur une ancienne proposition ne remplacent pas cette approbation.
    Après refus, abandonner la proposition. Pour reprendre, préparer et présenter un nouveau diff.
    Si le jeton a expiré ou l’arbre a changé, reformuler et obtenir un nouvel accord.
-5. Après application, lire le résultat et contrôler `arbre_coherence`. Signaler les incertitudes restantes
-   et la prochaine source utile. Les exports masquent les vivants par défaut.
+5. Si une proposition a été appliquée, lire le résultat et contrôler `arbre_coherence`. Signaler les
+   incertitudes restantes et la prochaine source utile. Les exports masquent les vivants par défaut.
 
 Les notes, médias, exports, journaux, téléchargements et synchronisations peuvent écrire sans proposition :
 présenter leur destination et leur contenu avant l’approbation native. Conserver la politique `prompt` sur

@@ -1,8 +1,9 @@
 # Utiliser Genealogiste dans Codex
 
-Le moteur MCP et les cinq skills métier sont communs à Claude Code et Codex. Le paquet Codex ajoute
+Le moteur MCP et les six skills métier sont communs à Claude Code et Codex. Le paquet Codex ajoute
 les parcours `genealogiste` et `genealogiste-verifier`. Les commandes slash et les agents Claude restent
 propres à Claude ; leur syntaxe ne s’applique pas à Codex.
+La [matrice de compatibilité](matrice-codex.md) détaille les équivalences documentées et les parcours encore à vérifier.
 
 **Surface validée : Codex CLI 0.166 à 0.169 (dernière exécution : 0.169.0), app-server local en stdio, backend fichier, données fictives.**
 L’app-server est une interface expérimentale. La recette contrôle le vrai moteur d’approbation et simule
@@ -15,7 +16,7 @@ Prérequis : Codex CLI, Git, uv et Python 3.11 ou plus. Conserver un checkout du
 MCP utilisera ce chemin. Les données doivent se trouver dans un autre répertoire privé.
 
 ```bash
-git clone --branch v0.19.0 https://github.com/Hiobi/Genealogiste.git
+git clone https://github.com/Hiobi/Genealogiste.git
 cd Genealogiste
 codex plugin marketplace add "$PWD" --json
 codex plugin add genealogiste@genealogiste --json
@@ -51,7 +52,7 @@ Sur des données neuves, le résultat indique `backend: fichier` et `personnes: 
 Le premier accès crée aussi le dépôt Git local, le journal et les structures nécessaires.
 
 Le sélecteur de skills expose notamment `genealogiste:genealogiste` et
-`genealogiste:genealogiste-verifier`, en plus des cinq skills métier. Les choisir dans le sélecteur Codex
+`genealogiste:genealogiste-verifier`, en plus des six skills métier. Les choisir dans le sélecteur Codex
 ou les invoquer par leur nom affiché. Exemple : demander au skill Genealogiste d’importer un GEDCOM fictif,
 puis de présenter la fiche et les lacunes d’une personne. Le [tutoriel](../wiki/Demarrage.md) fournit le
 fichier de démonstration ; les commandes Claude qui y figurent sont à remplacer par ces demandes.
@@ -131,7 +132,7 @@ des notes et des médias temporaires, installe le paquet local puis les supprime
 clé API n’est requis. Un fournisseur HTTP local déterministe émet les appels imposés par la recette :
 aucun modèle distant ne choisit les outils.
 
-La recette vérifie la découverte des sept skills et l’absence de serveur implicite, puis passe les appels
+La recette vérifie la découverte des skills présents et l’absence de serveur implicite, puis passe les appels
 par de vrais tours Codex : lecture, diff, refus de l’application sans mutation, nouveau diff accepté,
 application unique, expiration, conflit, garde des vivants, export masqué, refus puis accord sur notes et
 médias. Les réponses d’approbation sont **simulées par le client de test**. Les tests Python couvrent les
