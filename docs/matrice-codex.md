@@ -8,29 +8,29 @@ La première colonne renvoie à la procédure Claude et à ses arguments. La deu
 
 | Commande Claude | Couverture documentaire Codex | Comportement à conserver ou à compléter |
 |---|---|---|
-| [acte](../commands/acte.md) | Explicite dans genealogiste | Trouver le registre, parcourir les vues, transcrire et citer la pièce. Harmoniser la couverture AD59 et Mnesys dans les deux procédures. |
-| [ajoute](../commands/ajoute.md) | Partiel, édition | Contrôler doublons, dépôt et citation avant la proposition. Signaler un ajout sans source. |
+| [acte](../commands/acte.md) | Explicite dans genealogiste, à tester | Trouver le registre AD59 ou Mnesys référencé, parcourir les vues, transcrire et citer la pièce. Vérifier ce parcours dans Codex. |
+| [ajoute](../commands/ajoute.md) | Explicite dans genealogiste, à tester | Contrôler doublons, dépôt et citation avant la proposition. Signaler un ajout sans source. |
 | [ascendance](../commands/ascendance.md) | Explicite dans genealogiste, à tester | Produire tableau Sosa et Mermaid, indiquer les ancêtres manquants par génération et les prochaines sources. |
-| [billet](../commands/billet.md) | À porter | Vérifier le backend Gramps Web, protéger les vivants et garder le billet privé par défaut. |
+| [billet](../commands/billet.md) | Explicite dans genealogiste, à tester | Vérifier le backend Gramps Web, protéger les vivants et garder le billet privé par défaut. |
 | [campagne](../commands/campagne.md) | À porter | Conserver les budgets, la file de propositions et le rapport daté. Qualifier séparément la possibilité d’exécution sans surveillance. |
-| [cherche](../commands/cherche.md) | Partiel, recherche | Prendre en compte variantes et dates approximatives, classer les résultats et distinguer les homonymes. |
-| [contexte](../commands/contexte.md) | Explicite dans genealogiste et methodologie-gps | Conserver filtres, rattachement, références et séparation entre faits individuels et pistes. |
+| [cherche](../commands/cherche.md) | Explicite dans genealogiste, à tester | Prendre en compte variantes et dates approximatives, classer les résultats et distinguer les homonymes. |
+| [contexte](../commands/contexte.md) | Explicite dans genealogiste, à tester | Conserver filtres, rattachement, références et séparation entre faits individuels et pistes. |
 | [descendance](../commands/descendance.md) | Explicite dans genealogiste, à tester | Produire liste indentée et Mermaid en conservant le masquage des vivants. |
-| [diagnostic](../commands/diagnostic.md) | À porter | Respecter le mode local sans réseau, classer les contrôles par gravité et afficher les remèdes. |
-| [enquete](../commands/enquete.md) | Partiel, enquête autonome | Restituer aussi le mode interactif, les périmètres personne/famille/étendu et la reprise sur budget. |
-| [export](../commands/export.md) | Partiel, destination et masquage | Maintenir les formats, le choix du chemin, la protection des vivants et les aperçus adaptés. |
-| [fiche](../commands/fiche.md) | Partiel, lecture de la personne | Lever les ambiguïtés de nom et afficher la filiation, la famille et les statuts de preuve. |
-| [fusionne](../commands/fusionne.md) | Partiel, édition et vérification indépendante | Faire le recoupement préalable, citer la pièce reliant les mentions et distinguer fusion et scission. |
-| [import](../commands/import.md) | Explicite dans genealogiste | Documenter les modes ajouter/remplacer, les formats GEDCOM et Gramps, les éléments non repris et les limites FamilySearch. |
+| [diagnostic](../commands/diagnostic.md) | Explicite dans genealogiste, à tester | Respecter le mode local sans réseau, classer les contrôles par gravité et afficher les remèdes. |
+| [enquete](../commands/enquete.md) | Explicite dans genealogiste, à tester | Restituer aussi le mode interactif, les périmètres personne/famille/étendu et la reprise sur budget. |
+| [export](../commands/export.md) | Explicite dans genealogiste, à tester | Maintenir les formats, le choix du chemin, la protection des vivants et les aperçus adaptés. |
+| [fiche](../commands/fiche.md) | Explicite dans genealogiste, à tester | Lever les ambiguïtés de nom et afficher la filiation, la famille et les statuts de preuve. |
+| [fusionne](../commands/fusionne.md) | Explicite dans genealogiste, à tester | Faire le recoupement préalable, citer la pièce reliant les mentions et distinguer fusion et scission. |
+| [import](../commands/import.md) | Explicite dans genealogiste, à tester | Documenter les modes ajouter/remplacer, les formats GEDCOM et Gramps, les éléments non repris et les limites FamilySearch. |
 | [journal](../commands/journal.md) | Explicite dans genealogiste, à tester | Filtrer par source, personne ou texte et restituer recherches négatives et historique des modifications. |
-| [lacunes](../commands/lacunes.md) | Partiel, recherche | Traiter une personne ou tout l’arbre. Prioriser contradictions, faits manquants et faits faibles avec cote et communicabilité. |
-| [modifie](../commands/modifie.md) | Partiel, édition | Identifier précisément l’élément et conserver la justification, la citation et la trace d’une réfutation. |
-| [organise](../commands/organise.md) | Parcours métier dans organisation-pieces | Relier inventaire, doublons, triage par lot, prévisualisation et approbation des déplacements. |
-| [preuve](../commands/preuve.md) | Partiel, methodologie-gps | Partir du rapport de preuve, examiner les recherches négatives et expliciter les limites de l’exhaustivité. |
-| [recit](../commands/recit.md) | À porter | Vérifier si la personne est présumée vivante et produire un récit sourcé phrase par phrase avec contexte séparé. |
-| [recoupe](../commands/recoupe.md) | Partiel, methodologie-gps et vérification | Comparer entourage, chronologie et pièces, puis rendre un verdict sur les deux identités. |
-| [transcris](../commands/transcris.md) | Parcours métier dans paleographie | Relier les entrées image, PDF, ARK et visionneuse au traitement adapté et signaler les lectures incertaines. |
-| [valide](../commands/valide.md) | Partiel, approbation sur diff | Lister la file, reprendre une proposition à la fois et présenter son diff frais avant chaque accord. |
+| [lacunes](../commands/lacunes.md) | Explicite dans genealogiste, à tester | Traiter une personne ou tout l’arbre. Prioriser contradictions, faits manquants et faits faibles avec cote et communicabilité. |
+| [modifie](../commands/modifie.md) | Explicite dans genealogiste, à tester | Identifier précisément l’élément et conserver la justification, la citation et la trace d’une réfutation. |
+| [organise](../commands/organise.md) | Explicite dans genealogiste, à tester | Relier inventaire, doublons, triage par lot, prévisualisation et approbation des déplacements. |
+| [preuve](../commands/preuve.md) | Explicite dans genealogiste, à tester | Partir du rapport de preuve, examiner les recherches négatives et expliciter les limites de l’exhaustivité. |
+| [recit](../commands/recit.md) | Explicite dans genealogiste, à tester | Vérifier si la personne est présumée vivante et produire un récit sourcé phrase par phrase avec contexte séparé. |
+| [recoupe](../commands/recoupe.md) | Explicite dans genealogiste, à tester | Comparer entourage, chronologie et pièces, puis rendre un verdict sur les deux identités. |
+| [transcris](../commands/transcris.md) | Explicite dans genealogiste, à tester | Relier les entrées image, PDF, ARK et visionneuse au traitement adapté et signaler les lectures incertaines. |
+| [valide](../commands/valide.md) | Explicite dans genealogiste, à tester | Lister la file, reprendre une proposition à la fois et présenter son diff frais avant chaque accord. |
 | [verifie](../commands/verifie.md) | Explicite dans genealogiste-verifier | Ouvrir un contexte indépendant avec identifiant et fait seuls. Rendre un verdict, les contradictions et les prochaines pièces. |
 
 La campagne Claude prévoit une exécution sans surveillance. Le profil Codex livré demande une confirmation native pour chaque appel, y compris les lectures. Le silence du chercheur au sujet des décisions métier laisse ces confirmations actives. Une campagne sans opérateur reste à qualifier. Le mode serveur `GENEALOGISTE_ECRITURE=interdite` ajoute une protection contre les écritures. [Campagne](campagne.md) · [Profil Codex](../scripts/configurer_codex.py)
@@ -73,3 +73,12 @@ Les huit fiches résident sous `skills/`. La recette compare les noms découvert
 | Gramps et CI | La CI dédiée couvre Gramps Web et les bibliothèques Gramps Desktop. | Le parcours natif Codex avec Gramps Web et l’exécution de la recette Codex par la CI ordinaire restent à établir. [CI Gramps](../.github/workflows/gramps.yml) · [CI ordinaire](../.github/workflows/ci.yml) |
 
 Pour le suivi du jalon, consigner le client, sa version, le backend, les données synthétiques, l’action, l’approbation observée et le résultat de chaque nouvelle recette. Une découverte de skill ou la présence d’un outil suffit à vérifier sa distribution. La couverture d’un parcours demande aussi l’observation des décisions et des sorties attendues.
+
+## Inventaire nominatif MCP
+
+Les outils ci-dessous sont communs aux deux clients. La classe est celle du catalogue Claude ; le profil Codex demande une approbation humaine pour chaque appel, quelle que soit cette classe. La recette native contrôle la découverte de ces noms ; les scénarios individuels restent à valider sauf indication contraire dans le guide. Les branches conditionnelles sont définies dans `CONDITIONS`.
+
+- **lecture** : `arbre_ascendance`, `arbre_cercle`, `arbre_coherence`, `arbre_comparer`, `arbre_descendance`, `arbre_fiche`, `arbre_historique`, `arbre_info`, `arbre_lacunes`, `arbre_personne`, `arbre_rapport_preuve`, `arbre_recherche`, `arbre_statut_preuve`, `arbre_statut_transaction`, `arbre_vivant`, `archives_service`, `communicabilite`, `comparer_noms`, `comparer_profils`, `contexte_verifier`, `convertir_date`, `cotes_a_consulter`, `enquete_etat`, `enquete_reprendre`, `gallica_iiif`, `gramps_grouper_noms`, `journal_ajouter`, `journal_lister`, `liens_recherche`, `naissance_depuis_age`, `normaliser_lieu`, `normaliser_nom`, `pdf_markdown`, `piece_nommer`, `pieces_inventaire`, `prochaine_source`, `propositions_lister`, `source_collee`, `sources_catalogue`, `variantes_noms`.
+- **collecte** : `archive_image`, `archives_naviguer`, `archives_planche`, `archives_registres`, `archives_sonder`, `ark_resoudre`, `contexte_bibliographie`, `contexte_local`, `diagnostic`, `gallica_alto`, `gallica_recherche`, `gallica_recherche_document`, `gallica_texte`, `geo_commune`, `geo_historique`, `gramps_personne`, `gramps_recherche`, `gramps_synchroniser`, `lieu_historique`, `matchid_recherche`, `piece_archiver`, `pistes_contexte`, `presse_recherche`, `rapport_campagne_enregistrer`, `recherche_multi`, `wikidata_personne`, `wikidata_sparql`, `wikitree_ascendants`, `wikitree_descendants`, `wikitree_personne`, `wikitree_profil`, `wikitree_recherche`.
+- **proposition** : `arbre_annuler_modification`, `arbre_annuler_proposition`, `arbre_importer_gedcom`, `arbre_proposer`, `cassini_preparer`, `gramps_bascule_proposer`, `gramps_dater_lieux`, `gramps_normaliser_types`, `gramps_proteger_vivants`, `gramps_recalculer_notes`, `gramps_reglages`, `gramps_relocaliser_medias`, `gramps_structurer_lieux`, `marqueurs_migrer_proposer`, `pieces_proposer`, `propositions_abandonner`, `propositions_deposer`, `propositions_reprendre`.
+- **ecriture** : `arbre_appliquer`, `arbre_exporter`, `cache_purger`, `cassini_desinstaller`, `cassini_installer`, `enquete_noter`, `enquete_ouvrir`, `familysearch_exporter`, `gramps_bascule_appliquer`, `gramps_envoyer_medias`, `gramps_tirer`, `marqueurs_migrer_appliquer`, `matchid_appariement_csv`, `matchid_appariement_statut`, `media_enregistrer`, `notes_ajouter`, `notes_generer`, `notes_lire`, `pieces_appliquer`, `rapport_enregistrer`.

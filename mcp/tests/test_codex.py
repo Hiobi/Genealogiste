@@ -67,3 +67,21 @@ def test_recette_codex_plage_de_versions(monkeypatch, texte, attendu):
     verifier = importlib.util.module_from_spec(spec_v)
     spec_v.loader.exec_module(verifier)
     assert verifier.version_acceptee(texte) is attendu
+
+
+def test_decouverte_signale_outils_absents_et_inattendus(monkeypatch):
+    from unittest.mock import Mock
+
+    from genealogiste_mcp.outils import OUTILS
+
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    from verifier_codex import verifier_catalogue
+
+    client = Mock()
+    noms = (set(OUTILS) - {"arbre_info"}) | {"outil_inattendu"}
+    client.rpc.return_value = {"data": [{"name": "genealogiste", "tools": {
+        nom: {"name": nom} for nom in noms
+    }}]}
+    with pytest.raises(AssertionError) as erreur:
+        verifier_catalogue(client, "fil")
+    assert erreur.value.args[0] == {"absents": ["arbre_info"], "inattendus": ["outil_inattendu"]}
