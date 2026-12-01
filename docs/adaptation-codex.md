@@ -118,6 +118,17 @@ Un autre client MCP doit définir sa propre politique. Les hooks Claude utilisan
 `permissionDecision: "ask"` ne doivent pas servir d’approbation Codex : cette décision y est non prise en
 charge et peut laisser continuer l’appel.
 
+## Responsabilités communes et propres aux clients
+
+Le serveur MCP et son catalogue `mcp/src/genealogiste_mcp/outils.py` portent les opérations et les effets
+communs. Les procédures métier sont dans `skills/`, `commands/` et `agents/` : les parcours Codex peuvent
+les utiliser sans recopier le moteur. Les points d'entrée et les modalités d'orchestration restent propres
+à chaque client : les agents Claude ne constituent pas automatiquement des sous-agents Codex.
+
+Le catalogue produit les hooks Claude ; il ne configure pas les permissions Codex. Le profil Codex conserve
+un réviseur humain et l'approbation de chaque outil, y compris les lectures et écritures auxiliaires. Les
+diffs, les jetons et les gardes du serveur restent nécessaires dans les deux distributions.
+
 ## Vérification reproductible
 
 ```bash
