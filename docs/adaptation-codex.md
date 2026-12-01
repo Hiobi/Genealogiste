@@ -5,7 +5,7 @@ les parcours `genealogiste` et `genealogiste-verifier`. Les commandes slash et l
 propres à Claude ; leur syntaxe ne s’applique pas à Codex.
 La [matrice de compatibilité](matrice-codex.md) détaille les équivalences documentées et les parcours encore à vérifier.
 
-**Surface validée : Codex CLI 0.169.0 et 0.172.0, app-server local en stdio, backend fichier, données fictives.**
+**Surface validée : Codex CLI 0.169.0 et 0.172.0, app-server local en stdio, backends fichier et Gramps Web épinglé, données fictives.**
 L’app-server est une interface expérimentale. La recette contrôle le vrai moteur d’approbation et simule
 les réponses du client ; elle ne constitue pas une validation visuelle du bouton dans Codex desktop.
 Codex Cloud, ChatGPT Work et les autres versions ne sont pas couverts par cette recette.
@@ -167,7 +167,7 @@ et rôles référencés par le skill installé existent dans le paquet. Elle ne 
   Les vérifications dans l’interface Codex Desktop restent manuelles. [Intégration Gramps](https://github.com/Hiobi/Genealogiste/actions/workflows/gramps.yml)
 
 Le contrôle Codex utilise des données fictives et un fournisseur HTTP local, sans compte ni secret GitHub
-à configurer. Les versions CLI autres que celle épinglée et les autres plateformes se vérifient localement
+à configurer. Les versions CLI autres que celles épinglées et les autres plateformes se vérifient localement
 avec `make test-codex` lorsque l’app-server est disponible.
 
 Pour mettre à jour la version en CI, autoriser temporairement la version candidate dans un checkout local,
