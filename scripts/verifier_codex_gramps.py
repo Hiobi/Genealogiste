@@ -9,9 +9,10 @@ import tempfile
 from pathlib import Path
 
 import httpx
+from verifier_codex import ROOT, verifier
+
 from genealogiste_mcp.gramps.client import GrampsClient
 from genealogiste_mcp.gramps.mapping import GENDER
-from verifier_codex import ROOT, verifier
 
 
 def scenario(appeler, client, api, password):
