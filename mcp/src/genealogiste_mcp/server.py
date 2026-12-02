@@ -67,6 +67,7 @@ from .politique_acces import PolitiqueAcces, normaliser_hote
 from .reseau import NetworkPolicy
 from .serveur_mcp import ServeurMCP
 from .sources import (
+    agatha,
     ark_resolver,
     familysearch,
     gallica,
@@ -955,7 +956,8 @@ def recherche_multi(nom: str, prenom: str = "", ne_vers: str = "", lieu: str = "
 def liens_recherche(nom: str, prenom: str = "", ne_vers: str = "", lieu: str = "", decede_vers: str = "") -> dict:
     """URL de recherche pour Geneanet, FranceArchives, Mémoire des hommes, Grand Mémorial, AD (navigateur
     de l'utilisateur, lecture seule), plus sites_tiers : cercles et relevés bénévoles du département du lieu
-    (sources dérivées : remonter à l'acte)."""
+    (sources dérivées : remonter à l'acte). Lieu en Belgique : moteurs AGATHA des Archives de l'État (sources
+    généalogiques par commune, analyses d'actes nominatives, inventaires), sans lien d'AD française."""
     return liens.search_links(nom, prenom, ne_vers, lieu, decede_vers)
 
 
@@ -1009,7 +1011,9 @@ def sources_catalogue(departement: str = "", type: str = "", acces: str = "", th
         {k: s[k] for k in ("code", "nom", "type", "departement", "site", "visionneuse") if s.get(k)}
         for s in archives.services()
         if (not dep or s.get("departement") == dep or s.get("type") != "departementales")
-        and (not type or s.get("type") == type)]
+        and (not type or s.get("type") == type)] + [
+        {k: s[k] for k in ("code", "nom", "type", "pays", "site", "visionneuse") if s.get(k)}
+        for s in archives.services_etrangers() if not dep and (not type or s.get("type") == type)]
     tiers = [] if type in archives.TYPES else [
         sites_tiers.resume(s) for s in sites_tiers.filtrer(dep, type, acces, theme)]
     api = [] if (dep or type or acces or theme) else list(sites_tiers.API)
@@ -1031,7 +1035,8 @@ def sources_catalogue(departement: str = "", type: str = "", acces: str = "", th
 def cotes_a_consulter(fait: str, date_fait: str = "", lieu: str = "") -> dict:
     """Sources et cotes typiques (cadre de classement des AD) pour étayer un fait (BIRT, DEAT, MARR, FILIATION…).
     pays : pays du lieu et provenance ; hors de France, aucune série d'AD (renvoi générique, piste de transcription) ;
-    pays inconnu : séries « si le lieu est en France » et pays_a_preciser."""
+    pays inconnu : séries « si le lieu est en France » et pays_a_preciser. Lieu en Belgique : service_archives =
+    Archives de l'État (AGATHA) et pistes belges sans cote (état civil dès 1796, paroissiaux avant, tables)."""
     return liens.cote_suggestions(fait, date_fait, lieu)
 
 
@@ -1045,7 +1050,9 @@ def archives_service(lieu: str = "", departement: str = "", code: str = "", docu
     consultation_manuelle : protection anti-robot relevée (ex. Anubis) et consigne (vue fournie par
     l'utilisateur, media_enregistrer) ; un nouvel essai réseau reste possible. defi_observe : dernier défi
     observé depuis cette installation sur ses hôtes (détections, exclusion en cours) ; acces_vps : mesure de
-    recette depuis le VPS. Avec lieu seul : pays du lieu ; hors de France, aucun service d'AD (renvoi, piste_francaise)."""
+    recette depuis le VPS. Avec lieu seul : pays du lieu ; hors de France, aucun service d'AD (renvoi, piste_francaise),
+    sauf en Belgique : Archives de l'État (code AGATHA ; compte gratuit, images à télécharger à la main : telechargement,
+    communicabilite du pays, liens des moteurs, depots)."""
     res = archives.service(lieu, departement, code, document, annee or None)
     hotes = [normaliser_hote(res.get(k) or "") for k in ("site", "visionneuse")] if "erreur" not in res else []
     if any(hotes):  # politique d'accès effective (intervalle, plafond/jour, provenance) de ses hôtes (#211)
@@ -1133,7 +1140,14 @@ def archives_registres(service: str, commune: str, annee: int, type_acte: str = 
     quand la recherche est vide ou qu'un recensement n'est qu'en salle de lecture, cote, millésime et mode d'accès
     d'après l'état de la collection du service (référentiel local daté ; « inconnu du référentiel » ne veut pas
     dire inexistant). personne désigne seulement
-    la cible locale, pour la garde des vivants et le journal ; cet identifiant n'est pas envoyé au service."""
+    la cible locale, pour la garde des vivants et le journal ; cet identifiant n'est pas envoyé au service.
+    Belgique : service="AGATHA" (Archives de l'État, moteur Sources généalogiques) : commune d'avant la fusion de
+    1977 prise dans le vocabulaire du site (commune_service ; inconnue ou ambiguë : erreur qui liste les libellés,
+    ex. « Barry (Tournai) »), annee de 1500 à 1949 ; avant 1796 registres paroissiaux de toutes les paroisses de la
+    commune (paroisses), ensuite état civil ; type_acte N, M, D, NMD ou vide, TD (tables décennales et index
+    annuels) ; dix résultats par page. Chaque résultat : type_document, bornes, paroisse, disponible, id_externe et
+    url de la fiche permanente. Les images ne sont pas téléchargées (compte obligatoire) : images donne la voie
+    manuelle."""
     if refus := _garde(personne=personne, texte=commune):
         return refus
     a = app()
@@ -1157,6 +1171,9 @@ def archives_naviguer(source: str, page: int = 0, pas: int = 20, enquete: str = 
     Une navigation produit une entrée au journal, y compris depuis le cache.
     Ne localise pas un acte à partir d'un nom (voir la recherche du
     service, liens_recherche/cotes_a_consulter pour trouver le registre).
+    Fiche AGATHA (URL https://agatha.arch.be/fr/search/genealogie/<id> ou « AGATHA:<id> ») : aucune vue listée ;
+    renvoie l'état de la visionneuse (connexion_requise), celui du compte facultatif (compte : session ouverte ou
+    non par agatha_connexion ; jamais l'identifiant ni le mot de passe) et la voie manuelle (images).
     enquete (facultatif) : id d'enquête où noter la fenêtre parcourue ; deja_fait signale la même fenêtre
     déjà notée ou des vues déjà lues. Avec enquete, les requêtes émises consomment le budget de l'enquête
     (budget = reste) ; budget épuisé : refus avant la requête, enquête bloquée, appel consigné."""
@@ -1176,6 +1193,18 @@ def archives_naviguer(source: str, page: int = 0, pas: int = 20, enquete: str = 
                           journal=[res["journal"]], registre=source, nb_vues=res.get("nb_vues"),
                           titre=reg.get("titre") or "", cote=reg.get("cote") or "", appel=params,
                           periode=reg.get("periode"))
+
+
+@mcp.tool()
+def agatha_connexion() -> dict:
+    """Ouvre une session sur AGATHA (Archives de l'État en Belgique) avec le compte personnel de l'utilisateur
+    (GENEALOGISTE_ARCH_BE_USER, GENEALOGISTE_ARCH_BE_PASSWORD ; compte gratuit créé à la main, jamais par le
+    plugin). Facultatif : archives_registres(service="AGATHA") cherche sans compte. Envoie l'identifiant et le
+    mot de passe à agatha.arch.be seulement ; ni l'un ni l'autre n'est journalisé, mis en cache ou renvoyé. Une
+    seule tentative par session du serveur, réussie ou non. Sans compte configuré : aucune requête. Connecté ou
+    non, le plugin ne télécharge aucune image (images : voie manuelle, puis piece_archiver)."""
+    a = app()
+    return {"service": agatha.CODE, **agatha.connexion(a.sctx), "images": agatha.VOIE_MANUELLE}
 
 
 @mcp.tool()
@@ -1254,6 +1283,12 @@ def _consigne_sondage(plan: dict, enquete: str) -> dict:
 def _naviguer(a: App, source: str, page: int, pas: int, params: dict) -> tuple[dict | None, dict | None]:
     """(résultat, None) ou (None, enveloppe d'erreur)."""
     try:
+        if ident := agatha.identifiant(source):  # Archives de l'État en Belgique (#420) : fiche, sans vue
+            res = agatha.fiche(a.sctx, ident)
+            res["journal"] = a.journal.add(source=agatha.SOURCE, operation="fiche", parametres=params,
+                                           statut="positif", nb_resultats=0, resume=res["registre"]["titre"],
+                                           references=[res["registre"]["url"]])
+            return res, None
         res = visionneuses.naviguer(a.sctx, source, page, pas)
         if res is None:
             ark_obj = ark.find(source)
@@ -1385,7 +1420,10 @@ def communicabilite(document: str, date_document: str = "", date_naissance: str 
     Paroissiaux, enregistrement et insinuation : régime à préciser, réponse inconnue sans délai inventé.
     Les pluriels recensements, notaires et matricules sont acceptés. Avec lieu : distingue
     « communicable » et « en ligne » (référentiel des archives) et propose sinon une demande avec modèle de courrier ;
-    lieu hors de France : pays, communicable null et communicable_si_transcrit_en_france, sans service d'AD."""
+    lieu hors de France : pays, communicable null et communicable_si_transcrit_en_france, sans service d'AD.
+    Lieu en Belgique : délais belges relevés (deces 50 ans, mariage 75, naissance 100, registre_population 120 ;
+    droit, reference), service_archives = Archives de l'État (AGATHA) ; autre type : communicable null, aucun
+    délai français transposé."""
     return communicability_online(document, date_document, date_naissance, date_deces, lieu, personne)
 
 
@@ -1394,7 +1432,9 @@ def prochaine_source(fait: str, date_fait: str = "", lieu: str = "") -> list[dic
     """Sources à consulter en priorité pour étayer un fait. Avec lieu, chaque piste porte pays (code, nom,
     provenance) : hors de France, aucune série d'AD ; pays inconnu, séries d'AD « si le lieu est en France ».
     EMIG, IMMI, NATU, RESI hors de France et RESI_ETRANGER : pistes des deux côtés (versant france / etranger),
-    côté étranger intitulés génériques sans cote, avertissement quand l'existence du fonds n'est pas vérifiée."""
+    côté étranger intitulés génériques sans cote, avertissement quand l'existence du fonds n'est pas vérifiée.
+    Lieu en Belgique : pistes des Archives de l'État (état civil dès 1796, registres paroissiaux avant, tables
+    décennales et index, registres de population, analyses d'actes), sans cote."""
     return next_source_hint(fait.upper(), date_fait, lieu)
 
 

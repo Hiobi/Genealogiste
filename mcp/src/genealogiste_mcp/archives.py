@@ -6,6 +6,11 @@ vérification, et ``visionneuse_acces`` (famille de visionneuse : iiif_natif, ed
 images_statiques, authentifie ; éditeur, logiciel et version si exposée, IIIF oui/non, protection anti-robot (acces_archives.PROTECTIONS) et son relevé, date de relevé). Les
 sources et relevés sont documentés ; un relevé automatisé ne remplace pas la validation humaine
 (docs/archives.md et docs/couvertures-archives.md).
+
+Les services d'un autre pays ont leur propre référentiel de même format (``archives_be.json`` : Archives de l'État
+en Belgique, #420), lu par ``services_etrangers()`` : ``services()`` reste la liste française. Une entrée étrangère
+porte ``pays`` (code ISO) et peut déclarer ``communicabilite`` (délais du pays), ``liens`` et
+``telechargement_manuel`` (docs/archives-belges.md).
 """
 
 from __future__ import annotations
@@ -23,6 +28,7 @@ from .normalize.places import DEPARTEMENTS, normalize_place
 from .types_documents import DOCUMENTS, normaliser
 
 PATH = Path(__file__).parent / "referentiels" / "archives_fr.json"
+PATHS_ETRANGERS = (Path(__file__).parent / "referentiels" / "archives_be.json",)
 RECETTES = Path(__file__).parent / "referentiels" / "recettes_archives.json"  # make test-archives (#143)
 RESULTATS_RECETTE = ("ok", "echec", "protection")
 STALE_DAYS = 365
@@ -42,11 +48,30 @@ def services() -> tuple[dict, ...]:
     return out
 
 
+@lru_cache(maxsize=1)
+def services_etrangers() -> tuple[dict, ...]:
+    """Services d'archives hors de France (un référentiel par pays, même format), jamais mêlés à ``services()``."""
+    out: list[dict] = []
+    for chemin in PATHS_ETRANGERS:
+        out.extend(json.loads(chemin.read_text(encoding="utf-8"))["services"])
+    return tuple(out)
+
+
+def tous() -> tuple[dict, ...]:
+    """Services français puis étrangers : recherche par code, hôtes et intervalles de la politique d'accès."""
+    return (*services(), *services_etrangers())
+
+
+def service_du_pays(code_pays: str) -> dict | None:
+    """Service national de référence d'un pays étranger (``"BE"`` : Archives de l'État), ``None`` sinon."""
+    return next((s for s in services_etrangers() if code_pays and s.get("pays") == code_pays), None)
+
+
 def intervalles() -> dict[str, float]:
     """Intervalle minimal entre deux requêtes (secondes) déclaré par service (``intervalle_requetes``), par hôte
     du site et de la visionneuse ; prioritaire sur la valeur par défaut, pas sur GENEALOGISTE_DEBITS."""
     out: dict[str, float] = {}
-    for s in services():
+    for s in tous():
         v = s.get("intervalle_requetes")
         if not isinstance(v, (int, float)) or isinstance(v, bool) or v <= 0:
             continue
@@ -63,7 +88,7 @@ def hotes() -> frozenset[str]:
     requêtes (GENEALOGISTE_PLAFOND_JOUR_ARCHIVES, #157), sous-domaines compris. Les services de type « autre »
     (index et bibliothèques : matchID, Gallica, RetroNews, FranceArchives) n'en font pas partie."""
     out = set()
-    for s in services():
+    for s in tous():
         if s.get("type") == "autre":
             continue
         for url in (s.get("site"), s.get("visionneuse")):
@@ -123,7 +148,7 @@ def enregistrer_recette(code: str, resultat: str, detail: str = "", jour: date |
 def validate() -> list[str]:
     """Problèmes de format du référentiel (utilisé par les tests et le script de vérification)."""
     errs, seen = [], set()
-    for s in services():
+    for s in tous():
         c = s.get("code", "")
         if not c or c in seen:
             errs.append(f"code manquant ou en double : {c!r}")
@@ -199,12 +224,47 @@ def validate() -> list[str]:
                 date.fromisoformat(s["verifie_le"])
             except ValueError:
                 errs.append(f"{c} : verifie_le {s['verifie_le']!r} n'est pas une date ISO")
+    for s in services():
+        if "pays" in s:
+            errs.append(f"{s.get('code')} : pays réservé aux référentiels étrangers")
+    for s in services_etrangers():
+        errs.extend(_valider_etranger(s))
+    return errs
+
+
+def _valider_etranger(s: dict) -> list[str]:
+    """Champs propres à un service étranger : pays de la table fermée, délais sourcés, liens https."""
+    from .normalize.pays import PAYS
+
+    c, errs = s.get("code", ""), []
+    if s.get("pays") not in PAYS or s.get("pays") == "FR":
+        errs.append(f"{c} : pays {s.get('pays')!r} (code ISO de normalize/pays.py, hors FR)")
+    if s.get("type") == "departementales" or s.get("departement"):
+        errs.append(f"{c} : un service étranger n'a ni type departementales ni departement")
+    regime = s.get("communicabilite")
+    if regime is not None:
+        delais = regime.get("delais") if isinstance(regime, dict) else None
+        if (not isinstance(delais, dict) or not delais
+                or not all(isinstance(k, str) and type(v) is int and 0 <= v <= 200 for k, v in delais.items())
+                or not couverture_archives._url(regime.get("reference"))):
+            errs.append(f"{c} : communicabilite = {{reference: URL, releve_le: date ISO, delais: {{document: années}}}}")
+        try:
+            date.fromisoformat(regime.get("releve_le", "") if isinstance(regime, dict) else "")
+        except (TypeError, ValueError):
+            errs.append(f"{c} : communicabilite.releve_le doit être une date ISO")
+    for lien in s.get("liens", []):
+        if (not isinstance(lien, dict) or not lien.get("site") or not str(lien.get("url", "")).startswith("https://")
+                or not isinstance(lien.get("connexion_requise"), bool)):
+            errs.append(f"{c} : liens = [{{site, url https, couverture, connexion_requise, note?}}]")
+    plafond = s.get("plafond_actes_jour")
+    if plafond is not None and (type(plafond) is not int or plafond <= 0):
+        errs.append(f"{c} : plafond_actes_jour doit être un entier positif")
     return errs
 
 
 def by_code(code: str) -> dict | None:
     c = (code or "").strip().lower()
-    return next((s for s in services() if s["code"].lower() == c), None)
+    return next((s for s in tous() if s["code"].lower() == c), None)
 
 
 def departemental(dep: str) -> dict | None:
@@ -243,6 +303,8 @@ def view(s: dict, document: str = "", annee: int | None = None, lieu: str = "") 
                              "adaptateur_disponible": adaptateur,
                              "etat": ("automatique" if s.get("recette") else "automatique_non_eprouve") if adaptateur
                              else "lien_iiif_ou_fichier_a_fournir"}
+    if s.get("telechargement_manuel"):  # visionneuse authentifiée non qualifiée (AGATHA, #420)
+        out["telechargement"].update(etat="manuel", note=s["telechargement_manuel"])
     if adaptateur and not s.get("recette"):
         out["telechargement"]["note"] = ("Adaptateur générique de l'éditeur ; aucun registre de ce service n'a encore "
                                          "passé de recette réelle : vérifier la première vue, repli lien IIIF ou "
@@ -280,7 +342,7 @@ def service(lieu: str = "", departement: str = "", code: str = "", document: str
     if code:
         s = by_code(code)
         if not s:
-            return {"erreur": f"Service inconnu : {code!r}", "codes": [x["code"] for x in services()]}
+            return {"erreur": f"Service inconnu : {code!r}", "codes": [x["code"] for x in tous()]}
         return view(s, document, annee, lieu)
     dep = departement.strip().upper().zfill(2) if departement and departement.strip().isdigit() else \
         departement.strip().upper()
@@ -289,6 +351,9 @@ def service(lieu: str = "", departement: str = "", code: str = "", document: str
         pays = pays_du_lieu(lieu)
         if pays["france"] is False:  # #283 : aucun service d'AD français pour un lieu hors de France
             from .fr_sources import PISTE_TRANSCRIPTION, RENVOI_INTERNATIONAL
+            if etranger := service_du_pays(pays["code"]):  # #420 : service national du pays, quand il est relevé
+                return {**view(etranger, document, annee, lieu), "pays": pays,
+                        "piste_francaise": PISTE_TRANSCRIPTION}
             return {"pays": pays, "service": None,
                     "message": f"Lieu hors de France ({pays['nom'] or 'pays étranger'}, {pays['detail']}) : aucun "
                                "service d'archives départementales français.",
@@ -347,10 +412,13 @@ def communicability_online(document: str, date_document: str = "", date_naissanc
     """Communicabilité (Code du patrimoine) puis, si un lieu est donné, mise en ligne chez le service réel."""
     from .fr_sources import communicability
     res = communicability(document, date_document, date_naissance, date_deces)
+    pays = pays_du_lieu(lieu) if lieu else None
+    etranger = service_du_pays(pays["code"]) if pays and pays["france"] is False else None
+    if etranger and etranger.get("communicabilite"):  # #420 : délais du pays, pas ceux du Code du patrimoine
+        return communicabilite_etrangere(etranger, pays, res, document, date_document, lieu)
     if not lieu or "erreur" in res:
         return res
     key = normaliser(document)
-    pays = pays_du_lieu(lieu)
     res["pays"] = pays
     if pays["france"] is False:  # #283 : délais français et service d'AD hors de propos pour l'acte local
         from .fr_sources import PISTE_TRANSCRIPTION
@@ -380,4 +448,65 @@ def communicability_online(document: str, date_document: str = "", date_naissanc
                                       "du service (art. L213-3 du Code du patrimoine). Pour l'état civil, la copie "
                                       "intégrale reste délivrée par la mairie aux personnes habilitées (intéressé, "
                                       "ascendants, descendants, conjoint), en règle générale.")
+    return res
+
+
+ALIAS_ETRANGERS = {"registres_population": "registre_population", "registre_de_population": "registre_population",
+                   "registres_de_population": "registre_population", "population": "registre_population"}
+LIBELLES_ETRANGERS = {"deces": "actes de décès", "mariage": "actes de mariage", "naissance": "actes de naissance",
+                      "registre_population": "registres de population"}
+
+
+def communicabilite_etrangere(svc: dict, pays: dict, francaise: dict, document: str, date_document: str = "",
+                              lieu: str = "", today: date | None = None) -> dict:
+    """Délais de communicabilité du pays du lieu (référentiel étranger, sourcés) ; ``francaise`` : réponse du
+    Code du patrimoine, gardée seulement pour l'acte éventuellement transcrit en France. Un type sans délai
+    relevé reste inconnu : aucun délai français n'est transposé."""
+    from .fr_sources import PISTE_TRANSCRIPTION, RULES
+
+    today = today or date.today()
+    regime = svc["communicabilite"]
+    delais = regime["delais"]
+    key = normaliser(document)
+    key = ALIAS_ETRANGERS.get(key, key)
+    if key not in delais and key not in RULES:
+        return {"erreur": f"Type inconnu. Types ({pays['nom']}) : {', '.join(delais)} ; autres types : "
+                          f"{', '.join(RULES)} (délai non relevé pour ce pays).", "pays": pays}
+    source = f"{svc['nom']}, {regime['reference']}, relevé du {regime['releve_le']}"
+    res = {"document": document, "type_document": key, "pays": pays, "droit": pays["nom"],
+           "delai_annees": delais.get(key), "reference": regime["reference"],
+           "hors_france": (f"Lieu hors de France ({pays['nom']}) : délais du pays ({source}), pas ceux du Code du "
+                           "patrimoine français. " + PISTE_TRANSCRIPTION)}
+    if "erreur" not in francaise:
+        res["communicable_si_transcrit_en_france"] = francaise.get("communicable")
+    if key not in delais:
+        res["communicable"] = None
+        res["regle"] = (f"{pays['nom']} : aucun délai relevé pour ce type de document ; délais relevés : "
+                        + ", ".join(f"{LIBELLES_ETRANGERS.get(k, k)} {v} ans" for k, v in delais.items())
+                        + f" ({source}). Régime à vérifier auprès du service.")
+    else:
+        res["regle"] = (f"{pays['nom']} : {LIBELLES_ETRANGERS.get(key, key)} publics après {delais[key]} ans "
+                        f"({source}).")
+        y = _year(date_document)
+        if y is None:
+            res["communicable"] = None
+            res["note"] = "Date du document inconnue ou imprécise : préciser l'année."
+        else:
+            res["communicable_a_partir_de"] = y + delais[key] + 1  # année pleine écoulée, jour de l'acte inconnu
+            res["communicable"] = today.year >= res["communicable_a_partir_de"]
+    res["rgpd"] = "Ne jamais publier de données sur des personnes vivantes sans leur consentement (RGPD)."
+    en_ligne = key if key in DOCUMENTS else {"registre_population": "recensement"}.get(key, "")
+    vue = view(svc, en_ligne, _year(date_document), lieu)
+    res["service_archives"] = vue
+    res["en_ligne"] = vue.get("en_ligne_pour_la_demande")
+    if res["communicable"] and res["en_ligne"] is not True:
+        res["si_pas_en_ligne"] = {"conseil": (
+            "Communicable d'après ces délais mais " + ("pas en ligne" if res["en_ligne"] is False else
+                                                        "mise en ligne inconnue pour cette demande")
+            + f" : vérifier {vue.get('lien', '')}, sinon la salle de lecture du dépôt compétent ou l'administration "
+            "communale du lieu (exemplaire communal) ; conditions de délivrance non relevées par le plugin.")}
+    elif res["communicable"] is False:
+        res["si_non_communicable"] = ("Pas encore public d'après ces délais : s'adresser à l'administration "
+                                      "communale du lieu ; les conditions de délivrance aux personnes concernées "
+                                      "ne sont pas relevées par le plugin.")
     return res

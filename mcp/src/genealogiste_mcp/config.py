@@ -73,6 +73,9 @@ class Config:
     gramps_url: str = ""
     gramps_user: str = ""
     gramps_password: str = ""
+    # Archives de l'État en Belgique (AGATHA, #420) : compte personnel facultatif, jamais journalisé ni renvoyé
+    arch_be_user: str = ""
+    arch_be_password: str = ""
     gramps_ttl: float = 30.0  # secondes entre deux rafraîchissements en lecture (mode gramps)
     gramps_notes_auto: str = "true"  # notes de preuve Genealogiste:auto : true (toute la base) | modifies | false
     gramps_notes_liens: bool = False  # liens internes gramps:// dans ces notes (#279) ; changement : par recalcul
@@ -478,6 +481,8 @@ def load_config() -> Config:
         gramps_url=env("GENEALOGISTE_GRAMPS_URL", "").rstrip("/"),
         gramps_user=env("GENEALOGISTE_GRAMPS_USER", ""),
         gramps_password=env("GENEALOGISTE_GRAMPS_PASSWORD", ""),
+        arch_be_user=env("GENEALOGISTE_ARCH_BE_USER", "").strip(),
+        arch_be_password=env("GENEALOGISTE_ARCH_BE_PASSWORD", ""),
         gramps_ttl=float(env("GENEALOGISTE_GRAMPS_TTL", "30") or 30),
         gramps_notes_auto=notes_auto_mode(env("GENEALOGISTE_GRAMPS_NOTES_AUTO")),
         gramps_notes_liens=notes_liens(env("GENEALOGISTE_GRAMPS_NOTES_LIENS")),

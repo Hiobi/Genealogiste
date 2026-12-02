@@ -21,6 +21,7 @@ class SourceContext:
     journal: Journal
     config: Config
     registres_vus: set = field(default_factory=set)  # ARK de registre déjà détaillés dans la session
+    sessions: dict = field(default_factory=dict)  # état de connexion par source (AGATHA, #420), en mémoire seulement
 
 
 def person_record(

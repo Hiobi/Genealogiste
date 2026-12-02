@@ -19,7 +19,7 @@ from urllib.parse import urljoin, urlsplit
 
 from .. import archives, ark, couverture_3e, couverture_recensements
 from ..normalize.names import strip_accents
-from . import mnesys
+from . import agatha, mnesys
 from .base import DAY, SourceContext, SourceError, envelope, error_envelope
 
 HOST = "https://archivesdepartementales.lenord.fr"
@@ -793,6 +793,8 @@ def rechercher(ctx: SourceContext, service: str, commune: str, annee: int, type_
     pour les hypothèques, sous-série 4 Q (commune = bureau des hypothèques ; indicateurs, tables et répertoires ;
     HYPI, HYPT, HYPR pour une seule catégorie, #378) ; CAD pour les plans du cadastre (commune seule ; cadastre du
     Consulat et cadastre napoléonien, #379). Aucun nom de personne envoyé."""
+    if (service or "").strip().upper() == agatha.CODE:  # Archives de l'État en Belgique (#420)
+        return agatha.rechercher(ctx, commune, annee, type_acte, page, personne, annee_fin)
     params = {"service": service, "commune": commune, "annee": annee, "type_acte": type_acte, "page": page,
               "annee_fin": annee_fin}
     svc = None
@@ -806,7 +808,7 @@ def rechercher(ctx: SourceContext, service: str, commune: str, annee: int, type_
             svc = archives.by_code(service)
             if not svc or not svc.get("recherche_registres"):
                 raise ValueError(f"Recherche de registres non disponible pour {service or '?'} ; services pris en "
-                                 f"charge : {', '.join(services_registres())}.")
+                                 f"charge : {', '.join(services_registres())} ; Belgique : {agatha.CODE}.")
             commune = " ".join((commune or "").split())
         else:
             commune = " ".join(strip_accents(commune or "").upper().split())

@@ -12,6 +12,10 @@ Outils : `cotes_a_consulter`, `prochaine_source`, `liens_recherche`, `sources_ca
 Ces outils donnent le **pays du lieu** (`pays` : code, nom, provenance) : hors de France, aucune série d'AD
 (renvoi générique, transcription éventuelle en France) ; pays inconnu : séries d'AD « si le lieu est en
 France » seulement, et demander le pays ou le département à l'utilisateur, sans présumer la France.
+Lieu en Belgique : Archives de l'État (service `AGATHA`), délais belges (`communicabilite`), pistes sans cote ;
+`archives_registres(service="AGATHA", commune=…, annee=…, type_acte=…)` trouve les registres (paroissiaux avant
+1796, état civil ensuite) ; les images se téléchargent à la main, connecté, puis `piece_archiver`
+(docs/archives-belges.md).
 Pour AD59 et les services Mnesys du référentiel (AD14, AD19, AD25, AD27, AD37, AD39, AD51, AD55, AD58, AD69, AD80, AD90, AD91, AD972), `archives_registres(service=…, commune=…, annee=…, type_acte="N"|"M"|"D", personne=id)`
 localise les registres depuis le résultat officiel. Une page par appel ; poursuivre explicitement avec
 `page_suivante`. `NMD` ou le type vide ne filtre pas le type ; `type_acte="TD"` donne les tables décennales
