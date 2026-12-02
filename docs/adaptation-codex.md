@@ -214,6 +214,18 @@ Le client de test a répondu à 20 demandes natives, dont quatre refus pour
 Toutes les assertions ont réussi (`"resultat": "OK"`, code de sortie 0).
 Les versions 0.170 et 0.171 restent à tester et ne sont pas admises par la recette.
 
+Le 2 décembre 2026, sous Linux avec Codex CLI 0.166.0, 0.169.0 et 0.172.0 (#407), `make test-codex` a vérifié
+l’isolation de deux conversations éphémères avec le backend fichier. La première transmet au
+fournisseur local une conclusion fictive contenant un marqueur. La seconde sélectionne le skill
+installé `genealogiste-verifier` et fournit uniquement l’identifiant et le fait à contrôler.
+Le fournisseur reçoit le fait et le corps du skill au premier tour. Toutes les requêtes de ce tour
+sont exemptes du marqueur, et toute référence à une réponse antérieure désigne une réponse du second fil.
+Les deux lectures de la fiche ont reçu chacune une approbation simulée. L’arbre GEDCOM est resté
+identique octet pour octet. Chaque exécution a renvoyé `"isolation_verificateur": "OK"` et
+`"resultat": "OK"` avec huit skills, 110 outils MCP et 22 décisions d’approbation simulées.
+Le fournisseur local impose les appels. La conduite de l’enquête et la qualité du verdict d’un modèle
+restent à évaluer.
+
 ## Mise à jour
 
 Mettre à jour le checkout vers une version publiée, puis réinstaller le plugin avec `codex plugin remove`

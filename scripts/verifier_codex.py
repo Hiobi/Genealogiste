@@ -11,6 +11,7 @@ import json
 import os
 import re
 import runpy
+import secrets
 import select
 import shutil
 import subprocess
@@ -82,6 +83,7 @@ class Fournisseur(ThreadingHTTPServer):
 
     appel: dict
     requetes: int
+    observations: list[tuple[dict, str]] | None = None
 
 
 class Reponse(BaseHTTPRequestHandler):
@@ -103,12 +105,15 @@ class Reponse(BaseHTTPRequestHandler):
             text = "Diff à relire avant application :\n" + diff if diff else "Recette terminée."
             item = {"type": "message", "id": "msg_final", "role": "assistant", "status": "completed",
                     "content": [{"type": "output_text", "text": text}]}
+        response_id = f"resp_{fixture.appel['call_id']}_{fixture.requetes}"
+        if fixture.observations is not None:
+            fixture.observations.append((body, response_id))
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
         events = [
             {"type": "response.output_item.done", "output_index": 0, "item": item},
-            {"type": "response.completed", "response": {"id": "resp_fixture", "status": "completed",
+            {"type": "response.completed", "response": {"id": response_id, "status": "completed",
              "output": [item], "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}}},
         ]
         for event in events:
@@ -162,13 +167,16 @@ class Client:
             self.process.kill()
             self.process.wait()
 
-    def outil(self, provider, thread, name, arguments, action="accept", avant=None):
+    def outil(self, provider, thread, name, arguments, action="accept", avant=None, entrees=None):
         """Le tool call vient du tour natif ; jamais de mcpServer/tool/call (RPC sans approbation)."""
         call = f"recette_{self.numero}"
         provider.appel = {"type": "function_call", "namespace": "mcp__genealogiste", "name": name,
                           "id": call, "call_id": call, "arguments": json.dumps(arguments), "status": "completed"}
         provider.requetes = 0
-        self.rpc("turn/start", {"threadId": thread, "input": [{"type": "text", "text": f"Recette {name}"}]})
+        provider.observations = [] if entrees is not None else None
+        if entrees is None:
+            entrees = [{"type": "text", "text": f"Recette {name}"}]
+        self.rpc("turn/start", {"threadId": thread, "input": entrees})
         prompts = 0
         result = None
         presentation = []
@@ -207,6 +215,35 @@ class Client:
                 return payload
 
 
+def verifier_isolation(client, provider, base, chercheur, skill, arbre):
+    marqueur = "conclusion-fixture-" + secrets.token_hex(16)
+    avant = arbre.read_bytes()
+    personne = client.outil(provider, chercheur, "arbre_personne", {"id": "I1"},
+                            entrees=[{"type": "text", "text": f"Conclusion fictive du chercheur : {marqueur}"}])
+    assert personne["id"] == "I1"
+    assert marqueur in json.dumps(provider.observations)
+    assert arbre.read_bytes() == avant
+
+    verificateur = client.rpc("thread/start", {"cwd": str(base), "ephemeral": True})["thread"]["id"]
+    assert verificateur != chercheur
+    fait = "I1 : naissance le 12 mars 1820 à Rochefort."
+    selection = {"type": "skill", "name": skill["name"], "path": skill["path"]}
+    personne = client.outil(provider, verificateur, "arbre_personne", {"id": "I1"},
+                            entrees=[{"type": "text", "text": fait}, selection])
+    # Contrôler le corps effectivement distribué, hors description de l'inventaire des skills.
+    corps = Path(skill["path"]).read_text(encoding="utf-8").split("---", 2)[2].strip()
+    assert corps
+    requete_initiale = json.dumps(provider.observations[0][0]["input"], ensure_ascii=False)
+    assert json.dumps(corps, ensure_ascii=False)[1:-1] in requete_initiale, "Corps du skill absent"
+    assert fait in requete_initiale
+    precedentes = {None}
+    for requete, response_id in provider.observations:
+        assert marqueur not in json.dumps(requete), "Conclusion du premier fil transmise au second"
+        assert requete.get("previous_response_id") in precedentes, "Réponse étrangère au fil"
+        precedentes.add(response_id)
+    assert personne["id"] == "I1" and arbre.read_bytes() == avant
+
+
 def verifier(base: Path, *, environnement_mcp=None, parcours=None):
     home = base / "codex"
     home.mkdir()
@@ -241,18 +278,19 @@ requires_openai_auth = false
             client.send({"method": "initialized"})
             skills = client.rpc("skills/list", {"cwds": [str(base)], "forceReload": True})
             installes = {
-                s["name"].removeprefix("genealogiste:"): Path(s["path"])
+                s["name"].removeprefix("genealogiste:"): s
                 for row in skills["data"] for s in row["skills"]
                 if s["enabled"] and Path(s["path"]).is_relative_to(home / "plugins" / "cache")
             }
             attendus = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
             assert attendus == installes.keys(), (attendus, installes)
-            routeur = installes["genealogiste"]
+            skill_verification = installes["genealogiste-verifier"]
+            routeur = Path(installes["genealogiste"]["path"])
             liens = re.findall(r"\]\((\.\./\.\./(?:commands|agents)/[^)]+)\)", routeur.read_text())
             assert {Path(lien).parent.name for lien in liens} == {"commands", "agents"}, liens
             for lien in liens:
                 assert (routeur.parent / lien).is_file(), lien
-            verificateur = installes["genealogiste-verifier"]
+            verificateur = Path(skill_verification["path"])
             cible = "../methodologie-gps/references/verification-independante.md"
             assert f"]({cible})" in verificateur.read_text()
             assert (verificateur.parent / cible).is_file()
@@ -354,8 +392,10 @@ requires_openai_auth = false
                 assert "erreur" not in res, res
                 assert {str(p): p.read_bytes() for p in destination.rglob("*") if p.is_file()} != before
             intact()
+            verifier_isolation(client, provider, base, thread, skill_verification, arbre)
             print(json.dumps({"codex": version, "skills": sorted(attendus), "outils_mcp": catalogue,
-                              "approbations_natives": client.approbations, "resultat": "OK"}, ensure_ascii=False, indent=2))
+                              "isolation_verificateur": "OK", "approbations_natives": client.approbations,
+                              "resultat": "OK"}, ensure_ascii=False, indent=2))
         finally:
             client.close()
             provider.shutdown()
