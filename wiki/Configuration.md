@@ -46,7 +46,7 @@ Les identifiants FamilySearch ne doivent plus être configurés : l’ancien exp
 | Besoin | Variables et guide |
 |---|---|
 | Gramps Web | `GENEALOGISTE_GRAMPS_URL`, `GENEALOGISTE_GRAMPS_USER`, `GENEALOGISTE_GRAMPS_PASSWORD` ; `GENEALOGISTE_GRAMPS_NOTES_LIENS=true` pour des liens cliquables dans les notes de preuve ; `GENEALOGISTE_GRAMPS_TACHES=true` pour proposer des tâches dans la vue Tâches ; `GENEALOGISTE_GRAMPS_PRIVE_VIVANTS=propose` pour ajouter aux propositions le marquage privé des vivants touchés (`auto` refusé) ; [guide Gramps](../docs/gramps-web.md) |
-| Archives de l’État en Belgique (AGATHA) | `GENEALOGISTE_ARCH_BE_USER`, `GENEALOGISTE_ARCH_BE_PASSWORD` : compte gratuit créé à la main, facultatif (la recherche de registres n’en demande pas), utilisé seulement par `agatha_connexion` (accord demandé), jamais journalisé ni renvoyé ; les images restent à télécharger à la main ; [archives belges](../docs/archives-belges.md) |
+| Archives de l’État en Belgique (AGATHA) | `GENEALOGISTE_ARCH_BE_USER`, `GENEALOGISTE_ARCH_BE_PASSWORD` : compte gratuit créé à la main, facultatif (la recherche de registres et la liste des vues n’en demandent pas), envoyé seulement par `agatha_connexion` (accord demandé), jamais journalisé ni renvoyé ; nécessaire pour télécharger une image avec `agatha_image` (accord demandé, 100 images par jour au plus) ; [archives belges](../docs/archives-belges.md) |
 | Miroir Git privé | `GENEALOGISTE_GIT_MIRROR`, `GENEALOGISTE_GIT_REMOTE` ; aucun dépôt public pour l’arbre |
 | Notes Markdown/Obsidian | `GENEALOGISTE_NOTES_DIR` ; vide = désactivées ; [guide des notes](../docs/notes.md) |
 | Confidentialité des notes | `GENEALOGISTE_NOTES_VIVANTS=masquer` par défaut ; `complet` pour un espace strictement privé |
