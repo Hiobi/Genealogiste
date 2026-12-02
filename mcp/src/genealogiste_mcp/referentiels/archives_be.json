@@ -1,0 +1,125 @@
+{
+ "_description": "Référentiel des services d'archives publiques belges (docs/archives-belges.md). Même format que archives_fr.json, plus : pays (code ISO), communicabilite (délais du pays, sourcés), plafond_actes_jour, telechargement_manuel, liens (moteurs de recherche à ouvrir dans le navigateur) et depots. Ne saisir que des valeurs vérifiées ; verifie_le = date de la dernière vérification humaine de l'entrée (absente : relevé automatisé seulement).",
+ "services": [
+  {
+   "code": "AGATHA",
+   "nom": "Archives de l'État en Belgique (AGATHA)",
+   "type": "nationales",
+   "pays": "BE",
+   "site": "https://agatha.arch.be",
+   "visionneuse": "https://agatha.arch.be/fr/search/genealogie/",
+   "inscription": true,
+   "en_ligne": {},
+   "releve_le": "2026-12-02",
+   "references": [
+    "https://agatha.arch.be/fr/help/",
+    "https://agatha.arch.be/fr/help/beginning/",
+    "https://www.arch.be/index.php?l=fr&m=genealogiste"
+   ],
+   "notes": "Établissement scientifique fédéral, 20 dépôts. AGATHA remplace search.arch.be et genealogie.arch.be. Moteur « Sources généalogiques » : registres paroissiaux et d'état civil par commune (communes d'avant la fusion de 1977), paroisse, type d'acte et période, sans nom ; les AE numérisent l'exemplaire du tribunal de première instance ; annexes de mariage non numérisées. Recherche libre ; compte gratuit obligatoire pour voir les images ; téléchargement depuis la visionneuse limité à 100 actes par jour, usage personnel. Aucune API publique documentée : l'adaptateur de recherche (archives_registres, service AGATHA) repose sur les points d'accès internes relevés le 2026-12-02.",
+   "plafond_actes_jour": 100,
+   "recherche": "agatha",
+   "telechargement_manuel": "Images non téléchargées par le plugin (visionneuse Mirador non qualifiée, compte obligatoire) : l'utilisateur se connecte sur agatha.arch.be, télécharge la vue depuis la visionneuse (au plus 100 actes par jour, usage personnel), puis fournit le fichier à piece_archiver ou media_enregistrer avec la référence (dépôt, registre, vue, URL permanente de la fiche).",
+   "visionneuse_acces": {
+    "famille": "authentifie",
+    "logiciel": "Mirador 3",
+    "iiif": null,
+    "protection": null,
+    "releve_le": "2026-12-02",
+    "reference": "https://agatha.arch.be/fr/help/"
+   },
+   "couvertures": {
+    "paroissiaux": [
+     {
+      "etat": "en_ligne",
+      "a": 1796,
+      "reference": "https://agatha.arch.be/fr/help/",
+      "note": "Registres paroissiaux jusqu'à 1796 : plus de 28 000 registres, quasi tous numérisés, y compris ceux conservés hors des Archives de l'État."
+     }
+    ],
+    "naissance": [
+     {
+      "etat": "en_ligne",
+      "de": 1796,
+      "a": 1920,
+      "reference": "https://agatha.arch.be/fr/help/",
+      "note": "État civil de 1796 à 1920 (plus de 36 000 registres, exemplaire du tribunal de première instance). Naissances publiques après 100 ans."
+     }
+    ],
+    "mariage": [
+     {
+      "etat": "en_ligne",
+      "de": 1796,
+      "a": 1920,
+      "reference": "https://agatha.arch.be/fr/help/",
+      "note": "État civil de 1796 à 1920 ; annexes de mariage non numérisées. Mariages publics après 75 ans."
+     }
+    ],
+    "deces": [
+     {
+      "etat": "en_ligne",
+      "de": 1796,
+      "a": 1920,
+      "reference": "https://agatha.arch.be/fr/help/",
+      "note": "État civil de 1796 à 1920. Décès publics après 50 ans."
+     }
+    ],
+    "tables_decennales": [
+     {
+      "etat": "en_ligne",
+      "de": 1796,
+      "a": 1920,
+      "reference": "https://agatha.arch.be/fr/help/",
+      "note": "Tables décennales et index annuels rattachés aux registres d'état civil, dès 1796."
+     }
+    ],
+    "recensement": [
+     {
+      "etat": "partielle",
+      "de": 1846,
+      "reference": "https://agatha.arch.be/fr/help/",
+      "note": "Registres de population dès 1846 : mise en ligne partielle, publics après 120 ans ; l'exemplaire courant est à l'administration communale."
+     }
+    ]
+   },
+   "communicabilite": {
+    "reference": "https://agatha.arch.be/fr/help/",
+    "releve_le": "2026-12-02",
+    "delais": {
+     "deces": 50,
+     "mariage": 75,
+     "naissance": 100,
+     "registre_population": 120
+    }
+   },
+   "liens": [
+    {
+     "site": "AGATHA — Sources généalogiques (Archives de l'État en Belgique)",
+     "url": "https://agatha.arch.be/fr/search/genealogie/",
+     "couverture": "registres paroissiaux (jusqu'à 1796) et état civil (1796-1920), tables décennales et index annuels",
+     "connexion_requise": true,
+     "note": "Recherche par commune, paroisse, type d'acte et période, sans nom (aussi par archives_registres, service AGATHA). Compte gratuit obligatoire pour voir les images."
+    },
+    {
+     "site": "AGATHA — Analyses d'actes (Archives de l'État en Belgique)",
+     "url": "https://agatha.arch.be/fr/search/analyses/",
+     "couverture": "plus de 13 millions d'actes analysés et 42 millions de noms indexés (notaires, milice, étrangers, permis de bâtir…)",
+     "connexion_requise": false,
+     "note": "Recherche nominative à saisir dans le formulaire ; jokers * et ?. Une analyse est une source dérivée : remonter à l'acte."
+    },
+    {
+     "site": "AGATHA — Inventaires d'archives (Archives de l'État en Belgique)",
+     "url": "https://agatha.arch.be/fr/search/ead/",
+     "couverture": "descriptions plein texte des fonds, export PDF ou EAD-XML, articles partiellement numérisés",
+     "connexion_requise": true,
+     "note": "Compte gratuit obligatoire pour les images."
+    }
+   ],
+   "depots": {
+    "Bruxelles": ["Archives générales du Royaume", "Archives de l'État à Bruxelles", "Archives générales du Royaume 2 (dépôt Joseph Cuvelier)", "Archives du Palais royal", "CegeSoma", "Service Archives des Victimes de la Guerre"],
+    "Wallonie": ["Arlon", "Eupen", "Liège", "Louvain-la-Neuve", "Mons", "Namur", "Tournai"],
+    "Flandre": ["Anvers", "Beveren", "Bruges", "Courtrai", "Gand", "Hasselt", "Louvain"]
+   }
+  }
+ ]
+}

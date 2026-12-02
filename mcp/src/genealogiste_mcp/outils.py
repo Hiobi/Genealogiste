@@ -83,6 +83,9 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     "archives_naviguer": (RESEAU, COLLECTE),
     "archives_registres": (RESEAU, COLLECTE),
     "archives_planche": (RESEAU, COLLECTE),  # écrit une planche dans le cache d'images, comme archive_image
+    # Archives de l'État en Belgique (#420) : envoie l'identifiant et le mot de passe du compte AGATHA de
+    # l'utilisateur à agatha.arch.be ; aucune donnée de personne. La recherche (archives_registres) ne se connecte pas.
+    "agatha_connexion": (IDENTIFIANTS, ECRITURE),
     # sondage guidé (#156) : sans réseau ; avec enquete, note lectures, historique et verdict dans l'état
     # d'enquête (registre négatif : entrée de journal), jamais le budget ni la réouverture
     "archives_sonder": (ECRITURE, COLLECTE),

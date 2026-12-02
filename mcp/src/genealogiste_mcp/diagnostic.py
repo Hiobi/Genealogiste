@@ -135,6 +135,8 @@ def controles_locaux(a, probleme: dict | None, config) -> list[dict]:
             "gramps_taches": getattr(config, "gramps_taches", False),
             "gramps_prive_vivants": getattr(config, "gramps_prive_vivants", "off"),
             "matchid_token": "défini" if config.matchid_token else "absent",
+            "arch_be_user": "défini" if getattr(config, "arch_be_user", "") else "absent",
+            "arch_be_password": "défini" if getattr(config, "arch_be_password", "") else "absent",
             "wikitree_app_id": "défini" if config.wikitree_app_id else "absent",
             "mcp_token": "défini" if os.environ.get("MCP_TOKEN") else "absent",
             # Contact du User-Agent (#211, lot D) : donnée personnelle, jamais affichée en clair.

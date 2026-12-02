@@ -66,9 +66,9 @@ def test_table_complete_pour_chaque_hote_interroge():
 # (visionneuse ou manifeste IIIF d'un service, résolution ARK) sont couverts par le référentiel et ark.NAANS.
 HOTES_OUTILS = {
     "archive_image": {"archivesdepartementales.lenord.fr", "gallica.bnf.fr"},
-    "archives_naviguer": {"archivesdepartementales.lenord.fr", "gallica.bnf.fr"},
+    "archives_naviguer": {"archivesdepartementales.lenord.fr", "gallica.bnf.fr", "agatha.arch.be"},
     "archives_planche": {"archivesdepartementales.lenord.fr", "gallica.bnf.fr"},
-    "archives_registres": {"archivesdepartementales.lenord.fr"},
+    "archives_registres": {"archivesdepartementales.lenord.fr", "agatha.arch.be"},
     "piece_archiver": {"archivesdepartementales.lenord.fr", "gallica.bnf.fr"},
     "ark_resoudre": {"n2t.net"},
     "gallica_alto": {"gallica.bnf.fr"}, "gallica_recherche": {"gallica.bnf.fr"},

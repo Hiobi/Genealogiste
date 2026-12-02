@@ -75,7 +75,7 @@ def next_source_hint(fact: str, when: str = "", where: Any = "") -> list[dict]:
     migration = fact in FAITS_MIGRATION or (fact == "RESI" and pays["france"] is False)
     out = _migration(fact, when, pays) if migration else _hints(fact, when, lieu_texte(where))
     if pays["france"] is False and not migration:
-        out = _hors_france(fact, out, pays)
+        out = _hors_france(fact, out, pays, when, lieu_texte(where))
     elif pays["france"] is None:
         for d in out:
             if d["cote_typique"] in _COTES_AD:
@@ -276,8 +276,18 @@ def _cadastre_nord(fact: str, lieu: str, sources: list[dict]) -> None:
         d["cadastre_ad59"] = dict(aide)
 
 
-def _hors_france(fact: str, sources: list[dict], pays: dict) -> list[dict]:
+def _hors_france(fact: str, sources: list[dict], pays: dict, when: str = "", lieu: str = "") -> list[dict]:
     nom = pays["nom"] or "pays étranger"
+    if pays["code"] == "BE":  # #420 : pistes des Archives de l'État, sans cote ni série française
+        from . import be_sources
+
+        out = be_sources.pistes(fact, _year(when), lieu)
+        if fact in FAITS_ETAT_CIVIL:
+            out.append({"source": "Transcription de l'acte en France (commune du dernier domicile) ou état civil "
+                                  "consulaire", "cote_typique": "registres d'état civil de la commune française ; "
+                                  "Service central d'état civil (Nantes) pour l'état civil consulaire",
+                        "pourquoi": PISTE_TRANSCRIPTION})
+        return out + [d for d in sources if d["cote_typique"] not in _COTES_AD]
     out = [{"source": f"État civil et archives du lieu ({nom})", "cote_typique": RENVOI_INTERNATIONAL,
             "pourquoi": "lieu hors de France : les séries des archives départementales françaises ne s'appliquent "
                         "pas ; chercher l'état civil ou les registres locaux du pays",

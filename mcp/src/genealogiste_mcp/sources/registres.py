@@ -19,7 +19,7 @@ from urllib.parse import urljoin, urlsplit
 
 from .. import archives, ark, couverture_3e, couverture_recensements
 from ..normalize.names import strip_accents
-from . import mnesys
+from . import agatha, mnesys
 from .base import DAY, SourceContext, SourceError, envelope, error_envelope
 
 HOST = "https://archivesdepartementales.lenord.fr"
@@ -299,7 +299,7 @@ def _position(date_plan: list[int] | int | None, periode: list[int]) -> str | No
 
 def services_registres() -> list[str]:
     """Services dont la recherche de registres par commune et année est disponible."""
-    return ["AD59", *sorted(s["code"] for s in archives.services() if s.get("recherche_registres"))]
+    return ["AD59", *sorted(s["code"] for s in archives.services() if s.get("recherche_registres")), agatha.CODE]
 
 
 def _noeuds_formulaire(http, host: str, uuid: str) -> list[_Noeud]:
@@ -793,6 +793,8 @@ def rechercher(ctx: SourceContext, service: str, commune: str, annee: int, type_
     pour les hypothèques, sous-série 4 Q (commune = bureau des hypothèques ; indicateurs, tables et répertoires ;
     HYPI, HYPT, HYPR pour une seule catégorie, #378) ; CAD pour les plans du cadastre (commune seule ; cadastre du
     Consulat et cadastre napoléonien, #379). Aucun nom de personne envoyé."""
+    if (service or "").strip().upper() == agatha.CODE:  # Archives de l'État en Belgique (#420)
+        return agatha.rechercher(ctx, commune, annee, type_acte, page, personne, annee_fin)
     params = {"service": service, "commune": commune, "annee": annee, "type_acte": type_acte, "page": page,
               "annee_fin": annee_fin}
     svc = None

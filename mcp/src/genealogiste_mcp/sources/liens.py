@@ -61,6 +61,9 @@ def search_links(nom: str, prenom: str = "", ne_vers: str = "", lieu: str = "", 
                 "https://francearchives.gouv.fr/fr/search?" + urlencode({"q": f"archives départementales {dep}"}),
                 "état civil, registres paroissiaux, matricules, recensements numérisés",
                 note="Le site des AD est accessible depuis la fiche du service sur FranceArchives.")
+    etranger = archives.service_du_pays(pays_du_lieu(lieu)["code"]) if lieu else None
+    for lien in (etranger or {}).get("liens", []):  # #420 : moteurs du service national du pays (AGATHA)
+        add(lien["site"], lien["url"], lien.get("couverture", ""), lien["connexion_requise"], lien.get("note", ""))
     add("Retronews (presse)", "https://www.retronews.fr/",
         "presse ancienne (complète Gallica)", True, note=f'Rechercher « "{prenom} {nom}" ».')
     if dy and dy >= 1970:
@@ -96,6 +99,21 @@ DOCS = {"BIRT": "naissance", "CHR": "naissance", "BAPM": "naissance", "MARR": "m
 def cote_suggestions(fait: str, date: str = "", lieu: str = "") -> dict:
     place = normalize_place(lieu) if lieu else {}
     pays = pays_du_lieu(lieu)
+    etranger = archives.service_du_pays(pays["code"]) if pays["france"] is False else None
+    if etranger:  # #420 : service national du pays relevé (Archives de l'État en Belgique), sans série française
+        return {
+            "fait": fait,
+            "lieu": place.get("commune") or lieu,
+            "pays": pays,
+            "service": etranger["nom"],
+            "service_archives": archives.service(lieu=lieu, document=DOCS.get(fait.upper(), ""), annee=_year(date)),
+            "sources": next_source_hint(fait.upper(), date, lieu),
+            "series": {},
+            "piste_francaise": PISTE_TRANSCRIPTION,
+            "avertissement": f"Lieu hors de France ({pays['nom']}) : aucune cote d'archives départementales "
+                             "françaises ni cote du pays ; la recherche se fait par commune, type d'acte et "
+                             "période dans les moteurs du service (liens_recherche, archives_registres).",
+        }
     if pays["france"] is False:  # #283 : aucune série ni service d'AD hors de France
         return {
             "fait": fait,
