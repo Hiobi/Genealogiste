@@ -711,7 +711,7 @@ Tests : `tests/test_ecritures.py`.
 ## Images AGATHA : session, plafond et Referer
 
 `sources/agatha.py`, `http.py` (`gardes_hote`), #422 ; détail et marche à suivre :
-[archives-belges.md](archives-belges.md#images-téléchargement-encadré).
+[archives-belges.md](archives-belges.md#images--téléchargement-encadré).
 
 Les Archives de l'État en Belgique exigent un compte pour voir les images et limitent le téléchargement à 100
 actes par jour, pour un usage personnel. Leur service d'images (`i3f.arch.be`) ne vérifie pourtant que l'en-tête

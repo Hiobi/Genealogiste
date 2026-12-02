@@ -6,7 +6,7 @@ téléchargées une à une sur accord**. Pour un lieu belge, `archives_service`,
 `archives_registres(service="AGATHA", …)` interroge le moteur Sources généalogiques sans compte ;
 `archives_naviguer` liste les vues d'un registre (manifeste IIIF public) ; `agatha_image` télécharge une vue dans
 une session ouverte par `agatha_connexion`, au plus 100 images par jour, avec l'accord de l'utilisateur à chaque
-appel : voir [Images](#images-téléchargement-encadré). **L'accord des Archives de l'État pour cet accès machine
+appel : voir [Images](#images--téléchargement-encadré). **L'accord des Archives de l'État pour cet accès machine
 n'est pas encore obtenu** ([Ce qui reste](#ce-qui-reste)). Les autres pays gardent le renvoi générique (#283).
 
 Sources lues le 2 décembre 2026 : [AGATHA](https://agatha.arch.be/), [aide](https://agatha.arch.be/fr/help/),
@@ -55,7 +55,7 @@ valables. `genealogie.arch.be` redirige aussi vers AGATHA. Quatre moteurs :
 
 | Moteur | URL | Contenu | Compte |
 |---|---|---|---|
-| Sources généalogiques | `/fr/search/genealogie/` | registres paroissiaux et état civil, recherche **par commune, paroisse, type d'acte et période**, sans nom | obligatoire pour voir les images (règle du site, appliquée par son interface : voir [Images](#images-téléchargement-encadré)) |
+| Sources généalogiques | `/fr/search/genealogie/` | registres paroissiaux et état civil, recherche **par commune, paroisse, type d'acte et période**, sans nom | obligatoire pour voir les images (règle du site, appliquée par son interface : voir [Images](#images--téléchargement-encadré)) |
 | Analyses d'actes | `/fr/search/analyses/` | plus de 13 millions d'actes, 42 millions de noms indexés (notaires, milice, étrangers, permis de bâtir…), **recherche nominative** ; jokers `*` et `?` | recherche libre |
 | Inventaires d'archives | `/fr/search/ead/` | descriptions plein texte, export PDF ou EAD-XML, articles partiellement numérisés | obligatoire pour les images |
 | Producteurs d'archives | — | en développement | — |

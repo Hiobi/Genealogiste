@@ -25,6 +25,7 @@ APPELS: dict[str, dict] = {
     "ark_resoudre": {"ark": "ark:/12148/bpt6k123456"},
     "archive_image": {"source": "https://iiif.example/iiif/vue1/info.json"},
     "piece_archiver": {"source": "https://iiif.example/iiif/vue1/info.json"},
+    "agatha_image": {"source": "AGATHA:213893", "page": 1},  # sans session : refus avant toute requête
     "wikidata_personne": {"nom": "Durand", "prenom": "Jean"},
     "wikidata_sparql": {"requete": "SELECT ?x WHERE { ?x wdt:P31 wd:Q5 } LIMIT 1"},
     "geo_commune": {"nom": "Lille"},
