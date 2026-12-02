@@ -14,10 +14,11 @@ ne pas présenter le fait comme vérifié ni appliquer une proposition qui en d�
 Chaque appel MCP, lecture comprise, exige l’approbation native Codex. Ces règles s’appliquent aussi aux
 procédures et rôles cités.
 
-1. Appeler `arbre_info` pour identifier le backend et les avertissements. Pour tout diagnostic, appeler
-   directement `diagnostic` : avec `reseau=false` pour un diagnostic local, et conserver ce réglage pour
-   tout contrôle complémentaire. Le contrôle des vivants exige le réseau ; expliquer cette limite avant
-   de proposer un diagnostic distinct. Si le serveur est absent, orienter vers le [guide Codex](../../docs/adaptation-codex.md).
+1. Pour un diagnostic, commencer par `diagnostic`. En mode local, appeler uniquement
+   `diagnostic(reseau=false)`, même si la demande mentionne les vivants. Expliquer que leur contrôle
+   nécessite un diagnostic réseau distinct et l’accord de l’utilisateur.
+   Pour les autres parcours, commencer par `arbre_info` pour identifier le backend et les avertissements.
+   Si le serveur est absent, orienter vers le [guide Codex](../../docs/adaptation-codex.md).
    Les données appartiennent à un dossier privé distinct du plugin.
 2. Choisir le parcours demandé.
    - **Rechercher** avec [cherche](../../commands/cherche.md), en tenant compte des variantes, dates

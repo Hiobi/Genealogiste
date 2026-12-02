@@ -12,7 +12,8 @@ Diagnostic : **$ARGUMENTS**
    de rôle (Editor attendu : un rôle plus faible interdit l'écriture, Owner/Admin est déconseillé) et de réglages.
    Ajouter l'accord entre la racine Sosa et la personne de référence de Gramps : en cas d'écart, donner les deux
    identifiants et la procédure manuelle du remède (Gramps Web n'a aucun point d'API pour la modifier).
-   Contrôle des vivants : non lancé par défaut (une ligne). Si l'argument contient « vivants », ou si cette ligne
+   Contrôle des vivants : non lancé par défaut (une ligne). En mode local, rester sur `diagnostic(reseau=false)` et proposer un diagnostic réseau distinct si le contrôle des vivants est demandé.
+   En mode réseau, si l'argument contient « vivants », ou si cette ligne
    est en attention et que l'utilisateur l'accepte, appeler `diagnostic(vivants=true)` (lecture complète de l'arbre,
    30 requêtes au plus) ; donner les comptes et les identifiants tels quels (jamais de nom) ; remède :
    `gramps_proteger_vivants` (proposition, accord explicite).
