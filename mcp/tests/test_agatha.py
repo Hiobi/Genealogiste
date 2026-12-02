@@ -96,7 +96,8 @@ def test_politique_acces_plafonne_agatha(app):
     pol = app.http.politique.politique("agatha.arch.be")
     assert (pol.categorie, pol.intervalle, pol.plafond_jour) == ("archives", 3.0, 100)
     assert "100 actes par jour" in SERVICES["agatha.arch.be"].limites_documentees
-    assert registres.services_registres()[-1] == "AGATHA"
+    assert "AGATHA" not in registres.services_registres()  # liste des services Mnesys français inchangée
+    assert "Belgique : AGATHA" in server.archives_registres("AD00", "Somain", 1860)["erreur"]
 
 
 def test_archives_service_lieu_belge(app):

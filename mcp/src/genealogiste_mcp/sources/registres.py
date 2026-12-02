@@ -299,7 +299,7 @@ def _position(date_plan: list[int] | int | None, periode: list[int]) -> str | No
 
 def services_registres() -> list[str]:
     """Services dont la recherche de registres par commune et année est disponible."""
-    return ["AD59", *sorted(s["code"] for s in archives.services() if s.get("recherche_registres")), agatha.CODE]
+    return ["AD59", *sorted(s["code"] for s in archives.services() if s.get("recherche_registres"))]
 
 
 def _noeuds_formulaire(http, host: str, uuid: str) -> list[_Noeud]:
@@ -808,7 +808,7 @@ def rechercher(ctx: SourceContext, service: str, commune: str, annee: int, type_
             svc = archives.by_code(service)
             if not svc or not svc.get("recherche_registres"):
                 raise ValueError(f"Recherche de registres non disponible pour {service or '?'} ; services pris en "
-                                 f"charge : {', '.join(services_registres())}.")
+                                 f"charge : {', '.join(services_registres())} ; Belgique : {agatha.CODE}.")
             commune = " ".join((commune or "").split())
         else:
             commune = " ".join(strip_accents(commune or "").upper().split())
