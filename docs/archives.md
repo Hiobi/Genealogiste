@@ -9,6 +9,8 @@ restent dans `fr_sources.py` et dans la skill `sources-francaises`.
 Pour savoir quelles images le plugin peut résoudre et télécharger, voir le
 [catalogue des services et fonctions disponibles](../wiki/Services-archives.md).
 
+Hors de France : [archives belges (Archives de l'État, AGATHA)](archives-belges.md), non prises en charge à ce jour.
+
 ## Utilisation
 
 | Outil | Apport du référentiel |
