@@ -119,6 +119,14 @@ Le détail est dans chaque note de version.
   (onglet Code pris en charge, chat non). Aucun nouvel outil MCP, signatures et clés existantes inchangées
   (champs ajoutés) ; reconnecter le serveur MCP. Pas encore éprouvé : veille de dérive des nouveaux formulaires ;
   Claude Desktop sans recette.
+- [0.34.0](https://github.com/Hiobi/Genealogiste/releases/tag/v0.34.0) : **archives belges (AGATHA)**.
+  Pour un lieu en Belgique, `archives_service`, `communicabilite` (délais belges : décès 50 ans, mariages 75,
+  naissances 100, registres de population 120), `liens_recherche`, `cotes_a_consulter` et `prochaine_source`
+  répondent avec les Archives de l'État au lieu du renvoi générique ; `archives_registres(service="AGATHA",
+  commune, annee…)` liste registres paroissiaux, état civil et tables sans compte ni nom envoyé (#420). Nouvel
+  outil `agatha_connexion` (classe écriture, accord demandé) et variables `GENEALOGISTE_ARCH_BE_USER` /
+  `GENEALOGISTE_ARCH_BE_PASSWORD`. AGATHA n'a pas d'API publique : points d'accès internes, 3 s entre requêtes,
+  100 par jour. Images en voie manuelle (#422) ; reconnecter le serveur MCP.
 - [0.33.0](https://github.com/Hiobi/Genealogiste/releases/tag/v0.33.0) : **cadastre hors du Nord**.
   `archives_registres(type_acte="CAD")` vaut aussi pour AD14, AD19, AD25, AD39, AD55, AD58, AD69, AD90 et AD91
   (formulaires relevés le 28 novembre 2026) : plans seulement, aucun plan écarté sur sa date, lots triés et
