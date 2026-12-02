@@ -9,7 +9,10 @@ restent dans `fr_sources.py` et dans la skill `sources-francaises`.
 Pour savoir quelles images le plugin peut résoudre et télécharger, voir le
 [catalogue des services et fonctions disponibles](../wiki/Services-archives.md).
 
-Hors de France : [archives belges (Archives de l'État, AGATHA)](archives-belges.md), non prises en charge à ce jour.
+Hors de France : [archives belges (Archives de l'État, AGATHA)](archives-belges.md), dans un référentiel séparé de
+même format (`archives_be.json`, champ `pays`) : fiche du service, délais belges, liens et recherche de registres
+par commune (`archives_registres(service="AGATHA", …)`) ; images en voie manuelle. `archives.services()` reste la
+liste française ; `archives.validate()` contrôle les deux fichiers.
 
 ## Utilisation
 
