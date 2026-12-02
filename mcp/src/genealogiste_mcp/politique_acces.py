@@ -107,15 +107,25 @@ SERVICES: dict[str, Entree] = {
     "n2t.net": Entree("N2T (registre des NAAN ARK)"),
     # Veille des ajouts (#380, sources/veille_ad59.py) : robots.txt puis un flux ou une page par passage. Le forum
     # ne publie ni robots.txt (HTTP 404 au 2026-11-27) ni limite : valeurs prudentes du plugin, sans référence.
-    # AGATHA (#420, sources/agatha.py) : l'aide ne publie qu'une limite de téléchargement (100 actes par jour) ;
-    # aucune pour la recherche. Le plugin ne télécharge aucune image et applique par prudence 100 requêtes par
-    # jour, toutes requêtes confondues, à 3 s d'intervalle : valeurs du plugin, plus strictes que la limite publiée.
+    # AGATHA (#420, #422, sources/agatha.py) : l'aide ne publie qu'une limite de téléchargement (100 actes par
+    # jour) ; aucune pour la recherche. Recherche, fiches et manifestes (agatha.arch.be) : par prudence 100 requêtes
+    # par jour à 3 s d'intervalle. Images (i3f.arch.be) : 3 s d'intervalle, au plus 100 images par jour (compteur
+    # dédié de sources/agatha.py, garde d'hôte) et 200 requêtes par jour, info.json compris. Valeurs du plugin.
     "agatha.arch.be": Entree(
         "Archives de l'État en Belgique (AGATHA)", intervalle=3.0, plafond_jour=100, categorie="archives",
         reference="https://agatha.arch.be/fr/help/", releve_le="2026-12-02",
         limites_documentees="Aide AGATHA : téléchargement depuis la visionneuse limité à 100 actes par jour ; "
                             "aucune limite publiée pour la recherche ni règle sur l'accès automatisé. Valeur "
-                            "appliquée : 100 requêtes par jour (recherche seulement, aucune image téléchargée)."),
+                            "appliquée : 100 requêtes par jour (recherche, fiches et manifestes ; les images "
+                            "viennent de i3f.arch.be)."),
+    "i3f.arch.be": Entree(
+        "Archives de l'État en Belgique (images AGATHA)", intervalle=3.0, plafond_jour=200, categorie="archives",
+        reference="https://agatha.arch.be/fr/help/", releve_le="2026-12-02",
+        limites_documentees="Aide AGATHA : compte obligatoire pour voir les images, téléchargement limité à 100 "
+                            "actes par jour, usage personnel. Le service d'images ne vérifie que l'en-tête Referer "
+                            "de la visionneuse : le plugin applique lui-même la session ouverte et le plafond de "
+                            "100 images par jour (agatha_image, accord demandé) ; 200 requêtes par jour avec les "
+                            "info.json. Accord des Archives de l'État pour un accès machine non obtenu."),
     "forum-archivesdepartementales.lenord.fr": Entree(
         "Forum des AD59 (veille des ajouts)", intervalle=10.0, plafond_jour=20, categorie="archives"),
 }

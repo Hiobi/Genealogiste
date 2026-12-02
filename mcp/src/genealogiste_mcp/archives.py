@@ -10,7 +10,7 @@ sources et relevés sont documentés ; un relevé automatisé ne remplace pas la
 Les services d'un autre pays ont leur propre référentiel de même format (``archives_be.json`` : Archives de l'État
 en Belgique, #420), lu par ``services_etrangers()`` : ``services()`` reste la liste française. Une entrée étrangère
 porte ``pays`` (code ISO) et peut déclarer ``communicabilite`` (délais du pays), ``liens`` et
-``telechargement_manuel`` (docs/archives-belges.md).
+``telechargement_manuel`` ou ``telechargement_encadre`` (docs/archives-belges.md).
 """
 
 from __future__ import annotations
@@ -305,6 +305,9 @@ def view(s: dict, document: str = "", annee: int | None = None, lieu: str = "") 
                              else "lien_iiif_ou_fichier_a_fournir"}
     if s.get("telechargement_manuel"):  # visionneuse authentifiée non qualifiée (AGATHA, #420)
         out["telechargement"].update(etat="manuel", note=s["telechargement_manuel"])
+    if s.get("telechargement_encadre"):  # téléchargement sur accord, session et plafond (AGATHA, #422)
+        out["telechargement"].update(etat="sur_accord", note=" ".join(
+            x for x in (s["telechargement_encadre"], s.get("telechargement_manuel")) if x))
     if adaptateur and not s.get("recette"):
         out["telechargement"]["note"] = ("Adaptateur générique de l'éditeur ; aucun registre de ce service n'a encore "
                                          "passé de recette réelle : vérifier la première vue, repli lien IIIF ou "

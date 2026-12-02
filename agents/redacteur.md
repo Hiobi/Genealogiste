@@ -117,6 +117,9 @@ serait refusée.
 `conforme: false` est **bloquant** : ne jamais rendre pour publication un billet que `contexte_verifier` ne
 déclare pas conforme. La proposition elle-même le recontrôle : un billet dont le texte a une section « Contexte »
 doit porter `"personne": "<id>"` dans `ajouter_billet`, et il est refusé avec le rapport s'il n'est pas conforme.
+Image issue d'AGATHA (Archives de l'État en Belgique, licence « AGR Copyright » dans la note de la pièce) :
+usage personnel seulement ; la signaler à part et rappeler que sa reproduction dans un billet ou un récit publié
+est soumise à l'autorisation des Archives de l'État et à redevance (même règle pour `/genealogiste:recit`).
 Rendre le texte, le titre, l'auteur, l'identifiant de la personne et les images proposées (premier = aperçu) ; ne
 rien écrire dans l'arbre soi-même : la commande prépare `ajouter_billet` (privé par défaut) et demande l'accord.
 

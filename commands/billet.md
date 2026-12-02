@@ -23,6 +23,11 @@ Billet de blog : **$ARGUMENTS**
    Texte avec une section « Contexte » : ajouter `"personne": "<id>"` (individu du billet). La proposition
    refait alors le contrôle et **refuse le billet** s'il n'est pas conforme, rapport à l'appui ; sans `"personne"`,
    un tel billet est refusé. Même règle pour `modifier_source` qui change le texte d'un billet ou le rend public.
+   Image venant d'AGATHA (Archives de l'État en Belgique ; note de la pièce : `depot: "AGATHA"`, licence « AGR
+   Copyright ») : **usage personnel seulement**. Avant de la joindre, avertir l'utilisateur que la reproduire dans
+   un billet public est soumis à l'autorisation des Archives de l'État et à redevance
+   ([archives belges](../docs/archives-belges.md)) ; sans cette autorisation, garder le billet et l'image privés ou
+   citer la fiche du registre sans l'image.
    Le premier média sert d'aperçu, tous forment la galerie. **Privé par défaut** : `"prive": false` seulement si
    l'utilisateur demande explicitement un billet public, lisible par les comptes Invité (Guest).
 5. `arbre_proposer(operations, titre, justification)` → montrer le **résumé (visibilité du billet), le diff et

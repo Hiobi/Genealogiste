@@ -10,24 +10,50 @@ erreur explicite, jamais un résultat vide.
 - ``POST results/`` (champs du formulaire ``CS_FORM`` ou ``PR_FORM``) : inscrit la recherche dans la session
   (cookie ``PHPSESSID``), puis ``POST ajax.php`` ``method=getResults`` avec le tri et la pagination de la page
   (``pageNumber``, ``pageSize``) : JSON ``{response: {docs, numFound}}`` ;
-- ``GET /fr/search/genealogie/{BOOKPART_ID}`` : fiche permanente, redirigée vers la visionneuse Mirador, qui
-  demande une connexion pour afficher les images ;
-- ``POST /library/login.php`` (``username``, ``password``, ``app``) : connexion facultative, réponse ``1`` en cas
-  de succès. Non qualifiée en réel (aucun compte) : testée sur réponses simulées seulement. Elle n'est lancée que
-  par l'outil ``agatha_connexion`` (classe « écriture » : usage d'identifiants, accord demandé), jamais par la
-  recherche ni par la lecture d'une fiche.
+- ``GET /fr/search/genealogie/{BOOKPART_ID}`` : fiche permanente, redirigée vers la visionneuse Mirador ; la
+  page nomme le manifeste (``manifest_path``), avec ou sans session ;
+- manifeste : IIIF Presentation 2 public (``attribution: AGR Copyright``), une vue par canvas ;
+- ``POST /library/login.php`` (``username``, ``password``, ``app``) : connexion, réponse ``1`` en cas de succès
+  (qualifiée avec un compte réel le 2 décembre 2026, #422). Elle n'est lancée que par l'outil
+  ``agatha_connexion`` (classe « écriture » : usage d'identifiants, accord demandé), jamais par la recherche ni
+  par la lecture d'une fiche ;
+- images : IIIF Image API 2 sur ``i3f.arch.be`` (IIPImage, level2), servies seulement avec l'en-tête ``Referer``
+  de la visionneuse (403 sinon), que l'on ait une session ou non.
 
-Aucun nom de personne n'est envoyé (recherche par commune, type et période). Les images ne sont pas téléchargées :
-la visionneuse n'est pas qualifiée ; la voie reste manuelle (``VOIE_MANUELLE``). Le mot de passe n'est ni
+Images (#422) : le service d'images ne vérifie que le ``Referer`` ; le compte obligatoire et le plafond de 100
+actes par jour ne sont appliqués que par l'interface du site. Le plugin les applique donc lui-même, par une garde
+posée sur l'hôte ``i3f.arch.be`` dans le client HTTP (``installer_garde``), franchie avant chaque requête émise :
+
+1. flux déclaré : seul l'outil ``agatha_image`` (classe « écriture » : accord demandé à chaque appel) ouvre
+   ``flux_images`` ; tout autre chemin (archive_image, piece_archiver, archives_planche, lien direct) est refusé
+   avant la requête et ne lit que ce qui est déjà en cache ;
+2. session ouverte par ``agatha_connexion`` dans cette session du serveur, sinon refus avant toute requête ;
+3. au plus ``PLAFOND_IMAGES`` images par jour civil, compteur persistant (table ``compteurs_jour`` du cache,
+   jamais purgée, partagée entre serveurs) : toute requête d'image émise compte (aperçu réduit, recadrage,
+   vignette, pleine résolution, même en échec) ; ``info.json`` (dimensions, mis en cache 30 jours) ne compte pas
+   comme image mais reste soumis à la garde et au plafond de requêtes de l'hôte ;
+4. l'en-tête ``Referer`` de la visionneuse n'est ajouté qu'à la requête qui a franchi la garde, donc seulement
+   vers ``i3f.arch.be`` : c'est ce qu'envoie la visionneuse d'un utilisateur connecté. Usage personnel ; l'accord
+   des Archives de l'État pour cet accès machine n'est pas encore obtenu (docs/archives-belges.md).
+
+Aucun nom de personne n'est envoyé (recherche par commune, type et période). Le mot de passe n'est ni
 journalisé, ni mis en cache, ni renvoyé.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import copy
+from dataclasses import replace
+from pathlib import Path
+from urllib.parse import urlsplit
 
+from ..budget import secondes_avant_minuit
 from ..cache import Cache
+from . import iiif
 from .base import DAY, SourceContext, SourceError, envelope, error_envelope
 from .mnesys import cle
 
@@ -45,16 +71,41 @@ FONDS = {"PR": "registres paroissiaux", "CS": "état civil"}
 TYPES = {"N": "1", "M": "2", "D": "3"}  # baptêmes ou naissances, mariages, sépultures ou décès
 TAILLE_PAGE = 10  # taille par défaut de la page de résultats (valeurs proposées : 10, 25, 50)
 TRI = {"SORT_ON[]": ["SORT_SHOW_ORDER", "SORT_START_YEAR"], "ORDER[]": ["asc", "asc"], "ZINDEX[]": ["3", "4"]}
-MARQUE_CONNEXION = "Veuillez vous connecter"
-VOIE_MANUELLE = ("Images non téléchargées par le plugin (visionneuse Mirador non qualifiée, compte obligatoire) : "
-                 "ouvrir la fiche dans le navigateur, se connecter sur agatha.arch.be, télécharger la vue depuis la "
-                 "visionneuse (au plus 100 actes par jour, usage personnel), puis fournir le fichier à "
-                 "piece_archiver ou media_enregistrer avec la référence (dépôt, registre, vue, URL de la fiche).")
+HOTE_IMAGES = "i3f.arch.be"  # service d'images IIIF (IIPImage) des manifestes AGATHA
+REFERER = BASE + "/viewer"  # en-tête envoyé par la visionneuse Mirador du site ; jamais ailleurs qu'à HOTE_IMAGES
+PLAFOND_IMAGES = 100  # aide AGATHA : au plus 100 actes téléchargés par jour
+COMPTEUR_IMAGES = "agatha:images"  # clé du compteur journalier persistant (table compteurs_jour du cache)
+DETENTEUR = "Archives de l'État en Belgique"
+USAGE = ("usage personnel seulement ; toute reproduction dans une publication (billet, récit, site, livre) est "
+         "soumise à l'autorisation des Archives de l'État et à redevance (tarifs : "
+         "https://www.arch.be/news/files/docs/Archives-de-l-Etat_Tarifs.pdf)")  # lien cité, jamais interrogé
+VOIE_MANUELLE = ("Voie manuelle : ouvrir la fiche dans le navigateur, se connecter sur agatha.arch.be, télécharger "
+                 "la vue depuis la visionneuse (au plus 100 actes par jour, usage personnel), puis fournir le "
+                 "fichier à piece_archiver ou media_enregistrer avec la référence (dépôt, registre, vue, URL de la "
+                 "fiche).")
+IMAGES = ("Images : agatha_connexion (compte personnel, accord demandé), puis agatha_image(source, page) pour "
+          f"chaque vue (accord demandé à chaque téléchargement ; au plus {PLAFOND_IMAGES} images par jour, 3 s "
+          "entre deux requêtes ; " + USAGE + "). archive_image et piece_archiver ne téléchargent jamais une image "
+          "AGATHA : ils relisent la vue déjà téléchargée (piece_archiver : après agatha_image(originale=true)). "
+          + VOIE_MANUELLE)
+REFUS_FLUX = ("Image AGATHA non téléchargée : seul agatha_image(source=\"AGATHA:<id>\", page=N) télécharge une image "
+              "des Archives de l'État (accord de l'utilisateur à chaque appel, session ouverte par agatha_connexion, "
+              f"au plus {PLAFOND_IMAGES} images par jour) ; pour archiver la pleine résolution : "
+              "agatha_image(…, originale=true), puis piece_archiver, servi par le cache. Aucune requête envoyée. "
+              + VOIE_MANUELLE)
+REFUS_SESSION = ("Image AGATHA non téléchargée : aucune session AGATHA ouverte dans cette session du serveur. "
+                 "Lancer d'abord agatha_connexion (compte personnel GENEALOGISTE_ARCH_BE_USER / "
+                 "GENEALOGISTE_ARCH_BE_PASSWORD, accord demandé), puis rappeler agatha_image. Aucune requête "
+                 "envoyée. " + VOIE_MANUELLE)
+REFUS_PLAFOND = (f"Image AGATHA non téléchargée : plafond de {PLAFOND_IMAGES} images par jour atteint (limite de "
+                 "téléchargement publiée par les Archives de l'État, comptée localement). Aucune requête envoyée ; "
+                 "reprendre demain.")
 _FICHE = re.compile(r"(?:https?://agatha\.arch\.be)?/(?:fr|nl|en|de)/search/genealogie/(\d{1,12})/?", re.I)
 SANS_COMPTE = ("Aucun compte AGATHA configuré (facultatif : GENEALOGISTE_ARCH_BE_USER, "
                "GENEALOGISTE_ARCH_BE_PASSWORD).")
 NON_CONNECTE = "Compte AGATHA configuré, session non ouverte : agatha_connexion (accord demandé)."
-_MANIFESTE = re.compile(r'manifest_path\s*=\s*"[^"]*/([^/"]+)\.json"')
+_MANIFESTE = re.compile(r'manifest_path\s*=\s*"(https://agatha\.arch\.be/[^"\s]*/([^/"\s]+)\.json)"')
+_FLUX: ContextVar[bool] = ContextVar("genealogiste_agatha_flux_images", default=False)
 
 
 class FormatAgathaError(ValueError):
@@ -224,7 +275,7 @@ def rechercher(ctx: SourceContext, commune: str, annee: int, type_acte: str = ""
     out = envelope(ctx, SOURCE, "registres", params, resultats, total, cache, personne=personne or None,
                    service=CODE, page=page, page_suivante=suivante, fin=suivante is None, periode=periode,
                    avertissement="Un registre candidat ne prouve pas la présence d'un acte : consulter ses vues.",
-                   images=VOIE_MANUELLE, releve_le=RELEVE, **extra)
+                   images=IMAGES, releve_le=RELEVE, **extra)
     if not resultats:
         out["recherche_negative"] = (
             f"Aucun registre renvoyé par AGATHA pour {extra['commune_service']} ({FONDS[onglet]}, "
@@ -286,24 +337,175 @@ def connexion(ctx: SourceContext) -> dict:
     return etat
 
 
-def fiche(ctx: SourceContext, ident: str) -> dict:
-    """Fiche permanente d'un registre : état de la visionneuse (connexion demandée ou non) et voie manuelle.
-    Forme compatible avec archives_naviguer ; aucune vue n'est listée ni téléchargée (visionneuse non qualifiée)."""
+def _manifeste(ctx: SourceContext, ident: str) -> tuple[dict, str, bool]:
+    """(manifeste IIIF, son adresse, servi par le cache) du registre ``ident`` : l'adresse est lue dans la page
+    de la fiche (``manifest_path``), le manifeste est public. Deux à trois requêtes vers agatha.arch.be la première
+    fois (fiche, redirection, manifeste), aucune ensuite pendant 30 jours ; jamais vers le service d'images."""
     if not str(ident).isdigit():
         raise ValueError("Identifiant de registre AGATHA attendu (nombre, ou URL de la fiche).")
     http = _client(ctx)
-    url = RECHERCHE + str(ident)
-    html, _ = http.get(url, parse="text", use_cache=False, source=SOURCE)
-    manifeste = _MANIFESTE.search(html)
-    if not manifeste and "Mirador" not in html:
-        raise FormatAgathaError(f"AGATHA : fiche {ident} inattendue (visionneuse absente ; relevé du {RELEVE} à "
-                                "refaire).")
-    demandee = MARQUE_CONNEXION in html
-    return {"mode": "agatha:fiche", "service": CODE,
-            "registre": {"titre": f"Registre AGATHA {ident}", "id_externe": str(ident), "url": url,
-                         "numerisation": manifeste[1] if manifeste else None},
-            "vues": [], "fenetre": {}, "nb_vues": None, "fin_de_registre": None, "vue_suivante": None,
-            "depuis_cache": False, "connexion_requise": demandee,
-            "compte": etat_compte(ctx), "images": VOIE_MANUELLE,
-            "suite": ("Titre, commune et période du registre : résultat d'archives_registres(service=\"AGATHA\"). "
-                      "Vues : navigateur de l'utilisateur (voie manuelle), puis piece_archiver avec le fichier.")}
+    cle_cache = Cache.key(SOURCE, "manifeste", str(ident))
+    url = http.cache.get(cle_cache)
+    cache = url is not None
+    if url is None:
+        html, _ = http.get(RECHERCHE + str(ident), parse="text", use_cache=False, source=SOURCE)
+        m = _MANIFESTE.search(html)
+        if not m:
+            raise FormatAgathaError(f"AGATHA : fiche {ident} inattendue (manifeste de la visionneuse absent ; "
+                                    f"relevé du {RELEVE} à refaire). " + VOIE_MANUELLE)
+        url = m[1]
+        http.cache.set(cle_cache, url, 30 * DAY, SOURCE)
+    data, cache_manifeste = http.get(url, parse="json", ttl=30 * DAY, source=SOURCE)
+    if not isinstance(data, dict) or not iiif.canvases(data):
+        raise FormatAgathaError(f"AGATHA : manifeste du registre {ident} inattendu (aucune vue IIIF ; relevé du "
+                                f"{RELEVE} à refaire). " + VOIE_MANUELLE)
+    return data, url, cache and cache_manifeste
+
+
+def _registre_manifeste(data: dict, ident: str, url: str) -> dict:
+    attribution = iiif._label(data.get("attribution"))
+    return {"titre": iiif._label(data.get("label")) or f"Registre AGATHA {ident}", "id_externe": str(ident),
+            "url": RECHERCHE + str(ident), "numerisation": url.rsplit("/", 1)[-1].removesuffix(".json"),
+            "manifeste": url, "attribution": attribution, "licence": licence(attribution)}
+
+
+def licence(attribution: str = "") -> str:
+    """Mention conservée avec toute image AGATHA (note de la pièce, réponse des outils)."""
+    return f"{attribution or DETENTEUR} — {USAGE}"
+
+
+def _canvas(data: dict) -> list[str]:
+    liste = ((data.get("sequences") or [{}])[0].get("canvases") if "sequences" in data else data.get("items")) or []
+    return [iiif._id(c) for c in liste]
+
+
+def naviguer(ctx: SourceContext, ident: str, page: int = 0, pas: int = 20) -> dict:
+    """Fenêtre de vues d'un registre AGATHA, comme pour un manifeste IIIF (numéro, canvas, service d'image), avec
+    l'état du compte. Aucune requête vers le service d'images, aucune connexion."""
+    data, url, cache = _manifeste(ctx, ident)
+    res = iiif.fenetre_manifeste(data, page, pas, cache)
+    canvas = _canvas(data)
+    for v in res["vues"]:
+        v["canvas"] = canvas[v["vue"] - 1] if v["vue"] <= len(canvas) else ""
+    compte = etat_compte(ctx)
+    res.update(mode="agatha:manifeste", service=CODE,
+               registre={**_registre_manifeste(data, ident, url), "nb_vues": res["nb_vues"]},
+               connexion_requise=not compte["connecte"], compte=compte, images=IMAGES,
+               images_du_jour=images_du_jour(ctx),
+               suite=("Titre, commune et période du registre : résultat d'archives_registres(service=\"AGATHA\"). "
+                      f"Lire une vue : agatha_image(\"AGATHA:{ident}\", page=N) après agatha_connexion (accord "
+                      "demandé) ; sinon voie manuelle (images)."))
+    return res
+
+
+def resoudre_vue(ctx: SourceContext, ident: str, page: int = 0) -> dict:
+    """Localisation d'une vue (forme de ``iiif.resoudre_vue``) : service d'image, vue, registre, fiche permanente
+    et mention de réutilisation. Ne contacte que agatha.arch.be (manifeste public)."""
+    if page < 0:
+        raise iiif.IiifError("page : numéro de vue à partir de 1 (0 = première vue).")
+    data, url, _ = _manifeste(ctx, ident)
+    vue = iiif.vue_manifeste(data, url, page)
+    service = vue.get("service") or ""
+    if urlsplit(service).scheme != "https" or urlsplit(service).hostname != HOTE_IMAGES:
+        raise FormatAgathaError(f"AGATHA : service d'images inattendu pour le registre {ident} (attendu : "
+                                f"https://{HOTE_IMAGES} ; relevé du {RELEVE} à refaire). " + VOIE_MANUELLE)
+    reg = _registre_manifeste(data, ident, url)
+    loc = iiif.VueResolue("agatha", service_iiif=service, vue=vue["vue"], nb_vues=vue["nb_vues"],
+                          titre_registre=reg["titre"], licence=reg["licence"], depot=CODE).localisation()
+    loc.update(manifeste=url, fiche=reg["url"], libelle=vue.get("libelle", ""), attribution=reg["attribution"],
+               url_originale=service + "/full/full/0/default.jpg")  # adresse déclarée par le manifeste
+    return loc
+
+
+# ---------------------------------------------------------------------------- images : garde de l'hôte i3f.arch.be
+
+@contextmanager
+def flux_images() -> Iterator[None]:
+    """Flux connecté d'agatha_image : seule portée où une requête vers le service d'images peut partir."""
+    jeton = _FLUX.set(True)
+    try:
+        yield
+    finally:
+        _FLUX.reset(jeton)
+
+
+def session_ouverte(ctx: SourceContext) -> bool:
+    return bool((ctx.sessions.get(SOURCE) or {}).get("connecte"))
+
+
+def images_du_jour(ctx: SourceContext) -> dict:
+    """Décompte local des images AGATHA du jour civil, sans requête."""
+    try:
+        n = int(ctx.http.cache.compteurs_jour(ctx.http.jour().isoformat()).get(COMPTEUR_IMAGES, 0))
+    except Exception:  # noqa: BLE001 — cache indisponible : la garde tranchera à la requête
+        n = 0
+    return {"telechargees": n, "plafond": PLAFOND_IMAGES, "reste": max(0, PLAFOND_IMAGES - n)}
+
+
+def installer_garde(ctx: SourceContext) -> None:
+    """Pose la garde des images AGATHA sur le client HTTP : toute requête vers ``HOTE_IMAGES``, d'où qu'elle
+    vienne (outil générique, lien direct, redirection), la franchit juste avant l'envoi."""
+    def garde(requete) -> None:
+        if not _FLUX.get():
+            raise SourceError(REFUS_FLUX)
+        if not session_ouverte(ctx):
+            raise SourceError(REFUS_SESSION)
+        if not requete.url.path.endswith("/info.json"):  # toute image demandée compte, même en échec
+            if ctx.http.cache.incrementer_jour(COMPTEUR_IMAGES, ctx.http.jour().isoformat(), PLAFOND_IMAGES) is None:
+                raise SourceError(REFUS_PLAFOND, reessayer_apres=secondes_avant_minuit())
+        requete.headers["Referer"] = REFERER  # cette requête seulement : jamais une autre destination
+
+    ctx.http.gardes_hote[HOTE_IMAGES] = garde
+
+
+def image(ctx: SourceContext, media_dir: Path, source: str, page: int = 0, region: str = "full",
+          largeur: int = iiif.PREVIEW_WIDTH, gris: bool = True, originale: bool = False) -> dict:
+    """Télécharge une vue d'un registre AGATHA dans le flux connecté et plafonné (docstring du module) et renvoie
+    l'aperçu à lire. ``originale`` : télécharge une fois la pleine résolution dans le cache des originales (une
+    image comptée) ; aperçus, recadrages et piece_archiver s'en servent ensuite sans requête. Sinon : aperçu ou
+    recadrage à la largeur demandée par l'Image API (une image comptée par appel non servi par le cache).
+    Refus avant toute requête sans session ou plafond atteint. Chaque appel est tracé au journal."""
+    params = {"source": source, "page": page, "region": region, "largeur": largeur, "originale": originale}
+
+    def refus(code: str, message: str) -> dict:
+        jid = ctx.journal.add(source=SOURCE, operation="image", parametres=params, statut="erreur", resume=message)
+        return {"erreur": message, "refus": code, "service": CODE, "compte": etat_compte(ctx),
+                "images_du_jour": images_du_jour(ctx), "journal": jid, "requetes_emises": 0}
+
+    ident = identifiant(source)
+    if not ident:
+        return refus("source", "source : fiche AGATHA (https://agatha.arch.be/fr/search/genealogie/<id>) ou "
+                               "« AGATHA:<id> », avec page = numéro de vue (archives_naviguer liste les vues).")
+    if not session_ouverte(ctx):
+        return refus("session_agatha", REFUS_SESSION)
+    if not images_du_jour(ctx)["reste"]:
+        return refus("plafond_images", REFUS_PLAFOND)
+    flux = replace(ctx, http=_client(ctx))  # mêmes session, cache, garde et débit ; aucune reprise automatique
+    with flux_images():
+        try:
+            loc = iiif.resoudre_vue(flux, source, page)
+            if originale:
+                iiif.full_image(flux, source, loc)
+        except (SourceError, ValueError, OSError) as exc:  # IiifError et FormatAgathaError : ValueError
+            out = error_envelope(ctx, SOURCE, "image", params, exc)
+            return {**out, "service": CODE, "images_du_jour": images_du_jour(ctx)}
+        out = iiif.fetch(flux, media_dir, source, page, region, largeur, gris)
+    if "erreur" in out:
+        out["journal_agatha"] = ctx.journal.add(source=SOURCE, operation="image", parametres=params, statut="erreur",
+                                                resume=str(out["erreur"])[:500])
+        return {**out, "service": CODE, "images_du_jour": images_du_jour(ctx)}
+    res = iiif.sortie_minimale(ctx, out, True)
+    res.update(service=CODE, registre=f"{CODE}:{ident}", fiche=out.get("fiche"),
+               titre_registre=out.get("titre_registre"), libelle=out.get("libelle"),
+               licence=out.get("licence"), originale_en_cache=iiif.originale_en_cache(ctx, loc),
+               images_du_jour=images_du_jour(ctx))
+    res["journal"] = ctx.journal.add(
+        source=SOURCE, operation="image", parametres={**params, "vue": out.get("vue")}, statut="positif",
+        resume=f"{out.get('titre_registre') or res['registre']}, vue {out.get('vue')}",
+        references=[x for x in (out.get("fiche"), out.get("url_image")) if x], cache=bool(out.get("depuis_cache")))
+    res["consigne"] = iiif.CONSIGNE_LIRE
+    res["suite"] = ("Recadrer : archive_image(source, page, region=…) sans nouveau téléchargement si l'originale est "
+                    "en cache (originale_en_cache), sinon agatha_image(…, region=…). Archiver : "
+                    "agatha_image(…, originale=true) puis piece_archiver(source, page, …). " + USAGE[0].upper()
+                    + USAGE[1:] + ".")
+    return {k: v for k, v in res.items() if v not in (None, "")}

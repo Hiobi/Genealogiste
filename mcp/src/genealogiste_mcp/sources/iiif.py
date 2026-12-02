@@ -168,6 +168,15 @@ def resoudre_vue(ctx: SourceContext, source: str, page: int = 0) -> dict:
     src = (source or "").strip()
     if src and not src.startswith(("http://", "https://")) and Path(src).expanduser().is_file():
         return {**VueResolue("fichier", vue=page or None).localisation(), "fichier_source": str(Path(src).expanduser())}
+    from . import agatha  # import tardif : agatha s'appuie sur ce module
+
+    if ident := agatha.identifiant(src):  # fiche AGATHA (#422) : manifeste public, images sous garde d'hôte
+        try:
+            return agatha.resoudre_vue(ctx, ident, page)
+        except IiifError:
+            raise
+        except ValueError as exc:  # réponse inattendue d'AGATHA : même traitement qu'une erreur IIIF
+            raise IiifError(str(exc)) from exc
     if _DIRECT.match(src) and not _IMAGE_URL.match(src):
         return VueResolue("url_directe", url_image=src, vue=page or None).localisation()
     explicit_iiif = bool(_IMAGE_URL.match(src) or urlsplit(src).path.endswith("/info.json")
@@ -218,6 +227,11 @@ def locate(ctx: SourceContext, source: str, page: int = 0) -> dict:
     data = _document(ctx, s)
     if data.get("protocol") == "http://iiif.io/api/image" or "profile" in data and "width" in data:
         return {"service": _id(data).rstrip("/") or s, "vue": page or None}
+    return vue_manifeste(data, s, page)
+
+
+def vue_manifeste(data: dict, s: str, page: int = 0) -> dict:
+    """Vue ``page`` (1 par défaut) d'un manifeste déjà lu (``s`` : son adresse)."""
     views = canvases(data)
     if not views:
         raise IiifError("Document sans vue IIIF exploitable. " + CONSIGNE_AD)
@@ -236,6 +250,11 @@ def naviguer(ctx: SourceContext, source: str, page: int = 0, pas: int = 20) -> d
     """Fenêtre de vues d'un manifeste IIIF (v2/v3) : métadonnées du document et liste des vues."""
     caches: list[bool] = []
     data = _document(ctx, source, caches=caches)
+    return fenetre_manifeste(data, page, pas, all(caches))
+
+
+def fenetre_manifeste(data: dict, page: int = 0, pas: int = 20, depuis_cache: bool = False) -> dict:
+    """Fenêtre de vues d'un manifeste déjà lu (partagée avec l'adaptateur AGATHA)."""
     views = canvases(data)
     if not views:
         raise IiifError("Document sans vue IIIF exploitable. " + CONSIGNE_AD)
@@ -252,7 +271,7 @@ def naviguer(ctx: SourceContext, source: str, page: int = 0, pas: int = 20) -> d
             "licence": _label(data.get("rights") or data.get("license") or data.get("attribution"))},
             "vues": fenetre, "fenetre": {"de": debut + 1, "a": fin}, "nb_vues": len(views),
             "fin_de_registre": fin == len(views), "vue_suivante": fin + 1 if fin < len(views) else None,
-            "depuis_cache": all(caches),
+            "depuis_cache": depuis_cache,
             "suite": "archive_image(<service_iiif>) ou archive_image(source, page=N) pour lire/archiver une vue."}
 
 
@@ -526,7 +545,9 @@ def _originale(ctx: SourceContext, loc: dict) -> tuple[Path, bool, str]:
             except ValueError:
                 saved = {}
             return path, False, (saved if isinstance(saved, dict) else {}).get("url_image", loc.get("url_image", ""))
-        urls = ([_service_url(loc["service"], f"full/{size}/0/default.jpg") for size in ("max", "full")]
+        # url_originale : adresse pleine résolution déclarée par le manifeste (AGATHA : un seul essai, compté)
+        urls = ([loc["url_originale"]] if loc.get("url_originale")
+                else [_service_url(loc["service"], f"full/{size}/0/default.jpg") for size in ("max", "full")]
                 if loc.get("service") else [loc["url_image"]])
         for index, url in enumerate(urls):
             try:
@@ -541,6 +562,11 @@ def _originale(ctx: SourceContext, loc: dict) -> tuple[Path, bool, str]:
                 if exc.status != 400 or index == len(urls) - 1:
                     raise IiifError(f"{exc} Télécharger l'image depuis la visionneuse puis fournir le fichier.") from exc
     raise IiifError("Originale indisponible.")
+
+
+def originale_en_cache(ctx: SourceContext, loc: dict) -> bool:
+    """Pleine résolution de la vue déjà dans le cache des originales (aucune requête)."""
+    return bool(loc.get("fichier_source")) or _cache_valide(_chemin_originale(ctx, loc))
 
 
 def full_image(ctx: SourceContext, source: str, loc: dict) -> tuple[bytes, dict]:

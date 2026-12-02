@@ -86,6 +86,13 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     # Archives de l'État en Belgique (#420) : envoie l'identifiant et le mot de passe du compte AGATHA de
     # l'utilisateur à agatha.arch.be ; aucune donnée de personne. La recherche (archives_registres) ne se connecte pas.
     "agatha_connexion": (IDENTIFIANTS, ECRITURE),
+    # Image d'un registre AGATHA (#422) : seul outil qui télécharge depuis i3f.arch.be, dans la session ouverte par
+    # agatha_connexion et sous le plafond de 100 images par jour. Classe « écriture » : l'image est obtenue au nom
+    # du compte de l'utilisateur, sous des conditions d'accès qu'il a acceptées (compte obligatoire, 100 actes par
+    # jour, usage personnel) : accord demandé à chaque téléchargement, refus en campagne sans surveillance.
+    # archive_image et piece_archiver restent « collecte » : ils ne téléchargent jamais une image AGATHA (garde
+    # d'hôte de sources/agatha.py) et relisent seulement la vue déjà en cache.
+    "agatha_image": (RESEAU, ECRITURE),
     # sondage guidé (#156) : sans réseau ; avec enquete, note lectures, historique et verdict dans l'état
     # d'enquête (registre négatif : entrée de journal), jamais le budget ni la réouverture
     "archives_sonder": (ECRITURE, COLLECTE),

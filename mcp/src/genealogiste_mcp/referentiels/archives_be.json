@@ -16,14 +16,15 @@
     "https://agatha.arch.be/fr/help/beginning/",
     "https://www.arch.be/index.php?l=fr&m=genealogiste"
    ],
-   "notes": "Établissement scientifique fédéral, 20 dépôts. AGATHA remplace search.arch.be et genealogie.arch.be. Moteur « Sources généalogiques » : registres paroissiaux et d'état civil par commune (communes d'avant la fusion de 1977), paroisse, type d'acte et période, sans nom ; les AE numérisent l'exemplaire du tribunal de première instance ; annexes de mariage non numérisées. Recherche libre ; compte gratuit obligatoire pour voir les images ; téléchargement depuis la visionneuse limité à 100 actes par jour, usage personnel. Aucune API publique documentée : l'adaptateur de recherche (archives_registres, service AGATHA) repose sur les points d'accès internes relevés le 2026-12-02.",
+   "notes": "Établissement scientifique fédéral, 20 dépôts. AGATHA remplace search.arch.be et genealogie.arch.be. Moteur « Sources généalogiques » : registres paroissiaux et d'état civil par commune (communes d'avant la fusion de 1977), paroisse, type d'acte et période, sans nom ; les AE numérisent l'exemplaire du tribunal de première instance ; annexes de mariage non numérisées. Recherche libre ; compte gratuit obligatoire pour voir les images ; téléchargement depuis la visionneuse limité à 100 actes par jour, usage personnel, reproduction dans une publication soumise à redevance. Aucune API publique documentée : l'adaptateur de recherche (archives_registres, service AGATHA) repose sur les points d'accès internes relevés le 2026-12-02 ; manifestes IIIF Presentation 2 publics, images IIIF sur i3f.arch.be (qualifiés avec un compte réel le 2026-12-02).",
    "plafond_actes_jour": 100,
    "recherche": "agatha",
-   "telechargement_manuel": "Images non téléchargées par le plugin (visionneuse Mirador non qualifiée, compte obligatoire) : l'utilisateur se connecte sur agatha.arch.be, télécharge la vue depuis la visionneuse (au plus 100 actes par jour, usage personnel), puis fournit le fichier à piece_archiver ou media_enregistrer avec la référence (dépôt, registre, vue, URL permanente de la fiche).",
+   "telechargement_encadre": "Téléchargement encadré, une vue à la fois : agatha_connexion (compte personnel, accord demandé), puis agatha_image(source, page) pour chaque vue (accord demandé à chaque téléchargement, au plus 100 images par jour, 3 s entre deux requêtes, usage personnel) ; piece_archiver archive ensuite la vue téléchargée avec agatha_image(originale=true). Accord des Archives de l'État pour cet accès machine non encore obtenu.",
+   "telechargement_manuel": "Voie manuelle : l'utilisateur se connecte sur agatha.arch.be, télécharge la vue depuis la visionneuse (au plus 100 actes par jour, usage personnel), puis fournit le fichier à piece_archiver ou media_enregistrer avec la référence (dépôt, registre, vue, URL permanente de la fiche).",
    "visionneuse_acces": {
     "famille": "authentifie",
     "logiciel": "Mirador 3",
-    "iiif": null,
+    "iiif": true,
     "protection": null,
     "releve_le": "2026-12-02",
     "reference": "https://agatha.arch.be/fr/help/"

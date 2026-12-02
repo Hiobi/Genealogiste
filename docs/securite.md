@@ -52,7 +52,7 @@ de Claude Code (#153).
 | Lecture | aucune écriture hors du cache et du journal internes | sans confirmation | `arbre_*` en lecture, `gramps_grouper_noms`, `archives_service`, `sources_catalogue`, `liens_recherche`, `variantes_noms`, `journal_ajouter`, `source_collee`, `pdf_markdown` |
 | Collecte | réseau et/ou écriture **additive et réversible** dans un répertoire géré par le plugin (cache, journal, pièce nouvelle archivée avec sa note) ; jamais d'écrasement ni de suppression, jamais l'arbre ni Gramps Web | sans confirmation | sources externes, `ark_resoudre`, `archive_image`, `archives_naviguer`, `archives_planche`, `piece_archiver`, `enquete_ouvrir`, `enquete_noter`, `archives_sonder`, `gramps_synchroniser`, `rapport_campagne_enregistrer` |
 | Proposition | prépare une modification sans l'écrire (diff et jeton, file de propositions) | sans confirmation | `cassini_preparer`, `arbre_proposer`, `propositions_*`, `pieces_proposer`, `marqueurs_migrer_proposer`, `gramps_bascule_proposer`, `gramps_recalculer_notes`, `gramps_structurer_lieux`, `gramps_dater_lieux`, `gramps_normaliser_types`, `gramps_proteger_vivants` |
-| Écriture | arbre, Gramps Web, fichiers de l'utilisateur (notes, pièces existantes, exports), suppression, envoi de ses fichiers à un tiers, identifiants | confirmation demandée | `cassini_installer`, `cassini_desinstaller`, `arbre_appliquer`, `pieces_appliquer`, `marqueurs_migrer_appliquer`, `rapport_enregistrer`, `media_enregistrer`, `arbre_exporter`, `notes_*`, `cache_purger`, `gramps_tirer`, `familysearch_exporter`, `matchid_appariement_csv`, `agatha_connexion` |
+| Écriture | arbre, Gramps Web, fichiers de l'utilisateur (notes, pièces existantes, exports), suppression, envoi de ses fichiers à un tiers, identifiants | confirmation demandée | `cassini_installer`, `cassini_desinstaller`, `arbre_appliquer`, `pieces_appliquer`, `marqueurs_migrer_appliquer`, `rapport_enregistrer`, `media_enregistrer`, `arbre_exporter`, `notes_*`, `cache_purger`, `gramps_tirer`, `familysearch_exporter`, `matchid_appariement_csv`, `agatha_connexion`, `agatha_image` |
 
 **Outils en deux temps** (table `CONDITIONS`) : classés d'après leur effet maximal, mais le hook lit l'entrée
 de l'appel pour ne demander l'accord qu'au moment de l'écriture :
@@ -64,6 +64,15 @@ de l'appel pour ne demander l'accord qu'au moment de l'écriture :
   qui l'arrête (#157).
 
 Cas tranchés d'après le code :
+
+- `agatha_image` (#422) est une écriture bien qu'il n'écrive que dans le cache d'images : il télécharge une image
+  des Archives de l'État en Belgique au nom du compte de l'utilisateur, sous des conditions que celui-ci a
+  acceptées (compte obligatoire, 100 actes par jour, usage personnel) et que le service d'images ne vérifie pas
+  lui-même. L'accord est donc demandé à chaque téléchargement, et l'outil est refusé en campagne sans
+  surveillance. Plutôt que de reclasser `archive_image` ou `piece_archiver` (tout le parcours `/genealogiste:acte`
+  des archives françaises aurait demandé un accord), ces outils restent « collecte » et ne peuvent pas télécharger
+  une image AGATHA : la garde de l'hôte `i3f.arch.be` refuse toute requête hors du flux d'`agatha_image`
+  ([images AGATHA](#images-agatha--session-plafond-et-referer)).
 
 - `cassini_preparer` (#349) est une proposition : il prépare l'installation sans rien écrire hors du jeton, et sa
   seule requête lit des métadonnées publiques (`api.nakala.fr`), sans donnée de personne ni téléchargement du jeu
@@ -370,7 +379,8 @@ Ordre de priorité, du plus fort au plus faible :
 4. `GENEALOGISTE_DEBIT_DEFAUT` pour tout autre hôte (1,5 s par défaut ; 0 désactive).
 
 Le créneau est réservé sous un verrou court puis l'attente se fait hors verrou : un hôte lent ne retarde
-pas les requêtes vers les autres. Une valeur invalide arrête le démarrage avec un message nommant la variable.
+pas les requêtes vers les autres. Une redirection suivie est une requête de plus : elle attend le même intervalle
+de l'hôte visé (#422). Une valeur invalide arrête le démarrage avec un message nommant la variable.
 
 ### Débit partagé entre processus
 
@@ -449,7 +459,8 @@ Table au 2026-11-18 (défauts de configuration : intervalle 1,5 s, plafond 1000 
 | `www.insee.fr` | INSEE (fichiers du COG) | 1,5 s (défaut) | 1000 (défaut) | 1 (défaut) | — |
 | `n2t.net` | N2T (registre des NAAN ARK) | 1,5 s (défaut) | 1000 (défaut) | 1 (défaut) | — |
 | `forum-archivesdepartementales.lenord.fr` | Forum des AD59 (veille des ajouts, #380) | 10 s (défaut) | 20 (défaut) | 1 (défaut) | — (`robots.txt` : HTTP 404 au 2026-11-27, aucune règle ni limite publiée ; [veille des AD59](veille-ad59.md)) |
-| `agatha.arch.be` | Archives de l'État en Belgique (AGATHA, #420) | 3 s (défaut) | 100 (défaut) | 1 (défaut) | [aide AGATHA](https://agatha.arch.be/fr/help/) (2026-12-02) : téléchargement limité à 100 actes par jour, aucune limite publiée pour la recherche ; le plugin ne télécharge aucune image et applique 100 requêtes par jour ([archives belges](archives-belges.md)) |
+| `agatha.arch.be` | Archives de l'État en Belgique (AGATHA, #420) | 3 s (défaut) | 100 (défaut) | 1 (défaut) | [aide AGATHA](https://agatha.arch.be/fr/help/) (2026-12-02) : téléchargement limité à 100 actes par jour, aucune limite publiée pour la recherche ; 100 requêtes par jour pour la recherche, les fiches et les manifestes ([archives belges](archives-belges.md)) |
+| `i3f.arch.be` | Archives de l'État en Belgique (images AGATHA, #422) | 3 s (défaut) | 200 (défaut) | 1 (défaut) | [aide AGATHA](https://agatha.arch.be/fr/help/) (2026-12-02) : compte obligatoire, 100 actes par jour ; au plus 100 images par jour (compteur dédié) et 200 requêtes avec les `info.json`, seulement par `agatha_image` ([images AGATHA](#images-agatha--session-plafond-et-referer)) |
 | hôtes du référentiel des archives (sous-domaines compris, hors type « autre ») | service du référentiel | `intervalle_requetes` (référentiel ; ANOM : 5 s, `Crawl-delay` de son robots.txt) sinon 1,5 s (défaut) | `GENEALOGISTE_PLAFOND_JOUR_ARCHIVES` (1000) | 1 (défaut) | référentiel ([archives.md](archives.md)) |
 | tout autre hôte (IIIF, visionneuses…) | — | `GENEALOGISTE_DEBIT_DEFAUT` (1,5 s) | `GENEALOGISTE_PLAFOND_JOUR_DEFAUT` (1000) | 1 (défaut) | — |
 
@@ -697,6 +708,37 @@ un proxy authentifiant, `MCP_SANS_AUTH=1`.
 
 Tests : `tests/test_ecritures.py`.
 
+## Images AGATHA : session, plafond et Referer
+
+`sources/agatha.py`, `http.py` (`gardes_hote`), #422 ; détail et marche à suivre :
+[archives-belges.md](archives-belges.md#images-téléchargement-encadré).
+
+Les Archives de l'État en Belgique exigent un compte pour voir les images et limitent le téléchargement à 100
+actes par jour, pour un usage personnel. Leur service d'images (`i3f.arch.be`) ne vérifie pourtant que l'en-tête
+`Referer` de la visionneuse : sans lui HTTP 403, avec lui HTTP 200, session ou non. Le plugin envoie cet en-tête,
+ce qui revient à se présenter comme la visionneuse du site ; il le fait seulement pour un utilisateur réellement
+connecté, et applique lui-même les règles que le service ne vérifie pas. **L'accord des Archives de l'État pour
+cet accès machine n'est pas encore obtenu** : l'adaptateur est un choix du mainteneur, pour un usage personnel, et
+sera retiré s'ils le demandent.
+
+Une garde d'hôte du client HTTP est franchie juste avant chaque requête réellement émise vers `i3f.arch.be`,
+redirections comprises, d'où qu'elle vienne. Elle refuse, sans rien envoyer :
+
+1. toute requête hors du flux d'`agatha_image` (classe « écriture » : accord demandé à chaque appel ; refusé avec
+   `GENEALOGISTE_ECRITURE=interdite`) : `archive_image`, `piece_archiver`, `archives_planche` ou un lien direct ne
+   téléchargent jamais une image AGATHA, ils relisent seulement le cache local ;
+2. toute requête sans session ouverte par `agatha_connexion` dans cette session du serveur ;
+3. toute image au-delà de **100 par jour civil** : compteur `agatha:images` de la table `compteurs_jour`
+   (persistant, partagé entre serveurs, hors de `cache_purger`). Toute image demandée compte, même refusée par le
+   service ; `info.json` ne compte pas comme image mais franchit la même garde et le plafond de l'hôte (200).
+
+Passé ces contrôles, la garde ajoute `Referer: https://agatha.arch.be/viewer` à **cette requête seulement** :
+l'en-tête n'est jamais posé sur le client, ne part vers aucun autre hôte et ne suit pas une redirection. Le cookie
+de session reste sur `agatha.arch.be` ; l'identifiant et le mot de passe ne sont ni journalisés ni mis en cache.
+Débit : 3 s entre deux requêtes vers chaque hôte, sans reprise automatique. Chaque appel d'`agatha_image` est
+tracé au journal (source `agatha`). La mention « AGR Copyright — usage personnel ; reproduction soumise à
+redevance » accompagne l'image (réponse, note compagnon) et est rappelée avant tout billet ou récit publié.
+
 ## Limites connues
 
 - **DNS rebinding** : l'adresse est vérifiée à la résolution, puis httpx résout de nouveau à la connexion.
@@ -708,8 +750,8 @@ Tests : `tests/test_ecritures.py`.
 ## Tests
 
 `tests/test_chemins.py`, `tests/test_reseau.py`, `tests/test_outils.py`, `tests/test_vivants.py`,
-`tests/test_publication.py`, `tests/test_ecritures.py`, `tests/test_integrite.py` et
-`tests/test_garanties.py`. Ce dernier vérifie les propriétés globales : aucun outil réseau gardé n'interroge un
+`tests/test_publication.py`, `tests/test_ecritures.py`, `tests/test_integrite.py`,
+`tests/test_agatha_images.py` (garde des images AGATHA) et `tests/test_garanties.py`. Ce dernier vérifie les propriétés globales : aucun outil réseau gardé n'interroge un
 service pour un vivant, quel que soit le paramètre qui le désigne (outils et paramètres découverts dans le
 catalogue), et aucun export, graphique, fiche ou note de recherche ne nomme une personne masquée. Aucune résolution DNS réelle pendant les tests : la
 fixture `dns_fictif` (`conftest.py`, autouse) renvoie une adresse publique de documentation pour tout nom,
