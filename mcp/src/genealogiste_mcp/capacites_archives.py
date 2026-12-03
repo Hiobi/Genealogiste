@@ -29,6 +29,8 @@ def couverture(service: dict, recette: dict, document: str = "") -> dict:
         or ("etat_civil" in formulaires if document else bool(formulaires)))
     if recherche:
         capacites["recherche"] = "implemente_non_eprouve"
+    if service.get("telechargement_encadre"):  # AGATHA (#422) : manifeste public, image sur accord (agatha_image)
+        capacites["navigation"] = capacites["telechargement"] = "implemente_non_eprouve"
     mesures = dict(recette.get("mesures") or {})
     if recette.get("resultat") and not mesures:
         mesures["inconnu"] = {

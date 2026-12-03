@@ -1,6 +1,6 @@
 """Archives de l'État en Belgique (AGATHA, #420) : référentiel, délais belges, liens, pistes, recherche de
-registres, fiche et connexion facultative. Réponses synthétiques à la forme relevée le 2 décembre 2026 ; aucun
-réseau, aucun compte réel."""
+registres, fiche et connexion. Réponses synthétiques à la forme relevée le 2 décembre 2026 ; aucun réseau, aucun
+compte réel. Images (#422) : test_agatha_images.py."""
 
 from __future__ import annotations
 
@@ -40,6 +40,12 @@ BAPTEMES = {**NAISSANCES, "DESCRIPTION": "Actes de baptêmes", "BOOKPART_ID": "3
 VISIONNEUSE = ('<html><head><title>Mirador Viewer</title><script>var manifest_path = "https://agatha.arch.be/fr//data/'
                'json/527/527_9999_999/527_9999_999_1354277_000/527_9999_999_1354277_000.json";</script></head><body>'
                "{message}</body></html>")
+MANIFESTE = ("https://agatha.arch.be/fr//data/json/527/527_9999_999/527_9999_999_1354277_000/"
+             "527_9999_999_1354277_000.json")
+SERVICE = "https://i3f.arch.be/iiif/527/527_9999_999_1354277_000/527_9999_999_1354277_000_0_0001.jp2"
+VUES = {"label": "", "attribution": "AGR Copyright", "sequences": [{"canvases": [{
+    "@id": MANIFESTE + "/canvas/1", "label": "p. 1", "images": [{"resource": {
+        "@id": SERVICE + "/full/full/0/default.jpg", "@type": "dctypes:Image", "service": {"@id": SERVICE}}}]}]}]}
 MOT_DE_PASSE = "S3cret!motdepasse"
 
 
@@ -103,11 +109,12 @@ def test_politique_acces_plafonne_agatha(app):
 def test_archives_service_lieu_belge(app):
     r = server.archives_service(lieu=TOURNAI, document="naissance", annee=1850)
     assert r["code"] == "AGATHA" and r["pays"]["code"] == "BE" and r["inscription"] is True
-    assert r["en_ligne_pour_la_demande"] is True and r["telechargement"]["etat"] == "manuel"
-    assert "piece_archiver" in r["telechargement"]["note"] and "transcription" in r["piste_francaise"].lower()
+    assert r["en_ligne_pour_la_demande"] is True and r["telechargement"]["etat"] == "sur_accord"
+    assert "agatha_image" in r["telechargement"]["note"] and "piece_archiver" in r["telechargement"]["note"] and "transcription" in r["piste_francaise"].lower()
     assert r["politique_acces"]["agatha.arch.be"]["plafond_jour"] == 100
     assert r["couverture_technique"]["capacites"]["recherche"] == "implemente_non_eprouve"
-    assert r["couverture_technique"]["capacites"]["telechargement"] == "inconnu"
+    assert r["couverture_technique"]["capacites"]["telechargement"] == "implemente_non_eprouve"
+    assert r["couverture_technique"]["capacites"]["navigation"] == "implemente_non_eprouve"
     assert server.archives_service(lieu=TOURNAI, document="naissance", annee=1930)["en_ligne_pour_la_demande"] is None
     assert server.archives_service(lieu=TOURNAI, document="paroissiaux", annee=1750)["en_ligne_pour_la_demande"] is True
     assert server.archives_service(code="AGATHA")["nom"].startswith("Archives de l'État")
@@ -313,15 +320,18 @@ def test_nom_de_vivant_refuse_avant_toute_requete(app_famille):
 def test_fiche_sans_compte(app):
     fiche = respx.get(agatha.RECHERCHE + "213893").respond(
         200, text=VISIONNEUSE.format(message="Veuillez vous connecter afin de visualiser les images."))
+    manifeste = respx.get(MANIFESTE).respond(200, json=VUES)
     connexion = respx.post(agatha.CONNEXION).respond(200, text="1")
+    images = respx.get(url__startswith="https://i3f.arch.be/").respond(403)
     r = server.archives_naviguer("https://agatha.arch.be/fr/search/genealogie/213893")
-    assert fiche.call_count == 1 and not connexion.called
-    assert r["mode"] == "agatha:fiche" and r["connexion_requise"] is True and r["vues"] == []
+    assert fiche.call_count == 1 and manifeste.call_count == 1 and not connexion.called and not images.called
+    assert r["mode"] == "agatha:manifeste" and r["connexion_requise"] is True and r["nb_vues"] == 1
+    assert r["vues"][0]["service_iiif"] == SERVICE and r["vues"][0]["canvas"] == MANIFESTE + "/canvas/1"
     assert r["registre"]["numerisation"] == "527_9999_999_1354277_000"
+    assert r["registre"]["titre"] == "Registre AGATHA 213893"  # manifeste réel sans titre
     assert r["compte"]["connecte"] is False and "piece_archiver" in r["images"]
-    assert "manifest" not in json.dumps(r) and ".json" not in json.dumps(r)  # manifeste non qualifié : jamais renvoyé
     entree = next(e for e in app.journal.entries() if e["id"] == r["journal"])
-    assert (entree["source"], entree["operation"]) == ("agatha", "fiche")
+    assert (entree["source"], entree["operation"]) == ("agatha", "naviguer")
 
 
 @pytest.fixture
@@ -344,6 +354,7 @@ def _sans_secret(a, *sorties) -> None:
 @respx.mock
 def test_connexion_reussie_une_seule_fois(app_compte):
     fiche = respx.get(url__startswith=agatha.RECHERCHE).respond(200, text=VISIONNEUSE.format(message="Mirador"))
+    respx.get(MANIFESTE).respond(200, json=VUES)
     connexion = respx.post(agatha.CONNEXION).respond(200, text="1\n")
     avant = server.archives_naviguer("AGATHA:213893")
     assert not connexion.called and avant["compte"]["connecte"] is False  # une fiche ne se connecte jamais
@@ -356,9 +367,9 @@ def test_connexion_reussie_une_seule_fois(app_compte):
     assert r1["connecte"] is True and r2 == r1 and r1["service"] == "AGATHA"
     assert apres["compte"] == {"connecte": True, "message": "Session AGATHA ouverte."}
     assert apres["connexion_requise"] is False
-    assert "piece_archiver" in r1["images"]  # connecté ou non : aucune image téléchargée par le plugin
+    assert "agatha_image" in r1["images"] and r1["images_du_jour"]["reste"] == 100  # la connexion ne télécharge rien
     journal = app_compte.journal.entries(source="agatha")
-    assert [e["operation"] for e in journal] == ["fiche", "connexion", "fiche"]
+    assert [e["operation"] for e in journal] == ["naviguer", "connexion", "naviguer"]
     assert journal[1]["parametres"] == {"compte": "configuré"} and journal[1]["statut"] == "positif"
     assert journal[1]["id"] == r1["journal"]
     _sans_secret(app_compte, r1, r2, avant, apres)

@@ -135,6 +135,7 @@ class App:
         self.notes_etats: dict[str, dict] = {}  # jeton -> état de la régénération différée des notes
         self.tokens.purger_expirees()
         self.sctx = SourceContext(self.http, self.journal, self.config)
+        agatha.installer_garde(self.sctx)  # images AGATHA (#422) : session, plafond et flux agatha_image
         self.notes = Notes(self.config.notes_dir, self.config.notes_vivants, self.config.strict_evidence,
                            self.config.sosa_racine, self.journal, data_dir=self.config.data_dir,
                            kit=self.config.notes_kit, marqueurs=self.config.marqueurs,
@@ -1171,9 +1172,10 @@ def archives_naviguer(source: str, page: int = 0, pas: int = 20, enquete: str = 
     Une navigation produit une entrée au journal, y compris depuis le cache.
     Ne localise pas un acte à partir d'un nom (voir la recherche du
     service, liens_recherche/cotes_a_consulter pour trouver le registre).
-    Fiche AGATHA (URL https://agatha.arch.be/fr/search/genealogie/<id> ou « AGATHA:<id> ») : aucune vue listée ;
-    renvoie l'état de la visionneuse (connexion_requise), celui du compte facultatif (compte : session ouverte ou
-    non par agatha_connexion ; jamais l'identifiant ni le mot de passe) et la voie manuelle (images).
+    Fiche AGATHA (URL https://agatha.arch.be/fr/search/genealogie/<id> ou « AGATHA:<id> ») : vues du manifeste
+    IIIF public du registre (vue, canvas, service_iiif), nb_vues, attribution, état du compte (compte : session
+    ouverte ou non par agatha_connexion ; jamais l'identifiant ni le mot de passe) et images_du_jour ; aucune
+    image n'est demandée, aucune connexion lancée. Lire une vue : agatha_image (images).
     enquete (facultatif) : id d'enquête où noter la fenêtre parcourue ; deja_fait signale la même fenêtre
     déjà notée ou des vues déjà lues. Avec enquete, les requêtes émises consomment le budget de l'enquête
     (budget = reste) ; budget épuisé : refus avant la requête, enquête bloquée, appel consigné."""
@@ -1201,10 +1203,33 @@ def agatha_connexion() -> dict:
     (GENEALOGISTE_ARCH_BE_USER, GENEALOGISTE_ARCH_BE_PASSWORD ; compte gratuit créé à la main, jamais par le
     plugin). Facultatif : archives_registres(service="AGATHA") cherche sans compte. Envoie l'identifiant et le
     mot de passe à agatha.arch.be seulement ; ni l'un ni l'autre n'est journalisé, mis en cache ou renvoyé. Une
-    seule tentative par session du serveur, réussie ou non. Sans compte configuré : aucune requête. Connecté ou
-    non, le plugin ne télécharge aucune image (images : voie manuelle, puis piece_archiver)."""
+    seule tentative par session du serveur, réussie ou non. Sans compte configuré : aucune requête. La session
+    est la condition d'agatha_image (une vue à la fois, accord demandé) ; images : marche à suivre et voie
+    manuelle."""
     a = app()
-    return {"service": agatha.CODE, **agatha.connexion(a.sctx), "images": agatha.VOIE_MANUELLE}
+    return {"service": agatha.CODE, **agatha.connexion(a.sctx), "images": agatha.IMAGES,
+            "images_du_jour": agatha.images_du_jour(a.sctx)}
+
+
+@mcp.tool()
+def agatha_image(source: str, page: int = 0, region: str = "full", largeur: int = 800, gris: bool = True,
+                 originale: bool = False) -> dict:
+    """Télécharge UNE vue d'un registre des Archives de l'État en Belgique (AGATHA) et renvoie l'aperçu à lire
+    (chemin_absolu). source : URL de la fiche (https://agatha.arch.be/fr/search/genealogie/<id>) ou « AGATHA:<id> » ;
+    page : numéro de vue (archives_naviguer liste les vues ; 0 = première). region, largeur, gris : comme
+    archive_image (aperçu 800 px gris, puis region='pct:x,y,l,h' pour l'acte seul).
+    Conditions, vérifiées avant toute requête : session ouverte par agatha_connexion dans cette session du serveur
+    (sinon refus) ; au plus 100 images AGATHA par jour civil, compteur local persistant (toute image demandée
+    compte ; images_du_jour = décompte) ; 3 s entre deux requêtes ; accord de l'utilisateur à chaque appel (classe
+    écriture). L'en-tête Referer de la visionneuse n'est envoyé qu'au service d'images i3f.arch.be, comme le fait
+    la visionneuse d'un utilisateur connecté ; accord des Archives de l'État pour cet accès non encore obtenu.
+    originale=true : télécharge une fois la pleine résolution dans le cache (une image comptée) ; les recadrages
+    (archive_image) et piece_archiver(source, page, …) s'en servent ensuite sans nouvelle requête. Sans originale :
+    chaque aperçu ou recadrage non servi par le cache compte pour une image.
+    Usage personnel : reproduire l'image dans une publication (billet, récit) demande l'autorisation des Archives
+    de l'État et une redevance (licence). Tracé au journal (source agatha)."""
+    a = app()
+    return agatha.image(a.sctx, a.config.cache_images_dir, source, page, region, largeur, gris, originale)
 
 
 @mcp.tool()
@@ -1283,11 +1308,12 @@ def _consigne_sondage(plan: dict, enquete: str) -> dict:
 def _naviguer(a: App, source: str, page: int, pas: int, params: dict) -> tuple[dict | None, dict | None]:
     """(résultat, None) ou (None, enveloppe d'erreur)."""
     try:
-        if ident := agatha.identifiant(source):  # Archives de l'État en Belgique (#420) : fiche, sans vue
-            res = agatha.fiche(a.sctx, ident)
-            res["journal"] = a.journal.add(source=agatha.SOURCE, operation="fiche", parametres=params,
-                                           statut="positif", nb_resultats=0, resume=res["registre"]["titre"],
-                                           references=[res["registre"]["url"]])
+        if ident := agatha.identifiant(source):  # Archives de l'État en Belgique (#420, #422) : manifeste public
+            res = agatha.naviguer(a.sctx, ident, page, pas)
+            res["journal"] = a.journal.add(source=agatha.SOURCE, operation="naviguer", parametres=params,
+                                           statut="positif", nb_resultats=len(res["vues"]),
+                                           resume=res["registre"]["titre"], references=[res["registre"]["url"]],
+                                           cache=res["depuis_cache"])
             return res, None
         res = visionneuses.naviguer(a.sctx, source, page, pas)
         if res is None:
@@ -2502,7 +2528,7 @@ def piece_archiver(source: str, page: int = 0, personnes: list[str] | None = Non
     if service:
         reutil = service.get("reutilisation") or (f"conditions à vérifier sur {service['site']}"
                                                   if service.get("site") else "")
-    meta = {"ark": ark_lien, "url": source if source.startswith(("http://", "https://")) else "",
+    meta = {"ark": ark_lien, "url": source if source.startswith(("http://", "https://")) else loc.get("fiche", ""),
             "url_image": extra.get("url_image", ""), "service_iiif": loc.get("service", ""),
             "manifeste": loc.get("manifeste", ""), "vue": int(vue) if vue.isdigit() else vue, "depot": depot,
             "cote": cote, "commune": commune, "type_piece": type_piece.upper(), "annees": annees, "acte": acte,
@@ -2561,7 +2587,10 @@ def piece_archiver(source: str, page: int = 0, personnes: list[str] | None = Non
     if vivants:
         alertes.append(f"Personne(s) présumée(s) vivante(s) {vivants} : le nom du fichier contient son nom ; "
                        "pièce à garder hors de toute publication.")
-    if reutil:
+    if loc.get("mode") == "agatha":  # #422 : mention conservée dans la note (licence) et rappelée ici
+        alertes.append(f"Image des Archives de l'État en Belgique : {loc.get('licence')}. À rappeler avant tout "
+                       "billet ou récit publié qui la reproduit.")
+    elif reutil:
         alertes.append(f"Réutilisation : {reutil}.")
     if alertes:
         out["alertes"] = alertes

@@ -178,6 +178,11 @@ class HttpClient:
         self.masque = masque or (lambda texte: texte)
         self.exclusion_ttl = exclusion_ttl  # exclusion (s) d'un hôte dont le défi persiste ; 0 = pause seule
         self.plafond = plafond  # budget.PlafondJour : plafond journalier par hôte, selon la politique d'accès (#211)
+        # Gardes d'hôte (#422) : hôte -> fonction(requête httpx) appelée juste avant chaque requête réellement
+        # émise vers cet hôte, redirections comprises ; elle refuse (SourceError, rien n'est envoyé) ou complète
+        # les en-têtes de cette seule requête, jamais ceux d'une autre destination. Partagées par les copies du
+        # client. Usage : images AGATHA (sources/agatha.py), servies seulement dans le flux connecté et plafonné.
+        self.gardes_hote: dict[str, Callable[[httpx.Request], None]] = {}
         self.hotes_contactes: list[str] = []  # relevé par le journal d'exploitation, remis à zéro par appel
         self.echec_ttl = echec_ttl
         self.coupe_circuit_ttl = coupe_circuit_ttl
@@ -270,8 +275,10 @@ class HttpClient:
         """Requête avec redirections suivies manuellement ; chaque URL passe la politique réseau."""
         sans_secrets = False
         sensibles = EN_TETES_SENSIBLES
-        for _ in range(MAX_REDIRECTS + 1):
+        for saut in range(MAX_REDIRECTS + 1):
             self._verifier_coupe_circuit(urlparse(url).netloc)
+            if saut:  # une redirection suivie est une requête de plus : même intervalle par hôte (#422)
+                self._throttle(urlparse(url).netloc)
             try:
                 self.policy.check(url)
             except DestinationRefusee as exc:
@@ -282,6 +289,9 @@ class HttpClient:
             if sans_secrets:
                 for nom in sensibles:
                     requete.headers.pop(nom, None)
+            garde = self.gardes_hote.get(self._hote(urlparse(url).netloc))
+            if garde is not None:
+                garde(requete)
             self._autoriser_envoi(urlparse(url).netloc)
             resp = self.client.send(requete, stream=stream)
             location = resp.headers.get("Location")
