@@ -18,7 +18,7 @@ test-aleatoire: ## Tests en ordre aléatoire (graine affichée ; rejouer avec SE
 	echo "Ordre aléatoire, graine $$graine (rejouer : make test-aleatoire SEED=$$graine)"; \
 	$(UV) run pytest --random-order-seed=$$graine
 
-test-codex: ## Recette native Codex CLI 0.166 à 0.169, fournisseur local et données fictives
+test-codex: ## Recette native Codex CLI 0.166 à 0.169 et 0.172.0, fournisseur local et données fictives
 	python3 scripts/verifier_codex.py
 
 # Image : GRAMPSWEB_IMAGE (défaut : l'image épinglée de docker-compose.test.yml) ; GRAMPSWEB_API = version d'API
@@ -119,3 +119,7 @@ verifier-telechargements: ## Recette réseau explicite sur une vue publique (SER
 # FORUM=flux|html|non ; OPTIONS="--sans-formulaires --sans-classeur --sortie veille.json"
 veille-ad59: ## Veille AD59 (réseau, ~15 requêtes espacées) : dérive des formulaires, fils d'ajouts du forum, classeur 3 E
 	$(UV) run python ../scripts/veiller_ad59.py --forum $(or $(FORUM),flux) $(OPTIONS)
+
+.PHONY: test-codex-gramps
+test-codex-gramps: ## Recette native Codex sur le Gramps Web épinglé, port local dynamique
+	$(UV) run --locked python ../scripts/verifier_codex_gramps.py
