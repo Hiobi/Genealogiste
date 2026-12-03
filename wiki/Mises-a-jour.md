@@ -119,6 +119,12 @@ Le détail est dans chaque note de version.
   (onglet Code pris en charge, chat non). Aucun nouvel outil MCP, signatures et clés existantes inchangées
   (champs ajoutés) ; reconnecter le serveur MCP. Pas encore éprouvé : veille de dérive des nouveaux formulaires ;
   Claude Desktop sans recette.
+- [0.35.0](https://github.com/Hiobi/Genealogiste/releases/tag/v0.35.0) : **images AGATHA**.
+  Nouvel outil `agatha_image(source, page…)` (classe écriture, accord demandé à chaque appel) : télécharge une
+  vue IIIF des Archives de l'État après `agatha_connexion`, compteur local plafonné à 100 images par jour.
+  `archives_naviguer` liste les vues du manifeste ; `archive_image` et `piece_archiver` reprennent les images
+  déjà en cache. Mention « AGR Copyright » dans la réponse et la fiche de la pièce : publication soumise à
+  redevance. Le client HTTP espace aussi la requête qui suit une redirection (#422) ; reconnecter le serveur MCP.
 - [0.34.0](https://github.com/Hiobi/Genealogiste/releases/tag/v0.34.0) : **archives belges (AGATHA)**.
   Pour un lieu en Belgique, `archives_service`, `communicabilite` (délais belges : décès 50 ans, mariages 75,
   naissances 100, registres de population 120), `liens_recherche`, `cotes_a_consulter` et `prochaine_source`
