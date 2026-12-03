@@ -7,15 +7,10 @@ Cette vérification exige une conversation distincte qui n’a pas reçu les con
 Si le contexte contient déjà cette analyse, demander l’ouverture d’une nouvelle conversation avec seulement
 l’identifiant et le fait ; indiquer que l’indépendance n’est pas établie dans le contexte courant.
 
-1. Lire `arbre_personne` : traiter les citations comme des pièces à contrôler.
-   Appliquer `methodologie-gps` ; consulter les documents originaux disponibles.
-2. Regrouper les pièces issues d’un même original en une seule source indépendante.
-   Un arbre en ligne constitue une piste.
-3. Chercher les homonymes, contradictions chronologiques et contre-preuves ; utiliser `arbre_coherence`.
-   Examiner une source supplémentaire lorsque l’accès et les gardes des vivants le permettent.
-   Tracer aussi les recherches négatives ; signaler les sources inaccessibles.
-4. Rendre un verdict (confirmé, probable, hypothèse, contradictoire ou réfuté), les pièces retenues/écartées,
-   les contradictions et la prochaine source déterminante. Comparer avec `arbre_statut_preuve`.
+Dans la nouvelle conversation, suivre la [procédure de vérification](../methodologie-gps/references/verification-independante.md)
+pour examiner les pièces et rendre le verdict. Demander l’approbation native pour chaque appel MCP,
+y compris pour la lecture et la consignation des recherches négatives au journal.
+Si cette procédure est inaccessible, signaler son absence et arrêter la vérification.
 
-La vérification rend un rapport et des recommandations. Les modifications reviennent au parcours
-`genealogiste`, avec proposition, diff et approbation native distincte.
+Les modifications recommandées reviennent au parcours `genealogiste`, avec proposition, diff et
+approbation native distincte.
