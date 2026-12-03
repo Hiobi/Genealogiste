@@ -1,10 +1,11 @@
 # Utiliser Genealogiste dans Codex
 
-Le moteur MCP et les cinq skills métier sont communs à Claude Code et Codex. Le paquet Codex ajoute
+Le moteur MCP et les six skills métier sont communs à Claude Code et Codex. Le paquet Codex ajoute
 les parcours `genealogiste` et `genealogiste-verifier`. Les commandes slash et les agents Claude restent
 propres à Claude ; leur syntaxe ne s’applique pas à Codex.
+La [matrice de compatibilité](matrice-codex.md) détaille les équivalences documentées et les parcours encore à vérifier.
 
-**Surface validée : Codex CLI 0.166 à 0.169 (dernière exécution : 0.169.0), app-server local en stdio, backend fichier, données fictives.**
+**Surface validée : Codex CLI 0.169.0 et 0.172.0, app-server local en stdio, backends fichier et Gramps Web épinglé, données fictives.**
 L’app-server est une interface expérimentale. La recette contrôle le vrai moteur d’approbation et simule
 les réponses du client ; elle ne constitue pas une validation visuelle du bouton dans Codex desktop.
 Codex Cloud, ChatGPT Work et les autres versions ne sont pas couverts par cette recette.
@@ -13,9 +14,11 @@ Codex Cloud, ChatGPT Work et les autres versions ne sont pas couverts par cette 
 
 Prérequis : Codex CLI, Git, uv et Python 3.11 ou plus. Conserver un checkout durable du plugin : le serveur
 MCP utilisera ce chemin. Les données doivent se trouver dans un autre répertoire privé.
+L'exemple utilise la branche de développement, dont le contenu peut évoluer. Pour une installation publiée,
+choisir le tag de version souhaité ; ses fonctionnalités correspondent à cette version.
 
 ```bash
-git clone --branch v0.19.0 https://github.com/Hiobi/Genealogiste.git
+git clone https://github.com/Hiobi/Genealogiste.git
 cd Genealogiste
 codex plugin marketplace add "$PWD" --json
 codex plugin add genealogiste@genealogiste --json
@@ -51,7 +54,7 @@ Sur des données neuves, le résultat indique `backend: fichier` et `personnes: 
 Le premier accès crée aussi le dépôt Git local, le journal et les structures nécessaires.
 
 Le sélecteur de skills expose notamment `genealogiste:genealogiste` et
-`genealogiste:genealogiste-verifier`, en plus des cinq skills métier. Les choisir dans le sélecteur Codex
+`genealogiste:genealogiste-verifier`, en plus des six skills métier. Les choisir dans le sélecteur Codex
 ou les invoquer par leur nom affiché. Exemple : demander au skill Genealogiste d’importer un GEDCOM fictif,
 puis de présenter la fiche et les lacunes d’une personne. Le [tutoriel](../wiki/Demarrage.md) fournit le
 fichier de démonstration ; les commandes Claude qui y figurent sont à remplacer par ces demandes.
@@ -98,7 +101,7 @@ profil Codex ne les lit pas, et une classe autorisée côté Claude (collecte co
 | Identifiants | Accès aux services configurés ; l’ancien exporteur FamilySearch demeure désactivé |
 
 Le profil configure le backend fichier par défaut. Pour Gramps Web, utiliser la [configuration du backend](gramps-web.md)
-dans le dossier privé ; cette recette Codex ne valide pas un serveur Gramps réel.
+dans le dossier privé. La recette ci-dessous exerce cette configuration sur un serveur Gramps Web jetable.
 
 ## Garanties et limites du client
 
@@ -115,6 +118,17 @@ Un autre client MCP doit définir sa propre politique. Les hooks Claude utilisan
 `permissionDecision: "ask"` ne doivent pas servir d’approbation Codex : cette décision y est non prise en
 charge et peut laisser continuer l’appel.
 
+## Responsabilités communes et propres aux clients
+
+Le serveur MCP et son catalogue `mcp/src/genealogiste_mcp/outils.py` portent les opérations et les effets
+communs. Les procédures métier sont dans `skills/`, `commands/` et `agents/` : les parcours Codex peuvent
+les utiliser sans recopier le moteur. Les points d'entrée et les modalités d'orchestration restent propres
+à chaque client : les agents Claude ne constituent pas automatiquement des sous-agents Codex.
+
+Le catalogue produit les hooks Claude ; il ne configure pas les permissions Codex. Le profil Codex conserve
+un réviseur humain et l'approbation de chaque outil, y compris les lectures et écritures auxiliaires. Les
+diffs, les jetons et les gardes du serveur restent nécessaires dans les deux distributions.
+
 ## Vérification reproductible
 
 ```bash
@@ -123,19 +137,47 @@ make lint
 make test-codex
 ```
 
-`make test-codex` requiert uv et Codex CLI dans la plage `>= 0.166.0, < 0.170.0` (constantes
-`VERSION_MIN`/`VERSION_MAX` de `scripts/verifier_codex.py`) ; toute autre version est refusée avant
-le moindre appel. L’app-server étant expérimental, la borne haute n’est relevée qu’après une exécution
-réelle consignée ci-dessous. Il crée un `CODEX_HOME`, un cache, un arbre,
+`make test-codex` requiert uv et Codex CLI dans la plage `>= 0.166.0, < 0.170.0`, ou la version exacte
+`0.172.0` (constantes de `scripts/verifier_codex.py`) ; toute autre version est refusée avant
+le moindre appel. L’app-server étant expérimental, toute extension exige une exécution réelle consignée
+ci-dessous. Il crée un `CODEX_HOME`, un cache, un arbre,
 des notes et des médias temporaires, installe le paquet local puis les supprime à la fin. Aucun compte ni
 clé API n’est requis. Un fournisseur HTTP local déterministe émet les appels imposés par la recette :
 aucun modèle distant ne choisit les outils.
 
-La recette vérifie la découverte des sept skills et l’absence de serveur implicite, puis passe les appels
+La recette vérifie la découverte des skills du paquet et l’absence de serveur implicite, puis passe les appels
 par de vrais tours Codex : lecture, diff, refus de l’application sans mutation, nouveau diff accepté,
 application unique, expiration, conflit, garde des vivants, export masqué, refus puis accord sur notes et
-médias. Les réponses d’approbation sont **simulées par le client de test**. Les tests Python couvrent les
-autres invariants du moteur ; la recette native est distincte de pytest et n’est pas exécutée par la CI ordinaire.
+médias. Les réponses d’approbation sont **simulées par le client de test**.
+Elle compare aussi le catalogue MCP découvert dans le fil au catalogue partagé et vérifie que les procédures
+et rôles référencés par le skill installé existent dans le paquet. Elle ne prouve pas l'exécution de chaque parcours.
+
+### Couverture en CI
+
+- **Codex CLI.** La recette native tourne sous Ubuntu x64 sur chaque PR vers `main`, après chaque push sur
+  `main` et sur déclenchement manuel. Elle épingle Codex CLI à `0.169.0` et `0.172.0`, vérifie l’empreinte SHA-256 du
+  paquet OpenAI et installe les dépendances Python de `mcp/uv.lock`. Le journal du workflow affiche la
+  version et le résultat JSON de `make test-codex`. Tout échec fait échouer le contrôle. [Recette Codex](https://github.com/Hiobi/Genealogiste/actions/workflows/codex.yml)
+- **Distribution, profil et catalogue.** La suite pytest tourne sous Python 3.11 et 3.13, dont
+  `test_codex.py`, `test_version.py` et `test_outils.py`. La CI valide aussi les manifestes Claude avec
+  `claude plugin validate`. [CI](https://github.com/Hiobi/Genealogiste/actions/workflows/ci.yml)
+- **Gramps Web et Gramps Desktop.** La CI exécute les matrices définies dans `compatibilite-gramps.json`,
+  avec des instances Web jetables et des bibliothèques Desktop sans interface. La recette Codex utilise le
+  backend fichier pour chaque version CLI de la matrice et un serveur Gramps Web jetable pour la CLI 0.172.0.
+  Les vérifications dans l’interface Codex Desktop restent manuelles. [Intégration Gramps](https://github.com/Hiobi/Genealogiste/actions/workflows/gramps.yml)
+
+Le contrôle Codex utilise des données fictives et un fournisseur HTTP local, sans compte ni secret GitHub
+à configurer. Les versions CLI autres que celles épinglées et les autres plateformes se vérifient localement
+avec `make test-codex` lorsque l’app-server est disponible.
+
+Pour mettre à jour la version en CI, autoriser temporairement la version candidate dans un checkout local,
+rejouer `make test-codex` avec cette version et vérifier
+le résultat `OK` et les demandes d’approbation attendues. Relever l’empreinte du paquet Linux x64 dans la
+publication officielle OpenAI. [Publications de Codex CLI](https://github.com/openai/codex/releases)
+
+Mettre à jour ensemble la version et son empreinte dans `.github/workflows/codex.yml`, puis vérifier
+le journal du workflow sur la PR. Si la plage locale évolue, mettre à jour les bornes du vérificateur, ses
+cas de test et cette page d’après les versions effectivement vérifiées.
 
 ### Exécution consignée
 
@@ -160,6 +202,18 @@ personnelle `~/.codex` n’est pas modifiée (le `CODEX_HOME` est temporaire).
 skill `genealogiste`) : `make test-codex` rend le même résultat (sept skills, 20 approbations natives,
 `"resultat": "OK"`, code de sortie 0).
 
+1er décembre 2026, Linux, `codex-cli 0.169.0` : recette étendue réussie sur données fictives avec huit skills,
+110 outils découverts et 20 approbations simulées. Les liens vers les procédures et rôles sont présents dans
+le paquet installé ; leur présence ne valide pas l'exécution individuelle de tous les parcours.
+
+Le 1er décembre 2026, sous Linux avec Codex CLI 0.172.0 et uv 0.13.6 (#409),
+`make test-codex` a découvert les huit skills et vérifié l’absence de serveur implicite.
+Le fournisseur sur la boucle locale et le backend fichier ont traité les données fictives.
+Le client de test a répondu à 20 demandes natives, dont quatre refus pour
+`arbre_appliquer`, `archives_registres`, `notes_ajouter` et `media_enregistrer`.
+Toutes les assertions ont réussi (`"resultat": "OK"`, code de sortie 0).
+Les versions 0.170 et 0.171 restent à tester et ne sont pas admises par la recette.
+
 ## Mise à jour
 
 Mettre à jour le checkout vers une version publiée, puis réinstaller le plugin avec `codex plugin remove`
@@ -174,3 +228,25 @@ Documentation OpenAI consultée le 8 novembre 2026 :
 - [Politique native des outils MCP](https://learn.chatgpt.com/docs/extend/mcp)
 - [Protocole app-server](https://learn.chatgpt.com/docs/app-server)
 - [Limites des hooks PreToolUse](https://learn.chatgpt.com/docs/hooks)
+
+### Parcours sur Gramps Web (#411)
+
+Lancer `make test-codex-gramps` avec Docker Compose, uv et une version de Codex CLI acceptée par
+`make test-codex`. La cible reprend le profil public et le fournisseur local de la recette fichier.
+Elle crée un projet Compose à nom aléatoire avec l’image de rôle `epinglee` de
+`compatibilite-gramps.json`, un port dynamique sur la boucle locale, un compte Editor temporaire et un
+répertoire de données privé. Elle détruit le projet et ses volumes en fin de parcours, y compris sur échec.
+
+Exécution du 1er décembre 2026 sous Linux avec Codex CLI 0.169.0, Docker Engine 29.8.0,
+Gramps Web 26.11.0 et API 3.25.1 (version relue sur le serveur). Les 12 demandes d’approbation du
+véritable app-server ont reçu 11 accords et un refus du client de test. L’état des objets relu par une
+seconde connexion à l’API confirme que le refus laisse l’arbre vide, puis que l’import accepté ajoute les
+huit personnes de la fixture. Deux propositions modifient ensuite la même personne. Après application
+de la seconde, la première est refusée pour conflit et l’état du serveur reste identique.
+Le client vérifie aussi la présentation du diff dans le chat, le blocage de la recherche externe d’une
+personne vivante et l’absence du mot de passe éphémère dans les résultats MCP renvoyés au scénario par ces douze appels. Cette exécution couvre
+l’image épinglée et des réponses d’approbation automatisées. La matrice du moteur se lance séparément
+avec `make test-gramps-matrice`.
+
+La même recette a réussi le 1er décembre 2026 avec Codex CLI 0.172.0 et cette image Gramps Web ;
+les approbations restent simulées par le client de test.
