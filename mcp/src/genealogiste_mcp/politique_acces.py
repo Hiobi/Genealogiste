@@ -89,6 +89,17 @@ SERVICES: dict[str, Entree] = {
                             "le plugin envoie toujours un appId."),
     "gallica.bnf.fr": Entree(
         "Gallica (BnF)", intervalle=1.0, provenance_intervalle="historique"),
+    # Entrepôt OAI-PMH des documents numérisés (#430, sources/gallica.py) : repli de gallica_notice, une requête
+    # GetRecord par notice. Aucune limite de débit publiée : 2 s par prudence (valeur du plugin). Servi en HTTP
+    # en clair (pas de réponse en HTTPS au 2026-12-07) : métadonnées publiques, lecture seule.
+    "oai.bnf.fr": Entree(
+        "BnF, entrepôt OAI-PMH des documents numérisés (OAI-NUM)", intervalle=2.0,
+        reference="https://www.bnf.fr/fr/recuperer-des-notices-descriptives-de-documents-numerises-en-dublin-core-"
+                  "oai-num",
+        releve_le="2026-12-07",
+        limites_documentees="Canal de moissonnage officiel des notices Dublin Core des documents numérisés ; "
+                            "aucune limite de débit ni quota publiés ; métadonnées sous Licence Ouverte (mention "
+                            "de la source et date de récupération). Valeur appliquée : 2 s entre deux requêtes."),
     "query.wikidata.org": Entree(
         "Wikidata Query Service", intervalle=1.0, provenance_intervalle="historique",
         reference="https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual#Query_limits",

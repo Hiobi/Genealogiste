@@ -6,6 +6,11 @@ https://api.bnf.fr/fr/api-document-de-gallica (API Document). Les analyseurs de 
 (Cloudflare) depuis le poste de développement (relevé du 2026-12-07, docs/presse-ancienne.md), et les réponses de
 ``tests/fixtures/gallica/`` sont marquées « forme documentée, non rejouée » jusqu'à leur capture réelle
 (``make capture-gallica``). Aucun contournement : un blocage est rendu tel quel (``bloque_antirobot``).
+
+Notice (``notice``) : la lecture du Dublin Core est commune à ``OAIRecord`` et à l'entrepôt OAI-PMH de la BnF
+(``oai.bnf.fr``, canal de moissonnage officiel des notices des documents numérisés, « OAI-NUM »), interrogé en
+repli quand ``OAIRecord`` est bloqué ou injoignable. Elle est écrite d'après des réponses réelles de cet entrepôt
+(``tests/fixtures/gallica-oai/``, 2026-12-07).
 """
 
 from __future__ import annotations
@@ -15,10 +20,18 @@ import re
 import xml.etree.ElementTree as ET
 from datetime import date, timedelta
 
-from .base import DAY, SourceContext, envelope, error_envelope
+from .base import DAY, SourceContext, SourceError, envelope, error_envelope
 
 SRU = "https://gallica.bnf.fr/SRU"
 BASE = "https://gallica.bnf.fr"
+# Entrepôt OAI-PMH des documents numérisés (OAI-NUM), canal de moissonnage officiel de la BnF :
+# https://www.bnf.fr/fr/recuperer-des-notices-descriptives-de-documents-numerises-en-dublin-core-oai-num
+# HTTP en clair, choix documenté (docs/presse-ancienne.md) : au 2026-12-07 l'entrepôt ne répond pas en HTTPS (délai
+# dépassé, 30 s) et déclare lui-même cette adresse (Identify, baseURL). Métadonnées publiques, lecture seule ; seul
+# l'ARK du document est envoyé. À passer en https dès que le serveur y répond.
+OAI_PMH = "http://oai.bnf.fr/oai2/OAIHandler"
+OAI_PREFIXE = "oai:bnf.fr:gallica/ark:/12148/"
+OAI = "{http://www.openarchives.org/OAI/2.0/}"
 NS = {"srw": "http://www.loc.gov/zing/srw/", "dc": "http://purl.org/dc/elements/1.1/",
       "oai_dc": "http://www.openarchives.org/OAI/2.0/oai_dc/"}
 DC = "{http://purl.org/dc/elements/1.1/}"
@@ -244,62 +257,197 @@ def _lieu_edition(editeurs: list[str]) -> str | None:
     return None
 
 
-def notice(ctx: SourceContext, ark: str) -> dict:
-    """Service OAIRecord de l'API Document : notice Dublin Core d'un document numérique (titre, date, éditeur,
-    lieu d'édition, fonds de conservation, provenance) et indications techniques (OCR)."""
-    params = {"ark": ark}
-    try:
-        a = ark_id(ark)
-        params["ark"] = a
-        xml_text, cached = ctx.http.get(f"{BASE}/services/OAIRecord", params=params, ttl=90 * DAY, source="gallica",
-                                        parse="text")
-        root = ET.fromstring(xml_text)
-        if root.tag != "results":
-            raise ValueError(f"OAIRecord : réponse inattendue (racine <{root.tag}>, <results> attendu)")
-    except Exception as exc:  # noqa: BLE001
-        return error_envelope(ctx, "gallica", "oairecord", params, exc)
-    dc = next((e for e in root.iter() if e.tag.endswith("}dc")), None)
-    if dc is None:
-        return envelope(ctx, "gallica", "oairecord", params, [], 0, cached, ark=a,
-                        resume="notice absente de la réponse OAIRecord")
+def numero_fascicule(descriptions: list[str]) -> tuple[str | None, str]:
+    """(numéro, numérotation) d'un fascicule d'après ``dc:description``. Formes relevées sur des notices réelles :
+    « 1918/03/20 (N142). », « 1922/01/01 (A2,N13)-1922/01/31. », « 1811 (A1812). » : date de parution, puis entre
+    parenthèses des mentions séparées par des virgules (N : numéro, A : année). Le numéro est la mention N telle
+    qu'écrite ; ``None`` s'il n'y en a pas : jamais déduit de la date ni d'une autre mention. La numérotation est
+    la description entière, rendue pour lecture."""
+    for d in descriptions:
+        m = re.match(r"\s*\d{4}(?:/\d{2}){0,2}\s*\(([^()]*)\)", d)
+        if not m:
+            continue
+        numero = next((x.strip()[1:].strip() for x in m.group(1).split(",") if re.match(r"\s*N\s*\S", x)), None)
+        return numero or None, d.strip()
+    return None, ""
+
+
+def _notice_dc(dc: ET.Element, a: str, ensembles: list[str]) -> dict:
+    """Notice Dublin Core (``oai_dc:dc``) d'un document Gallica -> champs communs, quelle que soit la source
+    (OAIRecord ou OAI-PMH). Rien n'est complété : champ absent = vide ou ``None``."""
 
     def tous(tag: str) -> list[str]:
         return [e.text.strip() for e in dc.findall(f"{DC}{tag}") if (e.text or "").strip()]
 
+    editeurs = tous("publisher")  # « [s.n.] » (sans nom) est rendu tel quel
+    relations = tous("relation")
+    descriptions = tous("description")
+    formats = tous("format")
+    types = tous("type")
+    catalogue = list(dict.fromkeys(m.group(0) for r in relations if (m := re.search(r"ark:/12148/cb[0-9a-z]+", r))))
+    ensemble = next((m.group(0) for r in relations if re.match(r"(?i)\s*notice d'ensemble", r)
+                     and (m := re.search(r"ark:/12148/cb[0-9a-z]+", r))), None)
+    # Presse (forme réelle) : la notice de titre du périodique est une relation « …/ark:/12148/cb…/date », sans
+    # « Notice d'ensemble ». « Notice d'ensemble » (forme documentée) reste lue, sauf pour une monographie, où elle
+    # désigne l'ensemble d'une publication en plusieurs volumes et non un périodique.
+    periodique = next((f"ark:/12148/{m.group(1)}" for r in relations
+                       if (m := re.fullmatch(r"https?://gallica\.bnf\.fr/ark:/12148/(cb[0-9a-z]+)/date", r))), None)
+    monographie = (any("monographie" in t.lower() for t in types)
+                   or any(e.startswith("gallica:typedoc:monographies") for e in ensembles))
+    if periodique is None and ensemble and not monographie:
+        periodique = ensemble
+    numero, numerotation = numero_fascicule(descriptions)
+    vues = next((int(m.group(1)) for f in formats if (m := re.search(r"Nombre total de vues\s*:\s*(\d+)", f))), None)
+    return {
+        "source": "gallica", "id_externe": a, "titre": " ; ".join(tous("title")),
+        "date": ", ".join(tous("date")), "numero": numero, "numerotation": numerotation,
+        "editeur": " ; ".join(editeurs), "lieu_edition": _lieu_edition(editeurs),
+        # Institution de conservation et cote, telles que la notice les donne (dc:source) : une bibliothèque
+        # partenaire n'est jamais remplacée par « BnF ».
+        "conservation": " ; ".join(tous("source")),
+        "type": ", ".join(types), "langue": ", ".join(tous("language")),
+        "droits": ", ".join(tous("rights")), "format": ", ".join(formats), "nb_vues": vues,
+        "description": " ; ".join(descriptions), "relations": relations, "notices_catalogue": catalogue,
+        "notice_ensemble": ensemble, "ark_periodique": f"{periodique}/date" if periodique else None,
+        "ensembles": ensembles,
+        "url": f"{BASE}/ark:/12148/{a}", "iiif_manifest": f"{BASE}/iiif/ark:/12148/{a}/manifest.json",
+        "mention_source": MENTION_SOURCE,
+    }
+
+
+def _dc_et_ensembles(root: ET.Element) -> tuple[ET.Element | None, list[str]]:
+    dc = next((e for e in root.iter() if e.tag.endswith("}dc")), None)
+    return dc, [e.text.strip() for e in root.iter(f"{OAI}setSpec") if (e.text or "").strip()]
+
+
+def _lire_oairecord(xml_text: str, a: str) -> dict | None:
+    """Réponse de ``services/OAIRecord`` -> notice, avec les indications propres à ce service (OCR, provenance)."""
+    root = ET.fromstring(xml_text)
+    if root.tag != "results":
+        raise ValueError(f"OAIRecord : réponse inattendue (racine <{root.tag}>, <results> attendu)")
+    dc, ensembles = _dc_et_ensembles(root)
+    if dc is None:
+        return None
+
     def hors_dc(tag: str) -> str:
         return (root.findtext(tag) or "").strip()
 
-    editeurs = tous("publisher")
-    relations = tous("relation")
-    catalogue = [m.group(0) for r in relations if (m := re.search(r"ark:/12148/cb[0-9a-z]+", r))]
-    ensemble = next((m.group(0) for r in relations if re.match(r"(?i)\s*notice d'ensemble", r)
-                     and (m := re.search(r"ark:/12148/cb[0-9a-z]+", r))), None)
     try:
         nqa = float(hors_dc("nqamoyen"))
     except ValueError:
         nqa = None
-    rec = {
-        "source": "gallica", "id_externe": a, "titre": " ; ".join(tous("title")) or hors_dc("title"),
-        "date": ", ".join(tous("date")) or hors_dc("date"),
-        "editeur": " ; ".join(editeurs), "lieu_edition": _lieu_edition(editeurs),
-        "conservation": " ; ".join(tous("source")) or hors_dc("source"), "provenance": hors_dc("provenance"),
-        "type": ", ".join(tous("type")), "typedoc": hors_dc("typedoc"), "langue": ", ".join(tous("language")),
-        "droits": ", ".join(tous("rights")), "format": ", ".join(tous("format")),
-        "description": " ; ".join(tous("description")), "relations": relations, "notices_catalogue": catalogue,
-        "ark_periodique": f"{ensemble}/date" if ensemble else None,
-        "mode_indexation": hors_dc("mode_indexation"), "qualite_ocr": nqa,
-        # Documentation OAIRecord : le texte océrisé est indexé si nqamoyen >= 050.00.
-        "ocr_indexe": nqa is not None and nqa >= 50.0,
-        "url": f"{BASE}/ark:/12148/{a}", "iiif_manifest": f"{BASE}/iiif/ark:/12148/{a}/manifest.json",
-        "mention_source": MENTION_SOURCE,
-    }
-    return envelope(ctx, "gallica", "oairecord", params, [rec], 1, cached, ark=a,
-                    note="Champs absents de la notice : vides ou null, jamais complétés. lieu_edition : relevé "
-                         "entre parenthèses dans dc:publisher. ark_periodique : seulement si la notice renvoie à "
-                         "une « notice d'ensemble » du catalogue.",
-                    suite="gallica_pagination(ark) pour la page imprimée d'une vue ; gallica_fascicules("
-                          "ark_periodique, annee) pour les autres fascicules du titre ; ark_resoudre et "
-                          "piece_archiver pour l'identifiant pérenne et l'archivage de la vue.")
+    rec = _notice_dc(dc, a, ensembles)
+    rec["titre"] = rec["titre"] or hors_dc("title")
+    rec["date"] = rec["date"] or hors_dc("date")
+    rec["conservation"] = rec["conservation"] or hors_dc("source")
+    # Documentation OAIRecord : le texte océrisé est indexé si nqamoyen >= 050.00.
+    rec.update(provenance=hors_dc("provenance"), typedoc=hors_dc("typedoc"),
+               mode_indexation=hors_dc("mode_indexation"), qualite_ocr=nqa,
+               ocr_indexe=nqa is not None and nqa >= 50.0)
+    return rec
+
+
+def _lire_oai_pmh(xml_text: str, a: str) -> tuple[dict | None, dict]:
+    """Réponse ``GetRecord`` (``oai_dc``) de l'entrepôt OAI-PMH -> (notice, méta). Identifiant inconnu
+    (``idDoesNotExist``) : notice ``None`` et l'erreur dans ``meta`` ; toute autre erreur OAI est levée. L'OAI-PMH
+    ne donne ni la qualité de l'OCR (``nqamoyen``), ni le mode d'indexation, ni la provenance : ``None``."""
+    root = ET.fromstring(xml_text)
+    if root.tag != f"{OAI}OAI-PMH":
+        raise ValueError(f"OAI-PMH : réponse inattendue (racine <{root.tag}>, <OAI-PMH> attendu)")
+    meta = {"date_reponse": (root.findtext(f"{OAI}responseDate") or "").strip()}
+    erreur = root.find(f"{OAI}error")
+    if erreur is not None:
+        code = erreur.get("code") or ""
+        if code != "idDoesNotExist":
+            raise ValueError(f"OAI-PMH : erreur {code or 'sans code'} ({(erreur.text or '').strip()})")
+        return None, {**meta, "erreur_oai": {"code": code, "message": (erreur.text or "").strip()}}
+    dc, ensembles = _dc_et_ensembles(root)
+    if dc is None:
+        return None, meta
+    rec = _notice_dc(dc, a, ensembles)
+    typedoc = next((e.removeprefix("gallica:typedoc:") for e in ensembles if e.startswith("gallica:typedoc:")), "")
+    rec.update(provenance=None, typedoc=typedoc, mode_indexation=None, qualite_ocr=None, ocr_indexe=None,
+               date_notice=(root.findtext(f".//{OAI}header/{OAI}datestamp") or "").strip())
+    return rec, meta
+
+
+NOTE_NOTICE = ("Champs absents de la notice : vides ou null, jamais complétés. lieu_edition : relevé entre "
+               "parenthèses dans dc:publisher (« [s.n.] » = sans nom, rendu tel quel). conservation : dc:source "
+               "tel quel (institution et cote ; une bibliothèque partenaire n'est pas la BnF). numero : mention "
+               "N de dc:description (« 1918/03/20 (N142). »), null sinon. ark_periodique : relation "
+               "« …/cb…/date » de la notice, ou « notice d'ensemble » du catalogue hors monographie.")
+SUITE_NOTICE = ("gallica_pagination(ark) pour la page imprimée d'une vue ; gallica_fascicules(ark_periodique, "
+                "annee) pour les autres fascicules du titre ; ark_resoudre et piece_archiver pour l'identifiant "
+                "pérenne et l'archivage de la vue.")
+ABSENTS_OAI_PMH = ["qualite_ocr", "mode_indexation", "ocr_indexe", "provenance"]
+
+
+def _repli_justifie(exc: Exception) -> bool:
+    """OAIRecord a-t-il échoué pour une raison d'accès (blocage anti-robot, coupe-circuit, erreur réseau, service
+    saturé ou en panne) ? Une réponse du service lui-même (400, 404 : document non indexé ; réponse illisible) et
+    un refus du plugin (budget d'enquête, plafond journalier) ne déclenchent pas le repli."""
+    from ..budget import BudgetEpuise, PlafondAtteint
+
+    if not isinstance(exc, SourceError) or isinstance(exc, (BudgetEpuise, PlafondAtteint)):
+        return False
+    if exc.bloque_antirobot or exc.coupe_circuit:
+        return True
+    return exc.status is None or exc.status == 429 or exc.status >= 500
+
+
+def _notice_oai_pmh(ctx: SourceContext, a: str, echec: dict) -> dict:
+    """Repli de ``notice`` : ``GetRecord`` (``oai_dc``) sur l'entrepôt OAI-PMH de la BnF. ``echec`` : enveloppe
+    d'erreur (déjà journalisée) du service OAIRecord ; elle est rendue telle quelle, complétée du motif, si le
+    repli échoue aussi."""
+    identifiant = f"{OAI_PREFIXE}{a}"
+    params = {"ark": a, "identifier": identifiant}
+    try:
+        xml_text, cached = ctx.http.get(OAI_PMH, params={"verb": "GetRecord", "metadataPrefix": "oai_dc",
+                                                         "identifier": identifiant},
+                                        ttl=90 * DAY, source="gallica", parse="text")
+        rec, meta = _lire_oai_pmh(xml_text, a)
+    except Exception as exc:  # noqa: BLE001
+        err = error_envelope(ctx, "gallica", "oai-pmh", params, exc)
+        echec["repli"] = {"service": "oai-pmh", "statut": err.get("statut") or "erreur", "motif": err["erreur"],
+                          "journal": err["journal"]}
+        return echec
+    repli = {"de": "oairecord", "vers": "oai-pmh", "statut_oairecord": echec.get("statut") or "erreur",
+             "motif": echec["erreur"], "journal_oairecord": echec["journal"]}
+    commun = {"ark": a, "service": "oai-pmh", "repli": repli, "entrepot": OAI_PMH, **meta}
+    if rec is None:
+        return envelope(ctx, "gallica", "oai-pmh", params, [], 0, cached, **commun,
+                        resume="notice inconnue de l'entrepôt OAI-PMH" if "erreur_oai" in meta
+                        else "notice absente de la réponse OAI-PMH")
+    return envelope(ctx, "gallica", "oai-pmh", params, [rec], 1, cached, **commun,
+                    champs_indisponibles=ABSENTS_OAI_PMH,
+                    note=NOTE_NOTICE + " Source : entrepôt OAI-PMH de la BnF (moissonnage officiel), interrogé "
+                         "parce que OAIRecord n'a pas répondu ; il ne donne ni la qualité de l'OCR, ni le mode "
+                         "d'indexation, ni la provenance (null : inconnus).",
+                    suite=SUITE_NOTICE)
+
+
+def notice(ctx: SourceContext, ark: str) -> dict:
+    """Notice Dublin Core d'un document numérique (titre, date, numéro, éditeur, lieu d'édition, institution de
+    conservation) : service OAIRecord de l'API Document, puis, s'il est bloqué ou injoignable, entrepôt OAI-PMH
+    de la BnF. ``service`` dit lequel a répondu ; chaque requête est journalisée, échec du premier compris."""
+    params = {"ark": ark}
+    try:
+        a = ark_id(ark)
+    except ValueError as exc:
+        return error_envelope(ctx, "gallica", "oairecord", params, exc)
+    params["ark"] = a
+    try:
+        xml_text, cached = ctx.http.get(f"{BASE}/services/OAIRecord", params=params, ttl=90 * DAY, source="gallica",
+                                        parse="text")
+        rec = _lire_oairecord(xml_text, a)
+    except Exception as exc:  # noqa: BLE001
+        echec = error_envelope(ctx, "gallica", "oairecord", params, exc)
+        return _notice_oai_pmh(ctx, a, echec) if _repli_justifie(exc) else echec
+    if rec is None:
+        return envelope(ctx, "gallica", "oairecord", params, [], 0, cached, ark=a, service="oairecord",
+                        resume="notice absente de la réponse OAIRecord")
+    return envelope(ctx, "gallica", "oairecord", params, [rec], 1, cached, ark=a, service="oairecord",
+                    note=NOTE_NOTICE, suite=SUITE_NOTICE)
 
 
 def search_in_document(ctx: SourceContext, ark: str, texte: str) -> dict:
