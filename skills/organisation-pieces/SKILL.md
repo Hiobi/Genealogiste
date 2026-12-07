@@ -37,6 +37,9 @@ Enregistrement (série 3 Q) : `TSA` pour une table des successions et absences, 
 de mutation par décès (« déclaration de succession »), même rédigée par un notaire ; tous deux classés dans
 `documents/Enregistrement/`. Le bloc `archives` vérifie la cote 3 Q et donne la communicabilité (tables
 libres, déclarations 50 ans). « Succession » seul, partage ou notoriété restent `NOT`.
+Photo de tombe : `TOMBE`, classée dans `photographies/Sépultures/<NOM>/`. Personnes = défunts gravés ; commune
+du cimetière ; dépôt = le cimetière, ou le site d'origine (Geneanet, Find a Grave) ; années de décès gravées ;
+emplacement en cote. Un nom gravé sans date de décès (conjoint survivant) n'entre pas dans le nom du fichier.
 Pièce qu'aucun code ne couvre : `dossier` explicite dans le renommage (`{actuel, propose, dossier}`), sous
 `documents/`, `photographies/` ou `courriers/` seulement. Ne jamais mettre de chemin dans `propose`.
 

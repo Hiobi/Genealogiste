@@ -238,6 +238,14 @@ Un nom seul (`MARTIN`) n'est pas refusé. L'appariement par lot matchID contrôl
 lignes désignant un vivant sont retirées du contenu envoyé (`lignes_exclues`, numéros du fichier d'origine) ;
 rien n'est envoyé si aucune ligne ne reste.
 
+**Sépultures (#354)** : `liens_recherche` ne fait aucune requête (liens construits localement, ouverts par
+l'utilisateur) et n'est donc pas inscrit dans `GARDE_VIVANTS`. Il ne propose pourtant les sites de sépultures
+(`sepultures`) que pour une personne tenue pour décédée : `decede_vers` lisible, ou naissance d'au moins 100 ans
+à sa borne haute (même seuil que `privacy.is_living`). Sinon la clé est absente et `sepultures_omises` en donne
+le motif. Une tombe récente nomme souvent un conjoint survivant gravé d'avance : ce nom ne doit donner lieu à
+aucune recherche externe. Aucun site de sépultures n'est interrogé par le plugin ; un outil réseau qui le
+ferait devrait appeler `_garde` et s'inscrire dans `GARDE_VIVANTS`.
+
 **Exports** (`privacy.publication`, `arbre_exporter` avec `masquer_vivants`, par défaut) : projection distincte
 de l'arbre de travail.
 

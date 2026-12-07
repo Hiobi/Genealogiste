@@ -127,6 +127,36 @@ voisins ; `gallica_pagination(ark)` : correspondance vue ↔ page. Lire l'image 
 archiver la vue par son ARK (`piece_archiver`). Service bloqué (`bloque_antirobot`) : ne pas relancer, confier
 la consultation à l'utilisateur (`source_collee`). Détail : `docs/presse-ancienne.md`.
 
+## Sépultures : tombes, cimetières, monuments
+
+Une sépulture **oriente vers l'acte, elle ne le remplace pas**. Elle donne une date de décès approchée, un
+regroupement familial (conjoint, enfants, nom d'épouse) et la commune où chercher l'acte.
+
+1. **Personne décédée seulement.** `liens_recherche(nom, prenom, ne_vers, lieu, decede_vers)` rend `sepultures`
+   quand le décès est daté ou la naissance vieille d'au moins 100 ans ; sinon `sepultures_omises`. Une tombe
+   récente nomme souvent un conjoint survivant gravé d'avance : aucune recherche externe sur ce nom.
+2. **Liens à ouvrir par l'utilisateur**, jamais interrogés par le plugin : Geneanet cimetières, MemorialGenWeb
+   (monuments aux morts, carrés militaires), Find a Grave, BillionGraves, Landru (personnalités), APPL
+   (Père-Lachaise, Paris) ; sépultures de guerre selon l'année du décès : Mémoire des hommes (base
+   « Sépultures de guerre », depuis 1870-1871), Volksbund (soldats allemands, incorporés de force
+   d'Alsace-Moselle), CWGC (Commonwealth), ABMC (Américains). La plupart sont protégés ou interdits aux robots :
+   lien d'accueil, l'utilisateur cherche lui-même puis colle le résultat (`source_collee`). Sépultures juives
+   (JOWBR) : `sources_catalogue(theme="juifs")`, jamais déduit d'un nom. Tout le relevé :
+   `sources_catalogue(type="cimetieres_monuments")`.
+3. **Registres** (`prochaine_source("DEAT", date, lieu)`) : registre d'inhumation et acte de concession, à
+   demander d'abord à la **mairie** (service des cimetières), puis aux AD (archives communales déposées
+   E-dépôt, série O, trace à l'enregistrement 3 Q). L'acte de concession nomme l'acquéreur (le défunt, son
+   conjoint, un enfant) : piste de parenté ; l'achat peut précéder le décès de plusieurs années. Paris :
+   répertoires annuels puis registres journaliers d'inhumation en ligne aux Archives de Paris (19 cimetières
+   sur 20, 1804-1975 partiellement).
+4. **Classer** : tombe et relevé = source dérivée, information secondaire, 1 point ; jamais `originale` +
+   `primaire`. Le relevé en ligne se rattache à la tombe (`original`) pour ne compter qu'une fois. Une tombe
+   seule laisse le fait en **hypothèse** : toujours indiquer la prochaine source (acte de décès, registre
+   d'inhumation). Détail : `docs/gedcom-extensions.md`.
+5. **Limites** : gravure postérieure, regravée ou erronée ; concessions temporaires (5 à 15 ans), trentenaires
+   ou échues : l'absence de tombe ne prouve pas l'absence d'inhumation ; fiches des sépultures de guerre souvent incomplètes ; liens familiaux d'une
+   fiche en ligne = composite. Photo de tombe : code `TOMBE` (`docs/pieces.md`).
+
 ## Types acceptés par les outils
 
 Pour `archives_service` et `communicabilite`, utiliser les clés canoniques décrites dans
