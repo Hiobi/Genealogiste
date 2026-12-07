@@ -1,0 +1,36 @@
+{
+ "responseHeader": {
+  "status": 0,
+  "QTime": 1,
+  "params": {
+   "fl": "id,ppn_z,recordtype_z,affcourt_z,affcourt_r,idsext_s",
+   "q": "all:(\"Courrières\" AND mines)",
+   "wt": "json",
+   "fq": "recordtype_z:(a OR b)",
+   "rows": "5"
+  }
+ },
+ "response": {
+  "numFound": 1,
+  "start": 0,
+  "docs": [
+   {
+    "id": "126041",
+    "ppn_z": "028285352",
+    "recordtype_z": "b",
+    "affcourt_z": "Compagnie des mines de houille de Courrières (France)",
+    "affcourt_r": [
+     "Compagnie des mines de houille de Courrières (France)",
+     "Courrières (Pas-de-Calais) -- Compagnie des mines de houille"
+    ],
+    "idsext_s": [
+     "http://catalogue.bnf.fr/ark:/12148/cb12015242b",
+     "frBN002637501",
+     "FRBNF120152422",
+     "FRBNF12015242",
+     "http://viaf.org/viaf/121802405"
+    ]
+   }
+  ]
+ }
+}

@@ -8,7 +8,8 @@ complété de mémoire : un champ absent de la notice reste vide. Une requête n
 (thème, métier) et des paramètres techniques ; jamais une donnée de personne.
 
 Services livrés : HAL (Solr), ISIDORE (REST), SUDOC (SRU, UNIMARC), BNF-CATALOGUE (SRU, Dublin Core),
-THESES-FR (REST), CROSSREF (REST).
+THESES-FR (REST), CROSSREF (REST) ; #344 : OPENALEX (REST), PERSEE-SPARQL (SPARQL, recherche dans les titres) et,
+sur demande seulement, IDREF (Solr : notices d'autorité, pas de littérature).
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .modeles import Identifiant, ReferenceInvalide
-from .protocoles import ReponseInvalide, rest, solr, sru
+from .protocoles import ReponseInvalide, rest, solr, sparql, sru
 
 # --------------------------------------------------------------------------------------------- formes communes
 
@@ -52,15 +53,21 @@ class Notice:
     indices: str = ""
     ecart: str = ""
     titre_brut: str = ""  # pour signaler une notice écartée
+    complement: dict = field(default_factory=dict)  # données propres au service, renvoyées avec la référence
+
+
+class RequeteImpossible(ValueError):
+    """La recherche ne donne aucun terme exprimable dans la syntaxe du service : aucune requête émise."""
 
 
 @dataclass(frozen=True)
 class Gabarit:
     code: str
-    protocole: str  # solr | sru | rest | oai
+    protocole: str  # solr | sru | rest | sparql | oai
     parse: str  # json | text (forme lue par HttpClient)
     parametres: Callable[[Recherche, Any], dict]  # (recherche, config) -> paramètres de la requête
     analyser: Callable[[Any], tuple[int | None, list[Notice]]]  # contenu -> (total annoncé, notices)
+    epurer: Callable[[Any], Any] | None = None  # contenu reçu -> contenu gardé (cache, registre) : sans secret
 
 
 def _annee(texte: str) -> int | None:
@@ -416,6 +423,191 @@ def _crossref_analyser(contenu) -> tuple[int | None, list[Notice]]:
     return total, [_crossref_notice(x) for x in items if isinstance(x, dict)]
 
 
+# -------------------------------------------------------------------------------------------------- OPENALEX
+
+OPENALEX_TYPES = "type:article|book-chapter|book|dissertation"
+OPENALEX_CHAMPS = "id,doi,display_name,publication_year,type,authorships,primary_location,biblio,open_access"
+_OPENALEX_DOC = {"article": "article", "book-chapter": "chapitre", "book": "monographie", "dissertation": "these"}
+
+
+def _openalex_parametres(r: Recherche, config) -> dict:
+    """Recherche plein texte (titre, résumé, texte) ; clé personnelle facultative (``GENEALOGISTE_CLE_OPENALEX``),
+    envoyée seulement si l'utilisateur l'a définie. Aucun ``mailto`` : la réponse du service ne le demande pas."""
+    from .services import cle
+
+    p = {"search": r.texte_libre(), "filter": OPENALEX_TYPES, "per-page": str(r.limite), "select": OPENALEX_CHAMPS}
+    if secret := cle("OPENALEX", config):
+        p["api_key"] = secret
+    return p
+
+
+def epurer_openalex(contenu):
+    """Ne garde que le décompte et les notices : ``meta`` porte un avis sur la clé d'API et la requête telle que
+    le service l'a reçue (elle pourrait répéter la clé)."""
+    if not isinstance(contenu, dict):
+        return contenu
+    meta = contenu.get("meta") if isinstance(contenu.get("meta"), dict) else {}
+    out = {"meta": {k: meta[k] for k in ("count", "page", "per_page") if k in meta}}
+    if "results" in contenu:
+        out["results"] = contenu["results"]
+    return out
+
+
+def _openalex_notice(w: dict) -> Notice:
+    titre = rest.texte(w.get("display_name"))
+    type_doc = _OPENALEX_DOC.get(rest.texte(w.get("type")), "autre")
+    source = rest.texte(rest.chemin(w, "primary_location.source.display_name"))
+    if type_doc == "chapitre" and not source:
+        type_doc = "autre"
+    debut, fin = rest.texte(rest.chemin(w, "biblio.first_page")), rest.texte(rest.chemin(w, "biblio.last_page"))
+    pages = (debut if fin in ("", debut) else f"{debut}-{fin}") if debut else ""
+    auteurs = [rest.texte(rest.chemin(a, "author.display_name")) or rest.texte(a.get("raw_author_name"))
+               for a in rest.liste(w.get("authorships")) if isinstance(a, dict)]
+    ident = _identifiant("doi", rest.texte(w.get("doi")))
+    annee = w.get("publication_year")
+    champs = {
+        "titre": titre, "auteurs": [a for a in auteurs if a],
+        "publication": source if type_doc in ("article", "chapitre") else "",
+        "annee": annee if isinstance(annee, int) and not isinstance(annee, bool) else None,
+        "pages": pages if type_doc in ("article", "chapitre") else "",
+        "volume": _numero(rest.texte(rest.chemin(w, "biblio.volume"))),
+        "numero": _numero(rest.texte(rest.chemin(w, "biblio.issue"))),
+        "type_document": type_doc, "acces": "libre" if rest.chemin(w, "open_access.is_oa") is True else "",
+        "nature": "secondaire_savante" if type_doc == "these" else "secondaire", "identifiant": ident,
+    }
+    ecart = "" if ident else ("notice OpenAlex sans DOI : identifiant non résolvable, notice non renvoyée "
+                              f"(consultable sur {rest.texte(w.get('id')) or 'openalex.org'})")
+    return Notice(champs, " ".join(x for x in (titre, source) if x), ecart, titre)
+
+
+def _openalex_analyser(contenu) -> tuple[int | None, list[Notice]]:
+    resultats = rest.exiger(contenu, "results", list)
+    return rest.entier(rest.chemin(contenu, "meta.count")), [_openalex_notice(x) for x in resultats
+                                                             if isinstance(x, dict)]
+
+
+# --------------------------------------------------------------------------------------------- PERSEE-SPARQL
+
+PERSEE_REQUETE = """PREFIX dcterms: <http://purl.org/dc/terms/>
+PREFIX bibo: <http://purl.org/ontology/bibo/>
+PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+PREFIX persee: <http://data.persee.fr/ontology/persee-ontology/>
+SELECT ?doc ?titre ?doi ?annee ?debut ?fin ?numero ?revue ?citation ?nom ?prenom WHERE {
+  { SELECT DISTINCT ?doc ?titre ?doi WHERE {
+      ?doc a persee:Article ; dcterms:title ?titre ; bibo:doi ?doi .
+      ?titre bif:contains %(termes)s .
+      FILTER(STRENDS(STR(?doc), "#Web"))
+    } ORDER BY ?doc LIMIT %(limite)d }
+  OPTIONAL { ?doc persee:dateOfPrintPublication ?annee }
+  OPTIONAL { ?doc bibo:pageStart ?debut }
+  OPTIONAL { ?doc bibo:pageEnd ?fin }
+  OPTIONAL { ?doc dcterms:bibliographicCitation ?citation }
+  OPTIONAL { ?doc dcterms:isPartOf ?n . ?n dcterms:title ?numero .
+             OPTIONAL { ?n dcterms:isPartOf ?r . ?r dcterms:title ?revue } }
+  OPTIONAL { ?doc dcterms:creator ?a . ?a foaf:familyName ?nom . OPTIONAL { ?a foaf:givenName ?prenom } }
+}"""
+
+
+def _persee_terme(texte: str) -> str:
+    """Terme de l'index plein texte (Virtuoso, ``bif:contains``) entre apostrophes : lettres, chiffres, espaces et
+    traits d'union seulement ; vide si rien n'est cherchable."""
+    t = re.sub(r"\s+", " ", re.sub(r"[^\w\- ]|_", " ", texte or "")).strip(" -")
+    return f"'{t}'" if t else ""
+
+
+def persee_termes(r: Recherche) -> str:
+    """('lieu 1' OR 'lieu 2') AND 'mot' AND 'mot' : lieux en expressions exactes, mots du sujet tous exigés."""
+    lieux = [t for t in (_persee_terme(x) for x in r.lieux) if t]
+    mots = [t for t in (_persee_terme(m) for m in r.sujet.split()) if t and t.strip("'").upper() not in
+            ("AND", "OR", "NOT", "NEAR")]
+    parties = []
+    if lieux:
+        parties.append(lieux[0] if len(lieux) == 1 else "(" + " OR ".join(lieux) + ")")
+    return " AND ".join(parties + mots)
+
+
+def _persee_parametres(r: Recherche, _config) -> dict:
+    termes = persee_termes(r)
+    if not termes:
+        raise RequeteImpossible("aucun terme cherchable dans les titres (lettres ou chiffres attendus)")
+    return {"query": PERSEE_REQUETE % {"termes": sparql.litteral(termes), "limite": r.limite},
+            "format": "application/sparql-results+json"}
+
+
+def _persee_numerotation(numero: str) -> tuple[str, str]:
+    """(tome, numéro) lus dans le titre du fascicule (« Revue du Nord, tome 64, n°253, Avril-juin 1982. ») ;
+    vides si la forme n'est pas celle-là."""
+    tome = re.search(r",\s*tome\s+(\d+)\b", numero or "", flags=re.I)
+    num = re.search(r",\s*n\s*°\s*(\d+(?:-\d+)?)\b", numero or "", flags=re.I)
+    return (tome.group(1) if tome else ""), (num.group(1) if num else "")
+
+
+def _persee_notice(lignes: list[dict]) -> Notice:
+    d = lignes[0]
+    titre = d.get("titre", "")
+    citation = d.get("citation", "")
+    auteurs = list(dict.fromkeys((x["nom"], x.get("prenom", "")) for x in lignes if x.get("nom")))
+    # RDF n'ordonne pas les auteurs : ordre de la citation donnée par la notice, sinon alphabétique
+    auteurs.sort(key=lambda a: (citation.find(a[0]) if a[0] in citation else len(citation), a))
+    debut, fin = d.get("debut", ""), d.get("fin", "")
+    numero = d.get("numero", "")
+    volume, num = _persee_numerotation(numero)
+    revue = d.get("revue", "")
+    ident = _identifiant("doi", d.get("doi", ""))
+    champs = {
+        "titre": titre, "auteurs": [f"{n}, {p}" if p else n for n, p in auteurs], "publication": revue,
+        "annee": _annee(d.get("annee", "")),
+        "pages": (debut if fin in ("", debut) else f"{debut}-{fin}") if debut else "",
+        "volume": volume, "numero": num, "type_document": "article" if revue else "autre",
+        "nature": "secondaire_savante", "identifiant": ident,
+    }
+    return Notice(champs, " ".join(x for x in (titre, numero) if x), "" if ident else _sans_identifiant(), titre)
+
+
+def _persee_analyser(contenu) -> tuple[int | None, list[Notice]]:
+    par_doc: dict[str, list[dict]] = {}
+    for ligne in sparql.lignes(contenu):
+        if ligne.get("doc"):
+            par_doc.setdefault(ligne["doc"], []).append(ligne)
+    return None, [_persee_notice(lignes) for lignes in par_doc.values()]  # SELECT : aucun total annoncé
+
+
+# ----------------------------------------------------------------------------------------------------- IDREF
+
+IDREF_TYPES = {"a": "personne", "b": "collectivite"}
+IDREF_CHAMPS = "id,ppn_z,recordtype_z,affcourt_z,affcourt_r,idsext_s"
+
+
+def _idref_parametres(r: Recherche, _config) -> dict:
+    expression = solr.expression(list(r.lieux), r.sujet)
+    return {"q": f"all:({expression})" if expression else "*:*",
+            "fq": f"recordtype_z:({' OR '.join(IDREF_TYPES)})", "wt": "json", "rows": str(r.limite),
+            "fl": IDREF_CHAMPS}
+
+
+def _idref_notice(d: dict) -> Notice:
+    """Notice d'autorité (personne, collectivité) : forme retenue en titre, PPN en identifiant ; ``autorite``
+    porte le type, les formes rejetées et les identifiants externes (BnF, VIAF…) donnés par la notice."""
+    titre = solr.premier(d, "affcourt_z")
+    formes = solr.valeurs(d, "affcourt_r")
+    type_ = IDREF_TYPES.get(solr.premier(d, "recordtype_z"), "")
+    ident = _identifiant("ppn", solr.premier(d, "ppn_z"))
+    champs = {"titre": titre, "type_document": "autre", "nature": "index", "identifiant": ident}
+    autorite = {"type": type_, "variantes": [f for f in formes if f != titre],
+                "identifiants_externes": solr.valeurs(d, "idsext_s")}
+    if ident:
+        autorite["url"] = f"https://www.idref.fr/{ident.valeur}"
+    ecart = "" if ident else _sans_identifiant()
+    if not type_:
+        ecart = "notice d'autorité d'un autre type que personne ou collectivité"
+    return Notice(champs, " ".join([titre, *formes]), ecart, titre, {"autorite": autorite})
+
+
+def _idref_analyser(contenu) -> tuple[int | None, list[Notice]]:
+    total, docs = solr.documents(contenu)
+    return total, [_idref_notice(d) for d in docs]
+
+
 # ---------------------------------------------------------------------------------------------------- registre
 
 GABARITS: dict[str, Gabarit] = {
@@ -425,5 +617,11 @@ GABARITS: dict[str, Gabarit] = {
     "BNF-CATALOGUE": Gabarit("BNF-CATALOGUE", "sru", "text", _bnf_parametres, _bnf_analyser),
     "THESES-FR": Gabarit("THESES-FR", "rest", "json", _theses_parametres, _theses_analyser),
     "CROSSREF": Gabarit("CROSSREF", "rest", "json", _crossref_parametres, _crossref_analyser),
+    "OPENALEX": Gabarit("OPENALEX", "rest", "json", _openalex_parametres, _openalex_analyser, epurer_openalex),
+    "PERSEE-SPARQL": Gabarit("PERSEE-SPARQL", "sparql", "json", _persee_parametres, _persee_analyser),
+    "IDREF": Gabarit("IDREF", "solr", "json", _idref_parametres, _idref_analyser),
 }
-ORDRE = tuple(GABARITS)  # ordre d'interrogation et de livraison
+# Services interrogés seulement quand ``services`` les nomme : IdRef rend des notices d'autorité (personnes,
+# collectivités), qui désambiguïsent un nom mais ne sont pas de la littérature à citer.
+SUR_DEMANDE = ("IDREF",)
+ORDRE = tuple(c for c in GABARITS if c not in SUR_DEMANDE)  # ordre d'interrogation par défaut et de livraison

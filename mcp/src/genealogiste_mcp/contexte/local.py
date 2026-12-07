@@ -38,7 +38,7 @@ from . import index_wikidata as wdi
 from . import lieux as geo_hist
 from . import presse
 from . import services as srv
-from .gabarits import ORDRE, Recherche
+from .gabarits import Recherche
 from .modeles import (
     ECHELLES,
     NIVEAUX_RATTACHEMENT,
@@ -180,6 +180,12 @@ def preparer(tree, personne: str = "", lieu: str = "", periode: str = "", echell
 
 def _code_pays(lieu: LieuDeVie) -> str:
     return pays_par_nom(lieu.pays) if lieu.pays else ""
+
+
+# Services bibliographiques interrogés par contexte_local : ceux de #286. OpenAlex et la recherche SPARQL de Persée
+# (#344) restent à contexte_bibliographie tant qu'ils ne sont pas qualifiés sur les cas témoins : contexte_local
+# émet une recherche par échelle et par pays, et OpenAlex sans clé partage un budget quotidien par adresse IP.
+SERVICES_BIBLIO = ("HAL", "ISIDORE", "SUDOC", "BNF-CATALOGUE", "THESES-FR", "CROSSREF")
 
 
 def _zones(code_pays: str) -> tuple[str, ...]:
@@ -476,7 +482,7 @@ def _bibliographie(ctx: SourceContext, c: Collecte, personne: str | None, residu
                 c.services_ecartes.append({"service": "bibliographie", "echelle": echelle, "pays": nom_pays,
                                            "motif": f"aucun lieu de vie renseigné à l'échelle « {echelle} »"})
                 continue
-            codes = [x for x in ORDRE if srv.etat(x, cfg).actif and _couvre(x, pays)]
+            codes = [x for x in SERVICES_BIBLIO if srv.etat(x, cfg).actif and _couvre(x, pays)]
             if not codes:
                 c.services_ecartes.append({"service": "bibliographie", "echelle": echelle, "pays": nom_pays,
                                            "motif": f"aucun service bibliographique actif ne couvre {nom_pays} : "

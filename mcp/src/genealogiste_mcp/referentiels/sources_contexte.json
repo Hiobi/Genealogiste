@@ -72,12 +72,39 @@
    "cgu": "",
    "quota": "",
    "protection": "aucune",
-   "site_repond_le": "2026-11-23",
+   "site_repond_le": "2026-12-07",
    "verifie_le": "",
-   "origine": "relevé curl du 2026-11-21 (#285) ; sondage du 2026-11-23 (une requête GET, sans clé)",
-   "releve": "2026-11-21 : OAI 200 ; SPARQL https://data.persee.fr/sparql sans réponse (45 s) ; 2026-11-23 : OAI 200 (verb=Identify)",
+   "origine": "relevé curl du 2026-11-21 (#285) ; sondage du 2026-11-23 (une requête GET, sans clé) ; sondage du 2026-12-07 (#344 : une requête GET, agent utilisateur du projet, sans clé)",
+   "releve": "2026-11-21 : OAI 200 ; SPARQL https://data.persee.fr/sparql sans réponse (45 s) ; 2026-11-23 : OAI 200 (verb=Identify) ; 2026-12-07 : robots.txt de www.persee.fr 200 (« User-agent: * Disallow: / » : la recherche du site n'est pas interrogée) ; SPARQL https://data.persee.fr/sparql 200 en 0,1 s",
    "url_sonde": "https://oai.persee.fr/oai?verb=Identify",
-   "notes": "Le point SPARQL https://data.persee.fr/sparql n'a pas répondu le 2026-11-21 : non déclaré ici."
+   "notes": "OAI-PMH : pas de recherche (GetRecord d'un identifiant connu). Recherche : service PERSEE-SPARQL (données liées de Persée, qualifié le 2026-12-07) ; la recherche du site www.persee.fr est exclue par son robots.txt. Isidore agrège aussi Persée."
+  },
+  {
+   "code": "PERSEE-SPARQL",
+   "nom": "Persée (données liées, SPARQL)",
+   "mode": "api",
+   "protocole": "sparql",
+   "url_api": "https://data.persee.fr/sparql",
+   "site": "",
+   "documentation": "",
+   "cle": "aucune",
+   "variable_cle": "",
+   "nature": "secondaire_savante",
+   "couverture": {
+    "zone": [
+     "FR"
+    ]
+   },
+   "usage": "articles de revues savantes numérisées : recherche dans les titres, DOI",
+   "cgu": "",
+   "quota": "",
+   "protection": "aucune",
+   "site_repond_le": "2026-12-07",
+   "verifie_le": "",
+   "origine": "sondage du 2026-12-07 (#344 : quatre requêtes GET espacées, agent utilisateur du projet, sans clé)",
+   "releve": "2026-11-21 : sans réponse (45 s) ; 2026-12-07 : 200 JSON (sparql-results+json) en moins d'une seconde, index plein texte bif:contains sur dcterms:title",
+   "url_sonde": "https://data.persee.fr/sparql?query=ASK%20%7B%20%3Fs%20%3Fp%20%3Fo%20%7D",
+   "notes": "Interrogé par contexte_bibliographie (#344) : recherche dans les titres d'articles seulement (pas dans le texte), notices avec DOI. Service resté muet le 2026-11-21 : en cas de silence, échec structuré, les autres services répondent."
   },
   {
    "code": "OPENEDITION",
@@ -99,12 +126,12 @@
    "cgu": "",
    "quota": "",
    "protection": "aucune",
-   "site_repond_le": "2026-11-23",
+   "site_repond_le": "2026-12-07",
    "verifie_le": "",
-   "origine": "relevé curl du 2026-11-21 (#285) ; sondage du 2026-11-23 (une requête GET, sans clé)",
-   "releve": "2026-11-21 : 200 ; 2026-11-23 : 200 (verb=Identify)",
+   "origine": "relevé curl du 2026-11-21 (#285) ; sondage du 2026-11-23 (une requête GET, sans clé) ; sondage du 2026-12-07 (#344 : une requête GET, agent utilisateur du projet, sans clé)",
+   "releve": "2026-11-21 : 200 ; 2026-11-23 : 200 (verb=Identify) ; 2026-12-07 : https://search.openedition.org/ 200, page d'application JavaScript sans résultat dans le HTML (même page pour /robots.txt) ; aucune API de recherche documentée relevée",
    "url_sonde": "https://oai.openedition.org/?verb=Identify",
-   "notes": "API de recherche à qualifier."
+   "notes": "Voie de recherche non qualifiée (2026-12-07) : OAI-PMH sans recherche ; search.openedition.org est une application JavaScript dont l'API interne n'est ni documentée ni interrogée. Pas de gabarit bibliographique : couvert par Isidore, qui agrège OpenEdition ; recherche manuelle sur https://search.openedition.org/."
   },
   {
    "code": "SUDOC",
@@ -152,10 +179,11 @@
    "cgu": "",
    "quota": "",
    "protection": "aucune",
-   "site_repond_le": "2026-11-23",
+   "site_repond_le": "2026-12-07",
    "verifie_le": "",
-   "origine": "relevé curl du 2026-11-21 (#285) ; sondage du 2026-11-23 (une requête GET, sans clé)",
-   "releve": "2026-11-21 : 200 JSON ; 2026-11-23 : 200"
+   "origine": "relevé curl du 2026-11-21 (#285) ; sondage du 2026-11-23 (une requête GET, sans clé) ; sondage du 2026-12-07 (#344 : une requête GET, agent utilisateur du projet, sans clé)",
+   "releve": "2026-11-21 : 200 JSON ; 2026-11-23 : 200 ; 2026-12-07 : 200 JSON (index all, filtre recordtype_z : personnes et collectivités)",
+   "notes": "Interrogé par contexte_bibliographie sur demande seulement (services=[\"IDREF\"], #344) : notices d'autorité (personnes, collectivités) pour désambiguïser un nom ; ce ne sont pas des références de littérature."
   },
   {
    "code": "THESES-FR",
@@ -252,13 +280,14 @@
    },
    "usage": "littérature scientifique, DOI",
    "cgu": "",
-   "quota": "sans clé : budget quotidien partagé par adresse IP, d'après la réponse du 2026-11-21 (chiffre non relevé)",
+   "quota": "sans clé : budget quotidien de 0,10 $ partagé par adresse IP, 0,001 $ par recherche (en-têtes x-ratelimit-limit-usd et x-ratelimit-cost-usd du 2026-12-07) ; avec une clé personnelle gratuite : 1 $ par jour d'après l'avis joint à la réponse (non vérifié)",
    "protection": "aucune",
-   "site_repond_le": "2026-11-23",
+   "site_repond_le": "2026-12-07",
    "verifie_le": "",
-   "origine": "relevé curl du 2026-11-21 (#285) ; sondage du 2026-11-23 (une requête GET, sans clé)",
-   "releve": "2026-11-21 : 200 JSON ; 2026-11-23 : 200",
-   "url_sonde": "https://api.openalex.org/works?per-page=1"
+   "origine": "relevé curl du 2026-11-21 (#285) ; sondage du 2026-11-23 (une requête GET, sans clé) ; sondage du 2026-12-07 (#344 : une requête GET, agent utilisateur du projet, sans clé)",
+   "releve": "2026-11-21 : 200 JSON ; 2026-11-23 : 200 ; 2026-12-07 : 200 JSON (recherche search=, 5 notices ; en-têtes x-ratelimit : budget de 0,10 $ par jour sans clé, 0,001 $ par recherche)",
+   "url_sonde": "https://api.openalex.org/works?per-page=1",
+   "notes": "Interrogé par contexte_bibliographie (#344) : recherche plein texte, notices avec DOI seulement. Clé personnelle facultative GENEALOGISTE_CLE_OPENALEX, envoyée en paramètre api_key seulement si elle est définie, masquée partout ; aucune clé embarquée, aucun mailto. Le parcours avec clé n'a pas été vérifié sur le service (aucune clé disponible au relevé)."
   },
   {
    "code": "CROSSREF",

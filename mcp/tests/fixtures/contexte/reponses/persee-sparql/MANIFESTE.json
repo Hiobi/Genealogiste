@@ -1,0 +1,30 @@
+{
+  "service": "PERSEE-SPARQL",
+  "objet": "Réponses réelles du point d'accès SPARQL de Persée (recherche dans les titres) pour les tests de contexte_bibliographie (#344), rejouées par respx ; aucun test n'accède au réseau.",
+  "reponses": [
+    {
+      "fichier": "courrieres-mines.json",
+      "url": "https://data.persee.fr/sparql?query=PREFIX+dcterms%3A+%3Chttp%3A%2F%2Fpurl.org%2Fdc%2Fterms%2F%3E%0APREFIX+bibo%3A+%3Chttp%3A%2F%2Fpurl.org%2Fontology%2Fbibo%2F%3E%0APREFIX+foaf%3A+%3Chttp%3A%2F%2Fxmlns.com%2Ffoaf%2F0.1%2F%3E%0APREFIX+persee%3A+%3Chttp%3A%2F%2Fdata.persee.fr%2Fontology%2Fpersee-ontology%2F%3E%0ASELECT+%3Fdoc+%3Ftitre+%3Fdoi+%3Fannee+%3Fdebut+%3Ffin+%3Fnumero+%3Frevue+%3Fcitation+%3Fnom+%3Fprenom+WHERE+%7B%0A++%7B+SELECT+DISTINCT+%3Fdoc+%3Ftitre+%3Fdoi+WHERE+%7B%0A++++++%3Fdoc+a+persee%3AArticle+%3B+dcterms%3Atitle+%3Ftitre+%3B+bibo%3Adoi+%3Fdoi+.%0A++++++%3Ftitre+bif%3Acontains+%22%27Courri%C3%A8res%27+AND+%27mines%27%22+.%0A++++++FILTER%28STRENDS%28STR%28%3Fdoc%29%2C+%22%23Web%22%29%29%0A++++%7D+ORDER+BY+%3Fdoc+LIMIT+5+%7D%0A++OPTIONAL+%7B+%3Fdoc+persee%3AdateOfPrintPublication+%3Fannee+%7D%0A++OPTIONAL+%7B+%3Fdoc+bibo%3ApageStart+%3Fdebut+%7D%0A++OPTIONAL+%7B+%3Fdoc+bibo%3ApageEnd+%3Ffin+%7D%0A++OPTIONAL+%7B+%3Fdoc+dcterms%3AbibliographicCitation+%3Fcitation+%7D%0A++OPTIONAL+%7B+%3Fdoc+dcterms%3AisPartOf+%3Fn+.+%3Fn+dcterms%3Atitle+%3Fnumero+.%0A+++++++++++++OPTIONAL+%7B+%3Fn+dcterms%3AisPartOf+%3Fr+.+%3Fr+dcterms%3Atitle+%3Frevue+%7D+%7D%0A++OPTIONAL+%7B+%3Fdoc+dcterms%3Acreator+%3Fa+.+%3Fa+foaf%3AfamilyName+%3Fnom+.+OPTIONAL+%7B+%3Fa+foaf%3AgivenName+%3Fprenom+%7D+%7D%0A%7D&format=application%2Fsparql-results%2Bjson",
+      "methode": "GET",
+      "date": "2026-12-07T21:22:40Z",
+      "statut": 200,
+      "type": "application/sparql-results+json",
+      "reduction": "aucune (JSON réindenté)",
+      "empreinte": "sha256:988931b33f7732c9472cd59639b671df3d1c33b983dae40b89efc1aec509c4e7",
+      "client": "httpx, User-Agent du script d'enregistrement (scripts/enregistrer_contexte.py), sans clé ni mailto",
+      "octets_origine": 5206
+    },
+    {
+      "fichier": "billy-montigny-mines.json",
+      "url": "https://data.persee.fr/sparql?query=PREFIX+dcterms%3A+%3Chttp%3A%2F%2Fpurl.org%2Fdc%2Fterms%2F%3E%0APREFIX+bibo%3A+%3Chttp%3A%2F%2Fpurl.org%2Fontology%2Fbibo%2F%3E%0APREFIX+foaf%3A+%3Chttp%3A%2F%2Fxmlns.com%2Ffoaf%2F0.1%2F%3E%0APREFIX+persee%3A+%3Chttp%3A%2F%2Fdata.persee.fr%2Fontology%2Fpersee-ontology%2F%3E%0ASELECT+%3Fdoc+%3Ftitre+%3Fdoi+%3Fannee+%3Fdebut+%3Ffin+%3Fnumero+%3Frevue+%3Fcitation+%3Fnom+%3Fprenom+WHERE+%7B%0A++%7B+SELECT+DISTINCT+%3Fdoc+%3Ftitre+%3Fdoi+WHERE+%7B%0A++++++%3Fdoc+a+persee%3AArticle+%3B+dcterms%3Atitle+%3Ftitre+%3B+bibo%3Adoi+%3Fdoi+.%0A++++++%3Ftitre+bif%3Acontains+%22%27Billy-Montigny%27+AND+%27mines%27%22+.%0A++++++FILTER%28STRENDS%28STR%28%3Fdoc%29%2C+%22%23Web%22%29%29%0A++++%7D+ORDER+BY+%3Fdoc+LIMIT+5+%7D%0A++OPTIONAL+%7B+%3Fdoc+persee%3AdateOfPrintPublication+%3Fannee+%7D%0A++OPTIONAL+%7B+%3Fdoc+bibo%3ApageStart+%3Fdebut+%7D%0A++OPTIONAL+%7B+%3Fdoc+bibo%3ApageEnd+%3Ffin+%7D%0A++OPTIONAL+%7B+%3Fdoc+dcterms%3AbibliographicCitation+%3Fcitation+%7D%0A++OPTIONAL+%7B+%3Fdoc+dcterms%3AisPartOf+%3Fn+.+%3Fn+dcterms%3Atitle+%3Fnumero+.%0A+++++++++++++OPTIONAL+%7B+%3Fn+dcterms%3AisPartOf+%3Fr+.+%3Fr+dcterms%3Atitle+%3Frevue+%7D+%7D%0A++OPTIONAL+%7B+%3Fdoc+dcterms%3Acreator+%3Fa+.+%3Fa+foaf%3AfamilyName+%3Fnom+.+OPTIONAL+%7B+%3Fa+foaf%3AgivenName+%3Fprenom+%7D+%7D%0A%7D&format=application%2Fsparql-results%2Bjson",
+      "methode": "GET",
+      "date": "2026-12-07T21:22:43Z",
+      "statut": 200,
+      "type": "application/sparql-results+json",
+      "reduction": "aucune (JSON réindenté)",
+      "empreinte": "sha256:68d8ac194e2b3748213dc4bf770b28acce67dc96bf565917c4fec35ee5ab9ff0",
+      "client": "httpx, User-Agent du script d'enregistrement (scripts/enregistrer_contexte.py), sans clé ni mailto",
+      "octets_origine": 203
+    }
+  ]
+}

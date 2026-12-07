@@ -50,7 +50,8 @@ def test_chaque_service_livre_a_une_reponse_enregistree_et_un_manifeste():
 
 
 def test_protocole_de_chaque_famille_couvert():
-    assert {g.protocole for g in GABARITS.values()} == {"solr", "sru", "rest"}  # OAI : analyseur seul (Persée)
+    # OAI : analyseur seul (Persée) ; SPARQL : recherche dans les titres de Persée (#344)
+    assert {g.protocole for g in GABARITS.values()} == {"solr", "sru", "rest", "sparql"}
 
 
 # ---------------------------------------------------------------- Solr
