@@ -58,6 +58,8 @@ def test_gallica_repond_references_normalisees_ocr_et_registre(app):
     with respx.mock(assert_all_called=False) as router:
         sru = router.get(SRU).respond(200, text=_sru())
         router.get(CONTENT_SEARCH).respond(200, text=CONTENT)
+        # #430 : la page imprimée de la vue trouvée est demandée au service Pagination de Gallica (même hôte)
+        router.get("https://gallica.bnf.fr/services/Pagination").respond(200, text="<livre><pages/></livre>")
         autre = router.route().respond(200, json={})
         res = server.presse_recherche("grève", lieu="Courrières", periode="1906")
     q = sru.calls[0].request.url.params["query"]

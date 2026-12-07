@@ -213,8 +213,8 @@ def _gallica(ctx: SourceContext, registre: RegistreReferences, texte: str, lieu:
             au_registre = True
         except (NonConsultee, ReferenceInvalide):
             au_registre = False
-        item = {**ref.to_dict(), "ocr": False, "extrait": "", "vue": None, "url": rec.get("url", ""),
-                "au_registre": au_registre}
+        item = {**ref.to_dict(), "ocr": False, "extrait": "", "vue": None, "page_imprimee": None,
+                "url": rec.get("url", ""), "au_registre": au_registre}
         if extraits_possibles and len(resultats) < EXTRAITS_MAX and (texte or "").strip():
             doc = gallica.search_in_document(ctx, rec["id_externe"], texte)
             if "erreur" in doc:
@@ -224,10 +224,14 @@ def _gallica(ctx: SourceContext, registre: RegistreReferences, texte: str, lieu:
                 hit = doc["resultats"][0]
                 if hit.get("extrait"):
                     item.update(ocr=True, extrait=hit["extrait"], mention=MENTION_OCR)
-                item.update(vue=hit.get("page"), url=hit.get("url") or item["url"], image=hit.get("image", ""))
+                item.update(vue=hit.get("page"), page_imprimee=hit.get("page_imprimee"),
+                            url=hit.get("url") or item["url"], image=hit.get("image", ""))
+                if (doc.get("pagination_document") or {}).get("statut") == "indisponible":
+                    etat["pagination"] = f"page imprimée non relevée : {doc['pagination_document']['motif']}"
         item["suite"] = ("Lire la vue sur l'image (gallica_iiif ou gallica_texte), puis l'archiver avec piece_archiver "
                          "avant de citer le numéro et la page ; vue = numéro de vue Gallica (fN), pas forcément la "
-                         "page imprimée.")
+                         "page imprimée ; page_imprimee = foliotation du service Pagination de Gallica (null : non "
+                         "relevée ou vue non paginée, jamais déduite de la vue), à confirmer sur l'image.")
         resultats.append(item)
     etat["nb_resultats"] = len(resultats)
     return etat, resultats
@@ -345,7 +349,7 @@ def _europeana(ctx: SourceContext, registre: RegistreReferences, texte: str, lie
         except (NonConsultee, ReferenceInvalide):
             au_registre = False
         resultats.append({
-            **ref.to_dict(), "ocr": False, "extrait": "", "vue": None,
+            **ref.to_dict(), "ocr": False, "extrait": "", "vue": None, "page_imprimee": None,
             "url": LIENS["europeana_notice"] + quote(ref.identifiant.valeur, safe="/"),
             "url_fournisseur": rest.texte(item.get("edmIsShownAt")), "type_europeana": rest.texte(item.get("type")),
             "pays": rest.texte(item.get("country")), "langue": rest.texte(item.get("language")),

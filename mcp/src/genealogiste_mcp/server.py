@@ -547,17 +547,49 @@ def wikitree_descendants(cle: str, profondeur: int = 2) -> dict:
 
 @mcp.tool()
 def gallica_recherche(texte: str, type_doc: str = "", titre: str = "", debut: str = "", fin: str = "",
-                      exact: bool = True, nombre: int = 20, depart: int = 1, personne: str = "") -> dict:
+                      exact: bool = True, nombre: int = 20, depart: int = 1, personne: str = "",
+                      lieu: str = "") -> dict:
     """Recherche SRU Gallica. type_doc : presse | livre | carte | manuscrit. titre : filtre (ex. 'annuaire').
-    debut/fin : années de publication. exact=True : expression exacte."""
-    return _garde(personne, texte=texte) or gallica.search(app().sctx, texte, type_doc, titre, debut, fin, exact, nombre,
-                                                     depart, personne or None)
+    debut/fin : années de publication. exact=True : expression exacte. Patronyme + lieu + période en une requête
+    (#430) : texte = patronyme (expression exacte), lieu = commune ou mots du titre d'un périodique local (tous
+    les mots, dans le texte, le titre ou la notice), debut/fin, type_doc='presse'. Pagination explicite : nombre
+    (50 au plus), depart ; la réponse donne pagination {depart, nombre, total, suivant}. Variantes du patronyme :
+    variantes_noms, puis une requête par variante."""
+    if refus := _garde(personne, texte=texte) or _garde(texte=lieu):
+        return refus
+    return gallica.search(app().sctx, texte, type_doc, titre, debut, fin, exact, nombre, depart, personne or None,
+                          lieu)
 
 
 @mcp.tool()
 def gallica_recherche_document(ark: str, texte: str) -> dict:
-    """Pages d'un document Gallica contenant le texte (ContentSearch) avec extraits et liens image."""
+    """Pages d'un document Gallica contenant le texte (ContentSearch) avec extraits et liens image. Chaque
+    résultat donne vue (numéro de vue fN ; « page » en est l'ancien nom) et page_imprimee (foliotation du service
+    Pagination, null si non relevée ou vue non paginée ; jamais déduite de la vue)."""
     return _garde(texte=texte) or gallica.search_in_document(app().sctx, ark, texte)
+
+
+@mcp.tool()
+def gallica_fascicules(ark: str, annee: int = 0) -> dict:
+    """Fascicules d'un périodique Gallica (service Issues). ark : notice de titre du périodique
+    (ark:/12148/cb…/date ; champ ark_periodique de gallica_notice). Sans annee : années où au moins un fascicule
+    est consultable ; avec annee : fascicules de l'année triés par jour de parution (ARK, date, précision)."""
+    return gallica.issues(app().sctx, ark, annee)
+
+
+@mcp.tool()
+def gallica_pagination(ark: str) -> dict:
+    """Pagination d'un document Gallica (service Pagination) : pour chaque vue (fN), la page imprimée relevée
+    par Gallica (page_imprimee, null si la vue n'est pas paginée), le type de pagination et la légende éventuelle."""
+    return gallica.pagination(app().sctx, ark)
+
+
+@mcp.tool()
+def gallica_notice(ark: str) -> dict:
+    """Notice d'un document Gallica (service OAIRecord) : titre, date, éditeur, lieu d'édition, fonds de
+    conservation, provenance, droits, qualité de l'OCR, ARK du périodique (ark_periodique) et mention de source
+    à citer. Champ absent de la notice : vide ou null, jamais complété."""
+    return gallica.notice(app().sctx, ark)
 
 
 @mcp.tool()
