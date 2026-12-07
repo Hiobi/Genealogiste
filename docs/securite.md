@@ -477,7 +477,7 @@ Table au 2026-11-18 (défauts de configuration : intervalle 1,5 s, plafond 1000 
 déclaré dans la table (catégorie `contexte`, service « … (contexte) »), avec l'intervalle
 `GENEALOGISTE_DEBIT_DEFAUT` et le plafond `GENEALOGISTE_PLAFOND_JOUR_DEFAUT` (provenance « défaut » : aucune
 limite publiée relevée) ; `gallica.bnf.fr` et `query.wikidata.org` gardent leur ligne ci-dessus. Hôtes :
-`api.archives-ouvertes.fr`, `api.isidore.science`, `oai.persee.fr`, `oai.openedition.org`, `www.sudoc.abes.fr`,
+`api.archives-ouvertes.fr`, `api.isidore.science`, `oai.persee.fr`, `data.persee.fr`, `oai.openedition.org`, `www.sudoc.abes.fr`,
 `www.idref.fr`, `theses.fr`, `catalogue.bnf.fr`, `data.bnf.fr`, `api.openalex.org`, `api.crossref.org`,
 `api.europeana.eu`, `api.nakala.fr`, `fr.wikipedia.org`, `query.wikidata.org`, `api.insee.fr`, `data.geopf.fr`,
 `culture.data.gouv.fr`, `gallica.bnf.fr`, `www.loc.gov`, `catalog.archives.gov`. Un service désactivé, en lien
