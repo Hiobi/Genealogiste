@@ -69,6 +69,7 @@ from .serveur_mcp import ServeurMCP
 from .sources import (
     agatha,
     anom,
+    anom_caomec2,
     ark_resolver,
     familysearch,
     gallica,
@@ -659,6 +660,8 @@ def ark_resoudre(ark: str, verifier: bool = True, titre: str = "") -> dict:
     """Identifiant pérenne ARK (seul ou dans une URL d'archives / Gallica) : service qui l'a attribué (NAAN),
     URL canonique et repli n2t.net, disponibilité (requête HEAD, aucun téléchargement), manifeste IIIF éventuel
     et citation suggérée (source = ressource ARK sans qualificatif, citation = ARK complet, vue)."""
+    if mort := anom_caomec2.refus(ark):  # ancien site de l'ANOM, hors service (#429) : aucune requête
+        return mort
     a = app()
     try:
         return ark_resolver.resolve(a.sctx, ark, verifier, titre)
@@ -685,6 +688,8 @@ def archive_image(source: str, page: int = 0, region: str = "full", largeur: int
     enquete (facultatif) : id d'enquête où noter la vue consultée ; deja_fait signale une vue déjà lue.
     Avec enquete, l'appel consomme son budget (une image, requêtes par hôte) ; budget renvoie le reste ;
     cout_estime_tokens reste une information (aucune limite) ; budget épuisé : refus avant toute requête, enquête bloquée, appel consigné au reste à faire."""
+    if mort := anom_caomec2.refus(source):  # ancien site de l'ANOM, hors service (#429) : aucune requête
+        return mort
     appel = {"source": source, "page": page, "region": region, "largeur": largeur, "gris": gris, "details": details}
     if refus := _budget_avant(enquete, "archive_image", appel, images=1):
         return refus
@@ -730,6 +735,8 @@ def archives_planche(source: str, de: int, a: int = 0, pas: int = 1, bandeau: st
     contournement. miniatures=true : miniatures du service (100 px), pour la mise en page seulement.
     Renvoie chemin_absolu (à lire avec l'outil de lecture de fichiers), vues, grille et cout_estime_tokens.
     Repérée la vue, lire l'acte avec archive_image (region), puis piece_archiver."""
+    if mort := anom_caomec2.refus(source):  # ancien site de l'ANOM, hors service (#429) : aucune requête
+        return mort
     return planche.planche(app().sctx, source, de, a, pas, bandeau, largeur, gris, miniatures)
 
 
@@ -1244,6 +1251,8 @@ def archives_naviguer(source: str, page: int = 0, pas: int = 20, enquete: str = 
     enquete (facultatif) : id d'enquête où noter la fenêtre parcourue ; deja_fait signale la même fenêtre
     déjà notée ou des vues déjà lues. Avec enquete, les requêtes émises consomment le budget de l'enquête
     (budget = reste) ; budget épuisé : refus avant la requête, enquête bloquée, appel consigné."""
+    if mort := anom_caomec2.refus(source):  # ancien site de l'ANOM, hors service (#429) : aucune requête
+        return mort
     a = app()
     params = {"source": source, "page": page, "pas": pas}
     if refus := _budget_avant(enquete, "archives_naviguer", params):
@@ -1319,6 +1328,47 @@ def anom_recherche(territoire: str = "ALGERIE", nom: str = "", prenom: str = "",
         return refus
     return anom.rechercher(app().sctx, territoire, nom, prenom, commune, type_acte, annee, annee_fin, page,
                            nom_exact, personne)
+
+@mcp.tool()
+def anom_migrer_urls() -> dict:
+    """Anciennes URL de l'ANOM (anom.archivesnationales.culture.gouv.fr, application caomec2 : osd.php, pix2web.php,
+    collection/…), hors service depuis décembre 2026 (#429) : inventaire dans l'arbre (URL des sources et des
+    dépôts, fichier des médias, page, note et texte des citations, notes) et, pour chacune, ce qu'elle devient.
+    Aucune requête ; rien n'est écrit.
+    conversion « etablie » : image /caomec2/collection/<territoire>/<dossier>/<fichier>, même chemin sur le site
+    actuel (nouvelle_url IIIF, info_json) ; quand l'ancienne URL est toute l'URL d'une source ou le fichier d'un
+    média, l'opération est préparée (l'ancienne URL est gardée dans la note de la source).
+    conversion « recherche » : URL par critères (territoire, commune, année, type d'acte) : recherche
+    anom_recherche pré-remplie, à lancer ; l'ARK vient du résultat.
+    conversion « aucune » : ?acte=<n> et ?registre=<n> sont des numéros internes de l'ancienne base, absents du
+    moteur actuel : jamais d'URL devinée ; recherches_suggerees reprend le nom, l'année et le type de l'événement
+    qui cite la source (personnes présumées vivantes exclues ; lieu_arbre est à rapprocher des communes du
+    moteur), à lancer avec anom_recherche puis à citer par son ARK (modifier_source).
+    Avec au moins une conversion établie : proposition (diff, jeton), une seule transaction, écrite par
+    arbre_appliquer après accord explicite, annulable par arbre_annuler_modification."""
+    a = app()
+
+    def run():
+        t = a.tree()
+        inv = anom_caomec2.inventaire(t, lambda p: bool(privacy.is_living(t, p)["vivant"]))
+        if not inv["constats"]:
+            return {"note": "Aucune ancienne URL de l'ANOM dans l'arbre.", "anciennes_url": []}
+        out = {"anciennes_url": inv["constats"], "bilan": inv["bilan"], "hors_service": anom_caomec2.HORS_SERVICE}
+        if not inv["operations"]:
+            return {**out, "note": "Aucune conversion établie à écrire : suivre « suite » et les recherches "
+                                   "proposées pour chaque URL, puis citer l'ARK trouvé (arbre_proposer)."}
+        n = len(inv["operations"])
+        prop = a.backend.propose(inv["operations"], f"ANOM : {n} ancienne(s) URL caomec2 remplacée(s)",
+                                 "L'ancien site de l'ANOM ne répond plus (relevé du " + anom_caomec2.RELEVE + ") ; "
+                                 "images /caomec2/collection/ reprises sous le même chemin par le site actuel "
+                                 "(correspondance relevée sur des cas publics, #429).")
+        return {**out, **prop, "consigne": "Présenter le diff et les URL non converties ; vérifier une nouvelle URL "
+                                           "avec archive_image ; n'appeler arbre_appliquer qu'après accord explicite."}
+
+    try:
+        return _gramps_guard(run)
+    except ProposalError as exc:
+        return {"erreur": str(exc)}
 
 
 @mcp.tool()
@@ -2575,6 +2625,8 @@ def piece_archiver(source: str, page: int = 0, personnes: list[str] | None = Non
     facultatif suivant la convention, jamais un patronyme seul (nom est un ancien alias). personnes : I12 ou
     « NOM Prénom ». source_arbre (S3) : dépôt et cote repris de l'arbre. Une vue déjà archivée n'est jamais
     retéléchargée. Rien n'est écrit dans l'arbre : opérations suggérées pour arbre_proposer."""
+    if mort := anom_caomec2.refus(source):  # ancien site de l'ANOM, hors service (#429) : aucune requête
+        return mort
     from . import archivage
     from .archives import by_code
     from .fichiers import ecrire_atomique

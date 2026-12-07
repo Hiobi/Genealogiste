@@ -1,0 +1,32 @@
+{
+  "@context" : "http://iiif.io/api/image/3/context.json",
+  "protocol" : "http://iiif.io/api/image",
+  "width" : 3712,
+  "height" : 3000,
+  "sizes" : [
+     { "width" : 232, "height" : 187 },
+     { "width" : 464, "height" : 375 },
+     { "width" : 928, "height" : 750 },
+     { "width" : 1856, "height" : 1500 }
+  ],
+  "tiles" : [
+     { "width" : 256, "height" : 256, "scaleFactors" : [ 1, 2, 4, 8, 16 ] }
+  ],
+  "id" : "https://archives.rediffusion.anom.ligeo-archives.com/iiif/pool2/anom-rediffusion/ETAT_CIVIL/ETAT_CIVIL/GUYANE/850796/DAFCAOM04_DPPCEC_850796_0145/FOND.TIF",
+  "type": "ImageService3",
+  "profile" : "level2",
+  "maxWidth" : 25000,
+  "maxHeight" : 25000,
+  "extraQualities": ["gray","bitonal"],
+  "extraFormats": ["tif","webp","avif"],
+  "extraFeatures": ["regionByPct","sizeByPct","sizeByConfinedWh","sizeUpscaling","rotationBy90s","mirroring"],
+  "service": [
+    {
+      "@context": "http://iiif.io/api/annex/services/physdim/1/context.json",
+      "profile": "http://iiif.io/api/annex/services/physdim",
+      "physicalScale": 0.005,
+      "physicalUnits": "in"
+    }
+  ]
+
+}
