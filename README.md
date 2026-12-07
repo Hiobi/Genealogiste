@@ -102,7 +102,8 @@ dossier existant, base depuis zéro, arbre GEDCOM ou Gramps Web. Obsidian n’es
   `contexte_verifier` ([parcours d’usage](docs/contexte-historique.md#parcours-dusage)).
 - **Presse ancienne (Gallica)** : `gallica_recherche` cherche un patronyme (expression exacte), un lieu et une
   période en une requête, résultats paginés ; `gallica_recherche_document` rend la vue et la **page imprimée** ;
-  `gallica_notice` la notice du fascicule (titre, date, lieu d’édition, fonds, mention de source),
+  `gallica_notice` la notice du fascicule (titre, date, numéro, lieu d’édition, institution de conservation,
+  mention de source ; repli sur l’entrepôt OAI-PMH officiel de la BnF si le service est bloqué),
   `gallica_fascicules` les numéros d’un périodique par année, `gallica_pagination` la correspondance vue ↔ page.
   Un blocage anti-robot est rendu tel quel, jamais contourné ([API, accessibilité, conditions](docs/presse-ancienne.md)).
 - Presse lue par vous-même (RetroNews, Gallica, autre site) : `presse_importer` prend l’adresse que vous collez et

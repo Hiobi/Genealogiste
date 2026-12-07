@@ -112,8 +112,10 @@ En mode autonome (aucune personne présente), ce blocage devient une tâche manu
 patronyme en expression exacte, le lieu et la période en une requête ; résultats paginés (`pagination.suivant`),
 une requête par variante du nom (`variantes_noms`). Puis `gallica_recherche_document(ark, patronyme)` : `vue`
 (numéro d'image fN) et `page_imprimee` (foliotation relevée par Gallica ; `null` = inconnue, ne jamais la déduire
-de la vue) ; `gallica_notice(ark)` : titre du périodique, date du fascicule, lieu d'édition, fonds de
-conservation, mention « Source gallica.bnf.fr / BnF » ; `gallica_fascicules(ark_periodique, annee)` : numéros
+de la vue) ; `gallica_notice(ark)` : titre du périodique, date et numéro du fascicule, lieu d'édition,
+institution de conservation (`conservation`, telle que la notice la donne : pas toujours la BnF), mention
+« Source gallica.bnf.fr / BnF » ; `service` dit la source (`oairecord`, ou `oai-pmh` : entrepôt officiel
+de la BnF, en repli) ; `gallica_fascicules(ark_periodique, annee)` : numéros
 voisins ; `gallica_pagination(ark)` : correspondance vue ↔ page. Lire l'image (`gallica_iiif`) avant de citer,
 archiver la vue par son ARK (`piece_archiver`). Service bloqué (`bloque_antirobot`) : ne pas relancer, confier
 la consultation à l'utilisateur (`source_collee`). Détail : `docs/presse-ancienne.md`.
