@@ -15,6 +15,13 @@ par commune (`archives_registres(service="AGATHA", …)`), vues listées par `ar
 sur accord par `agatha_image` (session, 100 images par jour). `archives.services()` reste la
 liste française ; `archives.validate()` contrôle les deux fichiers.
 
+Archives nationales d'outre-mer (#429, relevé du 2026-12-07) : `anom_recherche` interroge l'index de l'état civil
+(moteur Ligeo de la rediffusion, API JSON sans défi ; index nominatif pour l'Algérie seulement, 1830-1904 ;
+ailleurs, territoire, commune, type d'acte et année). Chaque notice porte un ARK 61561 et un manifeste IIIF
+public, lu par `archives_naviguer`, `archive_image` et `piece_archiver`. Le portail `recherche-anom` reste derrière
+un défi Anubis (jamais résolu) ; l'ancien domaine `caomec2` est hors service
+([accès machine](acces-machine-archives.md)).
+
 ## Utilisation
 
 | Outil | Apport du référentiel |

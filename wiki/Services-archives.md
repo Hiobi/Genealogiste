@@ -173,7 +173,12 @@ pas tous les fonds du portail. Aucun contrôle humain des entrées n’est ajout
 | Tous pays — autre fournisseur IIIF | Document dont le manifeste ou service d’image est accessible | Presentation v2/v3, Image API, ou image déclarée dans un canvas sans service ; une page HTML peut déclarer un unique manifeste | Choix de vue et parcours image selon le contenu réellement fourni. Plusieurs manifestes : demander lequel ; pas d’exécution JavaScript ni de résolution universelle des visionneuses | Implémenté et simulé ; essais réels limités aux services nommés ci-dessus |
 | Tous pays — fichier direct ou local | URL d’image reconnue ou fichier local (image/PDF) ; pas de ZIP, audio ou vidéo dans ce parcours | URL directe d’image reconnue ou chemin local ; PDF à télécharger manuellement, aucun adaptateur de portail | Original conservé et note compagnon. Aperçu et recadrage pour les images décodables et les pages de PDF (`page=N`) ; PDF dactylographié ou imprimé : `pdf_markdown` (texte natif ou OCR) | Implémenté et simulé ; pas de qualification générale des liens de chaque fournisseur |
 
-Pour les autres services français (AD, archives communales, Archives nationales, ANOM, SHD, etc.),
+Archives nationales d’outre-mer : `anom_recherche` cherche dans l’index public de l’état civil (noms et prénoms
+pour l’Algérie, 1830-1904 ; ailleurs territoire, commune, type d’acte et année) et rend, pour chaque notice,
+l’ARK et un manifeste IIIF que `archives_naviguer`, `archive_image` et `piece_archiver` lisent comme tout
+manifeste IIIF (relevé du 7 décembre 2026, [accès machine](../docs/acces-machine-archives.md)).
+
+Pour les autres services français (AD, archives communales, Archives nationales, SHD, etc.),
 consulter leur fiche via `archives_service`. Les champs `telechargement` exposent le mode et l’adaptateur
 connus ; IIIF peut rester inconnu. Ne pas extrapoler l’adaptateur AD59 aux services utilisant une interface semblable.
 

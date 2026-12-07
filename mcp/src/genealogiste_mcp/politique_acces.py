@@ -137,6 +137,16 @@ SERVICES: dict[str, Entree] = {
                             "de la visionneuse : le plugin applique lui-même la session ouverte et le plafond de "
                             "100 images par jour (agatha_image, accord demandé) ; 200 requêtes par jour avec les "
                             "info.json. Accord des Archives de l'État pour un accès machine non obtenu."),
+    # ANOM (#429, sources/anom.py) : moteur Ligeo de l'état civil. Le moteur ne publie pas de robots.txt (404 au
+    # 2026-12-07) ; le site du formulaire publie « Crawl-delay: 5 », repris pour le moteur (valeur du plugin) et
+    # appliqué au site par intervalle_requetes du référentiel (visionneuse d'ANOM). Plafond journalier : celui des
+    # archives (défaut).
+    "search.rediffusion.anom.ligeo-archives.com": Entree(
+        "ANOM — moteur de recherche de l'état civil (Ligeo)", intervalle=5.0, categorie="archives",
+        reference="https://recherche-bases-anom.culture.gouv.fr/robots.txt", releve_le="2026-12-07",
+        limites_documentees="robots.txt du site du formulaire : Crawl-delay: 5 ; aucun robots.txt ni limite "
+                            "publiés pour le moteur (search.rediffusion.anom.ligeo-archives.com). Taille de page "
+                            "refusée au-delà de 99 (HTTP 400)."),
     "forum-archivesdepartementales.lenord.fr": Entree(
         "Forum des AD59 (veille des ajouts)", intervalle=10.0, plafond_jour=20, categorie="archives"),
 }

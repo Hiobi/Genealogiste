@@ -115,7 +115,7 @@ Un fonds inconnu reste inconnu : aucune recette n'est extrapolée aux autres typ
 | AP | inconnu | 0 | inconnu | inconnu | inconnu | inconnu | inconnu |
 | AN | inconnu | 0 | inconnu | inconnu | inconnu | inconnu | inconnu |
 | LEONORE | inconnu | 0 | inconnu | inconnu | inconnu | inconnu | inconnu |
-| ANOM | inconnu | 0 | inconnu | inconnu | inconnu | inconnu | inconnu |
+| ANOM | inconnu | 4 | implemente_non_eprouve | inconnu | inconnu | inconnu | inconnu |
 | SHD | inconnu | 0 | inconnu | inconnu | inconnu | inconnu | inconnu |
 | MDH | inconnu | 0 | inconnu | inconnu | inconnu | inconnu | inconnu |
 | FRANCEARCHIVES | inconnu | 0 | inconnu | inconnu | inconnu | inconnu | inconnu |
@@ -264,7 +264,7 @@ Chaque cellule reprend le niveau de `archives_service(document=...)`. Une recett
 | AP | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | AN | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | LEONORE | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ANOM | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ANOM | 4 | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | SHD | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | MDH | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | FRANCEARCHIVES | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |

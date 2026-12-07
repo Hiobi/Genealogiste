@@ -102,6 +102,8 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     # archive_image et piece_archiver restent « collecte » : ils ne téléchargent jamais une image AGATHA (garde
     # d'hôte de sources/agatha.py) et relisent seulement la vue déjà en cache.
     "agatha_image": (RESEAU, ECRITURE),
+    # ANOM (#429) : index de l'état civil (moteur Ligeo, API JSON publique) ; noms envoyés, garde des vivants
+    "anom_recherche": (RESEAU, COLLECTE),
     # sondage guidé (#156) : sans réseau ; avec enquete, note lectures, historique et verdict dans l'état
     # d'enquête (registre négatif : entrée de journal), jamais le budget ni la réouverture
     "archives_sonder": (ECRITURE, COLLECTE),
@@ -299,7 +301,7 @@ BUDGET_ENQUETE = frozenset(n for n, (effet, classe) in OUTILS.items()
 GARDE_VIVANTS = {"matchid_recherche", "matchid_appariement_csv", "wikitree_recherche", "gallica_recherche",
                  "gallica_recherche_document", "wikidata_personne", "wikidata_sparql", "recherche_multi",
                  "archives_registres", "contexte_bibliographie", "presse_recherche", "contexte_local",
-                 "pistes_contexte"}
+                 "pistes_contexte", "anom_recherche"}
 
 # Garde « vivants » avant le budget d'enquête (#211, #347) : pour les outils gardés dont l'enveloppe générique
 # (ServeurMCP.mesure) contrôle le budget avant d'exécuter l'outil, appels _garde de l'outil, dans l'ordre et avec
@@ -319,6 +321,7 @@ GARDE_AVANT_BUDGET: dict[str, tuple[dict[str, str], ...]] = {
     "wikidata_personne": (_NOM_GARDE,),
     "wikidata_sparql": ({"texte": "requete"},),
     "archives_registres": ({"personne": "personne", "texte": "commune"},),
+    "anom_recherche": ({"personne": "personne", "nom": "nom", "prenom": "prenom", "texte": "commune"},),
     "presse_recherche": ({"texte": "texte"}, {"texte": "lieu"}),
     "contexte_bibliographie": ({"personne": "personne", "texte": "sujet"},),
     "contexte_local": ({"personne": "personne", "texte": "themes"}, {"texte": "lieu"}),
@@ -373,6 +376,9 @@ IDENTITE_REQUETE: dict[str, dict[str, tuple[str, object]]] = {
     "lieu_historique": {"lieu": (TEXTE, ""), "date": (TEXTE, "")},
     "archives_registres": {"service": (EXACT, ""), "commune": (TEXTE, ""), "annee": (ENTIER, 0),
                            "type_acte": (EXACT, ""), "page": (ENTIER, 1), "annee_fin": (ENTIER, 0)},
+    "anom_recherche": {"territoire": (TEXTE, "ALGERIE"), "nom": (TEXTE, ""), "prenom": (TEXTE, ""),
+                       "commune": (TEXTE, ""), "type_acte": (EXACT, ""), "annee": (ENTIER, 0),
+                       "annee_fin": (ENTIER, 0), "page": (ENTIER, 1), "nom_exact": (BOOLEEN, False)},
     "contexte_bibliographie": {"sujet": (TEXTE, ""), "lieu": (TEXTE, ""), "periode": (EXACT, ""),
                                "echelle": (EXACT, "commune"), "services": (EXACT, None), "limite": (ENTIER, 10)},
     "contexte_local": {"lieu": (TEXTE, ""), "periode": (EXACT, ""), "echelles": (TEXTE, ""),

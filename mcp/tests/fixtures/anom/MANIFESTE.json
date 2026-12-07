@@ -1,0 +1,155 @@
+{
+  "service": "ANOM",
+  "objet": "Archives nationales d'outre-mer : moteur Ligeo de l'état civil (API JSON de recherche, facettes, manifestes et images IIIF) pour sources/anom.py (#429)",
+  "enregistre_par": "#429",
+  "releve_le": "2026-12-07",
+  "capture": "curl en lecture seule depuis le VPS du projet (centre de données), User-Agent du plugin « genealogiste-mcp/0.35.0 (plugin Claude Code; usage genealogique personnel) », au moins 3 s entre deux requêtes (5 s le plus souvent), une tentative par URL, aucun défi résolu",
+  "robots": {
+    "https://recherche-bases-anom.culture.gouv.fr/robots.txt": "Crawl-delay: 5 ; Disallow /data/, /img/, /archive(s)/*/view:*, recherches et résultats paramétrés de /archive(s)/ ; /rediffusion/ et /iiif/ non exclus",
+    "https://search.rediffusion.anom.ligeo-archives.com/robots.txt": "absent (HTTP 404)",
+    "https://archives-nationales-outre-mer.culture.gouv.fr/robots.txt": "chemins techniques Drupal seulement"
+  },
+  "personnes": "noms et prénoms d'actes de 1834 à 1858 de l'index public de l'état civil d'Algérie, tels que servis par l'ANOM ; aucune personne vivante",
+  "reponses": [
+    {
+      "fichier": "formulaire-searchconf.json",
+      "url": "https://recherche-bases-anom.culture.gouv.fr/rediffusion/search/search/form:etatcivilanom?page=1&size=20",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T21:14:25Z",
+      "statut": 200,
+      "type": "text/html; charset=UTF-8",
+      "empreinte": "sha256:bd0a89133d2106152fb8967584a5f773456d80440e7c04a317e9b2f8227a3d24",
+      "note": "extrait : objet window.searchConf de la page (HTML de 207 679 octets), recopié tel quel, sans le reste de la page"
+    },
+    {
+      "fichier": "recherche-nom-dupont.json",
+      "url": "https://search.rediffusion.anom.ligeo-archives.com/etatcivilanom-5c405179-464d-4e07-826e-559fcac458b9/search?query[noms]=DUPONT&query[territoire]=ALGERIE&page=1&size=5",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T21:15:27Z",
+      "statut": 200,
+      "type": "application/json",
+      "empreinte": "sha256:017e80c06569275f4eb585e73f4905cd33dd7d52bf3265dacd3daebb60731fb1"
+    },
+    {
+      "fichier": "recherche-blida-naissance-1850-1851.json",
+      "url": "https://search.rediffusion.anom.ligeo-archives.com/etatcivilanom-5c405179-464d-4e07-826e-559fcac458b9/search?query[territoire]=ALGERIE&query[date_integer_range][0]=1850&query[date_integer_range][1]=1851&facet[commune][0]=BLIDA&facet[typeacte][0]=Naissance&page=1&size=5",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T21:15:59Z",
+      "statut": 200,
+      "type": "application/json",
+      "empreinte": "sha256:f3c2364d6775af0492b17d75a24568da8a207b7320b8aa11c62ece7234659775"
+    },
+    {
+      "fichier": "recherche-guadeloupe-1850.json",
+      "url": "https://search.rediffusion.anom.ligeo-archives.com/etatcivilanom-5c405179-464d-4e07-826e-559fcac458b9/search?query[territoire]=GUADELOUPE&query[date_integer_range][0]=1850&query[date_integer_range][1]=1850&page=1&size=5",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T21:16:09Z",
+      "statut": 200,
+      "type": "application/json",
+      "empreinte": "sha256:25d7facc1885c12d55ead67e4efa48b8c69db5d7dcc15a099dcbec1adaa47423",
+      "note": "territoire sans index nominatif : une ligne par registre"
+    },
+    {
+      "fichier": "iiif-info-blida-0398.json",
+      "url": "https://recherche-bases-anom.culture.gouv.fr/iiif/ETAT_CIVIL/ETAT_CIVIL/ALGERIE/000431/DAFANCAOM02_ALGEC000431_0398.jpg/info.json",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T21:16:21Z",
+      "statut": 200,
+      "type": "text/html; charset=UTF-8",
+      "empreinte": "sha256:9646c2a62ed4ad44e47ab445146aeb3ce22aba40dab45e534ae4dfc434f13ec4",
+      "note": "IIIF Image API 3 (level2) servi avec un type HTML ; vignette de 138 px de la même vue servie en image/jpeg par l'hôte du champ id (archives.rediffusion.anom.ligeo-archives.com, 21:16:35Z), non conservée"
+    },
+    {
+      "fichier": "facette-commune-saint.json",
+      "url": "https://search.rediffusion.anom.ligeo-archives.com/etatcivilanom-5c405179-464d-4e07-826e-559fcac458b9/facet/commune?query[commune]=SAINT&query[territoire]=ALGERIE&size=10",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T21:18:04Z",
+      "statut": 200,
+      "type": "application/json",
+      "empreinte": "sha256:259c6f608b32ee8399b68ce2f7f26f6fd38d9f3d7678e3408a678da9991d588b"
+    },
+    {
+      "fichier": "recherche-nom-dupont-exact.json",
+      "url": "https://search.rediffusion.anom.ligeo-archives.com/etatcivilanom-5c405179-464d-4e07-826e-559fcac458b9/search?query[noms]=DUPONT%20&query[territoire]=ALGERIE&page=1&size=5",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T21:18:09Z",
+      "statut": 200,
+      "type": "application/json",
+      "empreinte": "sha256:5dd0bf4eb3ada977c3d10e1ee0126f064724657ab66a10c71d2c22eed0db1386",
+      "note": "nom suivi d'une espace : nom exact (447 résultats contre 450)"
+    },
+    {
+      "fichier": "recherche-negative.json",
+      "url": "https://search.rediffusion.anom.ligeo-archives.com/etatcivilanom-5c405179-464d-4e07-826e-559fcac458b9/search?query[noms]=ZQXWJKV%20&query[territoire]=ALGERIE&page=1&size=20",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T21:18:20Z",
+      "statut": 200,
+      "type": "application/json",
+      "empreinte": "sha256:d27681b2584275fd0b7b6efc6443a83c9d773a87af83e471b2ff9582e52265cf",
+      "note": "nom inexistant : recherche négative"
+    },
+    {
+      "fichier": "recherche-taille-100.json",
+      "url": "https://search.rediffusion.anom.ligeo-archives.com/etatcivilanom-5c405179-464d-4e07-826e-559fcac458b9/search?query[noms]=DUPONT&query[territoire]=ALGERIE&page=1&size=100",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T21:18:25Z",
+      "statut": 400,
+      "type": "application/json",
+      "empreinte": "sha256:4f4346c804d7141dacd9765f68815cd80cf3d76ac751712034c540c08b2850f6",
+      "note": "taille refusée à partir de 100"
+    },
+    {
+      "fichier": "manifeste-blida-naissance-1850.json",
+      "url": "https://recherche-bases-anom.culture.gouv.fr/rediffusion/search/manifest/ark--61561-40eec2e4e1f7c1a3f140d0a9a7c25974/manifest",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T21:18:59Z",
+      "statut": 200,
+      "type": "application/json",
+      "empreinte": "sha256:85c6660784f5d11785d672a930e591ce9e78fc20fa18d84f74a986f8d7c3ef9f",
+      "note": "IIIF Presentation 2, une vue (acte indexé)"
+    },
+    {
+      "fichier": "manifeste-anse-bertrand-deces-1850.json",
+      "url": "https://recherche-bases-anom.culture.gouv.fr/rediffusion/search/manifest/ark--61561-c929168f7f261c22e933ed9ff2f465b8/manifest",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T21:19:14Z",
+      "statut": 200,
+      "type": "application/json",
+      "empreinte": "sha256:722a2627ed087b9de6ca2eea5c65c8eaac1c4fea67124d753fc5ab259a986c1d",
+      "note": "IIIF Presentation 2, 23 vues (registre)"
+    },
+    {
+      "fichier": "anubis-recherche-anom.html",
+      "url": "https://recherche-anom.culture.gouv.fr/",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T21:19:45Z",
+      "statut": 200,
+      "type": "text/html; charset=utf-8",
+      "empreinte": "sha256:7a9e55ef91e4ef6d47b4e10ce3fdc204f7f1f3bbfe36ae02e50564a59c37c9d8",
+      "note": "défi Anubis 1.24 (metarefresh) du portail recherche-anom, servi au User-Agent du plugin ; non résolu"
+    },
+    {
+      "fichier": "recherche-iles-du-vent-1890.json",
+      "url": "https://search.rediffusion.anom.ligeo-archives.com/etatcivilanom-5c405179-464d-4e07-826e-559fcac458b9/search?facet[territoire][0]=ILES%20DU%20VENT&query[date_integer_range][0]=1890&query[date_integer_range][1]=1890&page=1&size=3",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T21:21:32Z",
+      "statut": 200,
+      "type": "application/json",
+      "empreinte": "sha256:9e17f9f3fa5cda275e10aecc59f63e124f7eb13dabf0aaebbb8837cf3541e8b5",
+      "note": "territoire choisi par facette (valeur exacte) : ILES DU VENT seul, sans ILES-SOUS-LE-VENT"
+    }
+  ]
+}

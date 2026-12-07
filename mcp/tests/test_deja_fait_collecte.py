@@ -45,6 +45,7 @@ VARIANTES: dict[str, dict] = {
     "geo_historique": {"code_insee": "59178"},
     "lieu_historique": {"lieu": "59350", "date": "1976"},
     "archives_registres": {"service": "AD59", "commune": "Lille", "annee": 1851},
+    "anom_recherche": {"nom": "Dupont", "annee": 1851},
     "archives_planche": {"source": REGISTRE, "de": 1, "a": 2, "bandeau": "pct:0,0,100,35"},
     "presse_recherche": {"texte": "grève", "lieu": "Courrières", "periode": "1906"},
     "contexte_bibliographie": {"sujet": "mines", "lieu": "Lille", "services": ["HAL"], "periode": "1880-1914"},
@@ -75,6 +76,8 @@ def routes(fixtures):
             200, text="<alto><Layout><Page><TextLine HPOS='1' VPOS='2'><String CONTENT='Dupont' WC='0.9'/>"
                       "</TextLine></Page></Layout></alto>")
         router.get(url__startswith=HAL).respond(200, json=HAL_VIDE)  # contexte_bibliographie
+        router.get(url__startswith="https://search.rediffusion.anom.ligeo-archives.com/").respond(  # anom_recherche
+            200, text=(fixtures / "anom" / "recherche-nom-dupont.json").read_text(encoding="utf-8"))
         # API Document de Gallica (#430) : réponses minimales à la forme documentée
         router.get(url__regex=r"https://gallica\.bnf\.fr/services/Issues").respond(
             200, text='<issues list_type="issue"><issue ark="bpt6k123456" dayOfYear="1">1937/01/01</issue></issues>')
