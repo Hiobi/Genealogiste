@@ -1,10 +1,11 @@
 # Utiliser Genealogiste dans Codex
 
-Le moteur MCP et les cinq skills métier sont communs à Claude Code et Codex. Le paquet Codex ajoute
+Le moteur MCP et les six skills métier sont communs à Claude Code et Codex. Le paquet Codex ajoute
 les parcours `genealogiste` et `genealogiste-verifier`. Les commandes slash et les agents Claude restent
 propres à Claude ; leur syntaxe ne s’applique pas à Codex.
+La [matrice de compatibilité](matrice-codex.md) détaille les équivalences documentées et les parcours encore à vérifier.
 
-**Surface validée : Codex CLI 0.166 à 0.169 (dernière exécution : 0.169.0), app-server local en stdio, backend fichier, données fictives.**
+**Surface validée : Codex CLI 0.169.0 et 0.172.0, app-server local en stdio, backend fichier, données fictives.**
 L’app-server est une interface expérimentale. La recette contrôle le vrai moteur d’approbation et simule
 les réponses du client ; elle ne constitue pas une validation visuelle du bouton dans Codex desktop.
 Codex Cloud, ChatGPT Work et les autres versions ne sont pas couverts par cette recette.
@@ -13,9 +14,11 @@ Codex Cloud, ChatGPT Work et les autres versions ne sont pas couverts par cette 
 
 Prérequis : Codex CLI, Git, uv et Python 3.11 ou plus. Conserver un checkout durable du plugin : le serveur
 MCP utilisera ce chemin. Les données doivent se trouver dans un autre répertoire privé.
+L'exemple utilise la branche de développement, dont le contenu peut évoluer. Pour une installation publiée,
+choisir le tag de version souhaité ; ses fonctionnalités correspondent à cette version.
 
 ```bash
-git clone --branch v0.19.0 https://github.com/Hiobi/Genealogiste.git
+git clone https://github.com/Hiobi/Genealogiste.git
 cd Genealogiste
 codex plugin marketplace add "$PWD" --json
 codex plugin add genealogiste@genealogiste --json
@@ -51,7 +54,7 @@ Sur des données neuves, le résultat indique `backend: fichier` et `personnes: 
 Le premier accès crée aussi le dépôt Git local, le journal et les structures nécessaires.
 
 Le sélecteur de skills expose notamment `genealogiste:genealogiste` et
-`genealogiste:genealogiste-verifier`, en plus des cinq skills métier. Les choisir dans le sélecteur Codex
+`genealogiste:genealogiste-verifier`, en plus des six skills métier. Les choisir dans le sélecteur Codex
 ou les invoquer par leur nom affiché. Exemple : demander au skill Genealogiste d’importer un GEDCOM fictif,
 puis de présenter la fiche et les lacunes d’une personne. Le [tutoriel](../wiki/Demarrage.md) fournit le
 fichier de démonstration ; les commandes Claude qui y figurent sont à remplacer par ces demandes.
@@ -115,6 +118,17 @@ Un autre client MCP doit définir sa propre politique. Les hooks Claude utilisan
 `permissionDecision: "ask"` ne doivent pas servir d’approbation Codex : cette décision y est non prise en
 charge et peut laisser continuer l’appel.
 
+## Responsabilités communes et propres aux clients
+
+Le serveur MCP et son catalogue `mcp/src/genealogiste_mcp/outils.py` portent les opérations et les effets
+communs. Les procédures métier sont dans `skills/`, `commands/` et `agents/` : les parcours Codex peuvent
+les utiliser sans recopier le moteur. Les points d'entrée et les modalités d'orchestration restent propres
+à chaque client : les agents Claude ne constituent pas automatiquement des sous-agents Codex.
+
+Le catalogue produit les hooks Claude ; il ne configure pas les permissions Codex. Le profil Codex conserve
+un réviseur humain et l'approbation de chaque outil, y compris les lectures et écritures auxiliaires. Les
+diffs, les jetons et les gardes du serveur restent nécessaires dans les deux distributions.
+
 ## Vérification reproductible
 
 ```bash
@@ -123,19 +137,21 @@ make lint
 make test-codex
 ```
 
-`make test-codex` requiert uv et Codex CLI dans la plage `>= 0.166.0, < 0.170.0` (constantes
-`VERSION_MIN`/`VERSION_MAX` de `scripts/verifier_codex.py`) ; toute autre version est refusée avant
-le moindre appel. L’app-server étant expérimental, la borne haute n’est relevée qu’après une exécution
-réelle consignée ci-dessous. Il crée un `CODEX_HOME`, un cache, un arbre,
+`make test-codex` requiert uv et Codex CLI dans la plage `>= 0.166.0, < 0.170.0`, ou la version exacte
+`0.172.0` (constantes de `scripts/verifier_codex.py`) ; toute autre version est refusée avant
+le moindre appel. L’app-server étant expérimental, toute extension exige une exécution réelle consignée
+ci-dessous. Il crée un `CODEX_HOME`, un cache, un arbre,
 des notes et des médias temporaires, installe le paquet local puis les supprime à la fin. Aucun compte ni
 clé API n’est requis. Un fournisseur HTTP local déterministe émet les appels imposés par la recette :
 aucun modèle distant ne choisit les outils.
 
-La recette vérifie la découverte des sept skills et l’absence de serveur implicite, puis passe les appels
+La recette vérifie la découverte des skills présents et l’absence de serveur implicite, puis passe les appels
 par de vrais tours Codex : lecture, diff, refus de l’application sans mutation, nouveau diff accepté,
 application unique, expiration, conflit, garde des vivants, export masqué, refus puis accord sur notes et
 médias. Les réponses d’approbation sont **simulées par le client de test**. Les tests Python couvrent les
 autres invariants du moteur ; la recette native est distincte de pytest et n’est pas exécutée par la CI ordinaire.
+Elle compare aussi le catalogue MCP découvert dans le fil au catalogue partagé et vérifie que les procédures
+et rôles référencés par le skill installé existent dans le paquet. Elle ne prouve pas l'exécution de chaque parcours.
 
 ### Exécution consignée
 
@@ -159,6 +175,18 @@ personnelle `~/.codex` n’est pas modifiée (le `CODEX_HOME` est temporaire).
 23 novembre 2026, même machine, `codex-cli 0.169.0` (#325, après l'ajout du parcours « Contexte historique » au
 skill `genealogiste`) : `make test-codex` rend le même résultat (sept skills, 20 approbations natives,
 `"resultat": "OK"`, code de sortie 0).
+
+1er décembre 2026, Linux, `codex-cli 0.169.0` : recette étendue réussie sur données fictives avec huit skills,
+110 outils découverts et 20 approbations simulées. Les liens vers les procédures et rôles sont présents dans
+le paquet installé ; leur présence ne valide pas l'exécution individuelle de tous les parcours.
+
+Le 1er décembre 2026, sous Linux avec Codex CLI 0.172.0 et uv 0.13.6 (#409),
+`make test-codex` a découvert les huit skills et vérifié l’absence de serveur implicite.
+Le fournisseur sur la boucle locale et le backend fichier ont traité les données fictives.
+Le client de test a répondu à 20 demandes natives, dont quatre refus pour
+`arbre_appliquer`, `archives_registres`, `notes_ajouter` et `media_enregistrer`.
+Toutes les assertions ont réussi (`"resultat": "OK"`, code de sortie 0).
+Les versions 0.170 et 0.171 restent à tester et ne sont pas admises par la recette.
 
 ## Mise à jour
 

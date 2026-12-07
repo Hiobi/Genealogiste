@@ -377,7 +377,11 @@ def test_redacteur_regle_durcie():
 
 
 def test_verificateur_commandes_et_skill_alignes():
-    verificateur = _plat(_lire("agents/verificateur.md"))
+    reference = ROOT / "skills/methodologie-gps/references/verification-independante.md"
+    for entree in ("agents/verificateur.md", "skills/genealogiste-verifier/SKILL.md"):
+        liens = re.findall(r"\]\(([^)]+)\)", _lire(entree))
+        assert reference in {(ROOT / entree).parent.joinpath(lien).resolve() for lien in liens}
+    verificateur = _plat(reference.read_text(encoding="utf-8"))
     assert "`contexte_verifier(" in verificateur and "phrases de contexte" in verificateur
     recit = _plat(_lire("commands/recit.md"))
     assert "`contexte_verifier(texte=" in recit and "conforme: true" in recit

@@ -1,4 +1,4 @@
-"""Recette native Codex CLI 0.166 à 0.169 : fournisseur déterministe local, aucune clé API.
+"""Recette native Codex CLI 0.166 à 0.169 et 0.172.0 : fournisseur local, aucune clé API.
 
 Lance le vrai app-server et le vrai MCP sur une famille fictive. Simule les réponses du client aux
 approbations natives ; ne démontre pas qu'une personne a cliqué dans l'interface desktop.
@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import runpy
 import select
 import shutil
 import subprocess
@@ -20,11 +22,11 @@ from pathlib import Path
 
 from configurer_codex import ROOT, profil
 
-# Plage acceptée : du minimum conçu (0.166.0) à la dernière série exécutée (0.169.x), bornes du
-# protocole app-server expérimental. Élargir seulement après une exécution réelle consignée.
+# Conserver la plage historique et n'ajouter que la version récente réellement exécutée.
 VERSION_MIN = (0, 166, 0)
 VERSION_MAX = (0, 170, 0)  # exclue
-PLAGE = "codex-cli >= 0.166.0, < 0.170.0"
+VERSIONS_SUPPLEMENTAIRES = {(0, 172, 0)}
+PLAGE = "codex-cli >= 0.166.0, < 0.170.0 ou 0.172.0"
 
 
 def version_codex(texte: str) -> tuple[int, ...] | None:
@@ -38,7 +40,22 @@ def version_codex(texte: str) -> tuple[int, ...] | None:
 
 def version_acceptee(texte: str) -> bool:
     version = version_codex(texte)
-    return version is not None and VERSION_MIN <= version < VERSION_MAX
+    return version is not None and (VERSION_MIN <= version < VERSION_MAX or version in VERSIONS_SUPPLEMENTAIRES)
+
+
+def verifier_catalogue(client, thread):
+    """Compare les outils du serveur dans le fil natif au catalogue partagé avec Claude."""
+    reponse = client.rpc("mcpServerStatus/list", {"threadId": thread, "serverName": "genealogiste"})
+    assert [serveur["name"] for serveur in reponse["data"]] == ["genealogiste"], reponse
+    serveur = reponse["data"][0]
+    assert not serveur.get("toolsError"), serveur["toolsError"]
+    decouverts = {outil["name"] for outil in serveur["tools"].values()}
+    catalogue = runpy.run_path(str(ROOT / "mcp/src/genealogiste_mcp/outils.py"))["OUTILS"]
+    assert decouverts == catalogue.keys(), {
+        "absents": sorted(catalogue.keys() - decouverts),
+        "inattendus": sorted(decouverts - catalogue.keys()),
+    }
+    return sorted(decouverts)
 
 
 def diff_outil(value):
@@ -223,9 +240,22 @@ requires_openai_auth = false
                                       "capabilities": {"experimentalApi": True}})
             client.send({"method": "initialized"})
             skills = client.rpc("skills/list", {"cwds": [str(base)], "forceReload": True})
-            names = {s["name"].removeprefix("genealogiste:") for row in skills["data"] for s in row["skills"] if s["enabled"]}
+            installes = {
+                s["name"].removeprefix("genealogiste:"): Path(s["path"])
+                for row in skills["data"] for s in row["skills"]
+                if s["enabled"] and Path(s["path"]).is_relative_to(home / "plugins" / "cache")
+            }
             attendus = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
-            assert attendus <= names, (attendus, names)
+            assert attendus == installes.keys(), (attendus, installes)
+            routeur = installes["genealogiste"]
+            liens = re.findall(r"\]\((\.\./\.\./(?:commands|agents)/[^)]+)\)", routeur.read_text())
+            assert {Path(lien).parent.name for lien in liens} == {"commands", "agents"}, liens
+            for lien in liens:
+                assert (routeur.parent / lien).is_file(), lien
+            verificateur = installes["genealogiste-verifier"]
+            cible = "../methodologie-gps/references/verification-independante.md"
+            assert f"]({cible})" in verificateur.read_text()
+            assert (verificateur.parent / cible).is_file()
             inventory = client.rpc("mcpServerStatus/list", {})
             assert not inventory["data"], inventory
         finally:
@@ -248,6 +278,7 @@ requires_openai_auth = false
                                       "capabilities": {"experimentalApi": True}})
             client.send({"method": "initialized"})
             thread = client.rpc("thread/start", {"cwd": str(base), "ephemeral": True})["thread"]["id"]
+            catalogue = verifier_catalogue(client, thread)
             def outil(name, args=None, **kwargs):
                 return client.outil(provider, thread, name, args or {}, **kwargs)
             assert outil("arbre_info")["personnes"] == 0
@@ -317,7 +348,7 @@ requires_openai_auth = false
                 assert "erreur" not in res, res
                 assert {str(p): p.read_bytes() for p in destination.rglob("*") if p.is_file()} != before
             intact()
-            print(json.dumps({"codex": version, "skills": sorted(attendus),
+            print(json.dumps({"codex": version, "skills": sorted(attendus), "outils_mcp": catalogue,
                               "approbations_natives": client.approbations, "resultat": "OK"}, ensure_ascii=False, indent=2))
         finally:
             client.close()
