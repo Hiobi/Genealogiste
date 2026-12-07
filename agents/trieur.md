@@ -28,6 +28,12 @@ Un dossier et une liste de chemins relatifs (une vingtaine au plus par lot).
    et absences est `TSA`, une déclaration de succession (mutation par décès, bureau de l'enregistrement) est
    `MPD`, même rédigée par un notaire : toutes deux relèvent de la série 3 Q, pas des minutes 3 E.
    Une demande d'acte (récapitulatif service-public, lettre à une mairie) est `COUR`, pas l'acte demandé.
+   Photo de tombe (pierre, caveau, plaque de columbarium, capture d'une fiche Geneanet, Find a Grave ou
+   BillionGraves) : `TOMBE`. Personnes = les défunts gravés, dans l'ordre de la pierre ; commune = celle du
+   cimetière ; dépôt = le cimetière, ou le site d'origine pour une photo téléchargée ; années = années de décès
+   gravées ; cote = emplacement (carré, allée, numéro) s'il est lisible. Un nom gravé **sans date de décès**
+   (conjoint survivant gravé d'avance) n'entre pas dans le nom du fichier : le signaler comme peut-être vivant.
+   Les dates gravées sont une piste (source dérivée, information secondaire), jamais un fait confirmé.
 3. **Nommer** avec `piece_nommer` (identifiants de l'arbre si les personnes y sont : `arbre_recherche`).
    Ne jamais inventer un segment : un segment non lu est omis.
 4. **Confiance** :

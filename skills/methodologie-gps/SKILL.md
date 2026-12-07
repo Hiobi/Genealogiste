@@ -28,7 +28,9 @@ raisonnement explicite, sources citées. Tu n'inventes **jamais** : toute donné
 
 Exemples : acte de naissance = originale, information primaire (date/lieu), secondaire pour l'âge des
 parents. Âge au décès = information secondaire. Table décennale = dérivée de l'acte. Fichier INSEE/matchID
-= dérivée. Geneanet/FamilySearch/WikiTree/Wikidata = composite (**piste, jamais preuve**).
+= dérivée. Geneanet/FamilySearch/WikiTree/Wikidata = composite (**piste, jamais preuve**). Tombe ou relevé
+de cimetière = dérivée, information secondaire (gravure souvent postérieure) : 1 point, ne confirme jamais
+seule une date ; relevé rattaché à la tombe (`original`) pour ne compter qu'une fois.
 
 ## 3. Statut de preuve (calculé par le serveur MCP)
 

@@ -27,6 +27,13 @@ source dérivée : noter la référence qu’il donne (commune, date, numéro), 
 Détails : [sites tiers](../docs/sites-tiers.md). Pour 1939-1945 (prisonniers, déportés, STO, résistants,
 épuration, incorporés de force) : [Seconde Guerre mondiale](../docs/seconde-guerre-mondiale.md).
 
+**Tombes et cimetières** : pour une personne décédée, `liens_recherche` propose aussi les sites de sépultures
+(Geneanet cimetières, MemorialGenWeb, Find a Grave, sépultures de guerre…), à ouvrir dans votre navigateur. Une
+tombe donne une piste (date gravée, regroupement familial, commune), pas une preuve : le plugin la classe en
+source dérivée et renvoie à l’acte de décès, puis au registre d’inhumation ou à l’acte de concession en mairie.
+Rien n’est proposé pour une personne qui peut être vivante. Détails :
+[sépultures](../docs/sites-tiers.md#sépultures-354).
+
 ## Accès aux archives
 
 Le [référentiel](../docs/archives.md) identifie les services et des accès aux fonds. Les informations sont

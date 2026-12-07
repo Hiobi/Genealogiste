@@ -23,10 +23,21 @@ TYPES = ("releves_benevoles", "annuaire", "cercle_departemental", "base_thematiq
          "cimetieres_monuments", "arbre_collaboratif")
 ACCES = ("libre", "inscription_gratuite", "adhesion", "points", "mixte", "a_determiner")
 NATURES = ("releve_derive", "index", "image", "notice", "outil")
-PROTECTIONS = ("aucune", "captcha", "cloudflare", "connexion")
+# defi_js : défi JavaScript d'un pare-feu applicatif autre que Cloudflare ; robots : site refusé aux clients
+# automatisés (robots.txt excluant les agents, ou HTTP 403 sans défi). Toute protection = lien d'accueil seulement.
+PROTECTIONS = ("aucune", "captcha", "cloudflare", "connexion", "defi_js", "robots")
 ZONES_HORS_DEPARTEMENT = ("FR", "CA", "INT")  # France entière, Canada, international
 CHAMPS_RECHERCHE = ("{nom}", "{prenom}")
 CHAMPS = ("code", "nom", "url", "type", "zone", "acces", "nature", "protection", "verifie_le", "origine")
+
+# Sépultures (#354) : classification et poids d'une tombe dans docs/gedcom-extensions.md
+THEME_SEPULTURES = "sepultures"
+THEMES_SUR_DEMANDE = frozenset({"juifs"})  # jamais déduits d'un nom : proposés par sources_catalogue(theme=…)
+AVERTISSEMENT_SEPULTURES = (
+    "Une tombe ou un relevé de cimetière est une piste : source dérivée, information secondaire, gravure souvent "
+    "postérieure au décès. Elle ne confirme pas seule une date : remonter à l'acte de décès, puis au registre "
+    "d'inhumation ou à l'acte de concession (mairie). Un nom gravé sans date de décès peut être celui d'un "
+    "conjoint survivant : aucune recherche externe sur une personne présumée vivante.")
 
 AVERTISSEMENT = ("Site tiers : un relevé ou un index est une source dérivée. Il donne une piste ; remonter à l'acte "
                  "original (registre, minute) avant de conclure.")
@@ -134,6 +145,33 @@ def lien(s: dict, nom: str = "", prenom: str = "") -> dict:
         out["note"] = s["notes"]
     if s["nature"] in ("releve_derive", "index"):
         out["avertissement"] = "relevé dérivé : remonter à l'acte original"
+    return out
+
+
+def sepultures(departement: str = "", annee_deces: int | None = None, nom: str = "", prenom: str = "",
+               france: bool = True) -> list[dict]:
+    """Sites de sépultures (#354) pour une personne décédée : thème « sepultures », zone internationale, France
+    entière ou couvrant le département (les deux dernières seulement si le lieu n'est pas hors de France),
+    période du site chevauchant l'année du décès (sépultures de guerre). Liens à ouvrir dans le navigateur :
+    recherche pré-remplie seulement si le site en expose une et n'est pas protégé, sinon page d'accueil.
+    Ordre : sites du département, France entière, international ; tombes de personnalités en dernier dans chaque
+    groupe. Les bases propres à une confession (THEMES_SUR_DEMANDE) ne sont pas proposées d'office : elles se
+    demandent par sources_catalogue(theme=…). L'appelant décide si la personne est décédée (liens.search_links)."""
+    retenus = []
+    for s in filtrer(type="cimetieres_monuments", theme=THEME_SEPULTURES, annee_min=annee_deces,
+                     annee_max=annee_deces):
+        zone, themes = s["zone"], s.get("themes", ())
+        local = bool(departement) and departement in zone
+        if THEMES_SUR_DEMANDE & set(themes):
+            continue
+        if not ("INT" in zone or (france and ("FR" in zone or local))):
+            continue
+        retenus.append(((0 if local else 1 if "FR" in zone else 2, "personnalites" in themes), s))
+    out = []
+    for _, s in sorted(retenus, key=lambda x: x[0]):  # tri stable : ordre du référentiel à rang égal
+        entree = lien(s, nom, prenom)
+        entree["avertissement"] = "piste : remonter à l'acte de décès"
+        out.append(entree)
     return out
 
 

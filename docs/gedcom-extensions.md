@@ -58,6 +58,46 @@ citations `SOUR`. GEDCOM 5.5.1 (export `gedcom551`, vocabulaire GeneWeb) : `ASSO
 RELA Witness|GODP|Civil officer|Religious officer|Informant|Attending|Mentioned|Other` sous l'événement,
 `RELA GODF|GODM` au niveau de l'individu ; un intervenant sans fiche est écrit en note.
 
+## Sépultures : classer une tombe, un relevé, un registre (#354)
+
+Aucune extension nouvelle : les tags `_TYPE`, `_INFO`, `_VU` et `_ORIG` suffisent. Une sépulture **oriente
+vers l'acte de décès, elle ne le remplace pas**.
+
+| Ce qui est cité | `_TYPE` | `_INFO` | `_VU` | `_ORIG` | Poids |
+|---|---|---|---|---|---|
+| Tombe : inscription lue sur place ou sur une photo | `derivee` | `secondaire` (`indeterminee` si rien ne dit qui a fait graver) | `original` (sur place) ou `image` (photo) | | 1 |
+| Relevé de cimetière, fiche d'un site (Geneanet, Find a Grave, BillionGraves, MemorialGenWeb…) | `derivee` | `secondaire` | `transcription` ou `index` | la source « tombe », si elle est citée aussi | 1, compté **une fois** avec la tombe |
+| Fiche « Sépultures de guerre » (Mémoire des hommes) | `derivee` | `secondaire` | `index` | | 1 |
+| Registre d'inhumation, acte de concession (mairie, archives) | `originale` | `primaire` pour l'inhumation, l'emplacement et l'acquéreur ; `secondaire` pour la date du décès et l'âge | `original` ou `image` | | 2 pour l'inhumation, 1 pour le décès |
+
+Pourquoi une tombe est classée ainsi, avec les deux critères du plugin (« premier enregistrement ? »,
+« l'informateur avait-il une connaissance directe du fait ? ») : l'inscription n'est pas le premier
+enregistrement du décès (c'est l'acte), elle est souvent gravée des années après, parfois regravée ou complétée
+lors d'une inhumation suivante, et ni son auteur ni sa date ne sont connus. Le registre d'inhumation, lui, est
+tenu au moment de l'inhumation : il en est la source originale, à apprécier pièce par pièce.
+
+Conséquences sur le [statut de preuve](../skills/methodologie-gps/SKILL.md) (calculé, `tests/test_sepultures.py`) :
+
+- une tombe seule vaut 1 point : le fait reste une **hypothèse**. Elle ne confirme jamais seule une date, quelle
+  que soit la façon dont elle a été vue ; ne jamais la saisir `originale` + `primaire` ;
+- le relevé en ligne d'une tombe n'est pas une seconde source : créer la source du relevé avec `_ORIG` vers la
+  source de la tombe (`ajouter_source` avec `original`), sinon les deux compteraient à tort pour deux sources
+  indépendantes ;
+- l'acte de décès (2 points) et la tombe (1 point) sont deux sources indépendantes : ensemble, le décès est
+  **confirmé**. La tombe apporte surtout ce que l'acte ne dit pas : regroupement familial, nom d'épouse, commune
+  où chercher ;
+- une date gravée en désaccord avec l'acte est une contradiction à résoudre en faveur de l'acte (original,
+  information primaire), la tombe restant citée ;
+- sur une fiche en ligne, seule l'inscription photographiée ou relevée est classée comme ci-dessus ; les liens
+  familiaux et la biographie saisis par un contributeur sont `composite` (piste, poids 0), comme un arbre en
+  ligne ;
+- un nom gravé sans date de décès peut être celui d'un conjoint survivant, gravé d'avance : ce n'est la preuve
+  d'aucun décès, et aucune recherche externe ne doit porter sur une personne présumée vivante.
+
+Les liens vers les sites de sépultures viennent de `liens_recherche` (clé `sepultures`, personne décédée
+seulement) ; la piste du registre d'inhumation et de l'acte de concession vient de `prochaine_source`. Voir
+[sites tiers](sites-tiers.md#sépultures-354) et [pièces](pieces.md#photo-de-tombe-354).
+
 ## Préservation
 
 Toute sous-structure non interprétée (sous un événement, un nom, une citation, un lieu, un individu, une

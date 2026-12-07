@@ -97,6 +97,25 @@ Dans un nom à la convention sans segment type, une cote 3 E suffit à reconnaî
 `DUPONT Jean -- ERRE - AD59 - 3 E 1234.pdf` est lu `NOT` et classé dans `documents/Notaires/DUPONT/`. Un type
 explicite prime toujours (`… - M [1850] - 3 E 1234` reste `M`).
 
+### Photo de tombe (#354)
+
+`DUPONT Jean + MARTIN Marie -- SOMAIN - Cimetière communal - TOMBE [1923-1961] - carré 4 allée B n°12.jpg`
+
+| Segment | Pour une tombe |
+|---|---|
+| personnes | les défunts gravés, dans l'ordre de la pierre ; le premier donne le dossier `photographies/Sépultures/<NOM>/`. Une épouse gravée sous son nom de naissance garde ce nom |
+| commune | commune du cimetière (pas celle du décès si elle diffère) |
+| dépôt | le cimetière (`Cimetière communal`, `Cimetière du Père-Lachaise`) pour une photo prise sur place ; le site d'origine (`Geneanet`, `Find a Grave`, `MemorialGenWeb`) pour une photo téléchargée |
+| type et années | `TOMBE`, puis les années de décès gravées (la plus ancienne et la plus récente) ; omises si la pierre n'en porte pas |
+| cote | emplacement s'il est connu : carré, division, allée, numéro de concession |
+
+Règles : un segment non lu sur la pierre est omis, jamais déduit ; pas d'identifiant de mémorial inventé. Un nom
+gravé **sans date de décès** peut être celui d'un conjoint survivant : il n'entre pas dans le nom du fichier et
+la personne est signalée comme peut-être vivante. La photo est une pièce, pas une preuve du décès : voir le
+[classement d'une tombe comme source](gedcom-extensions.md#sépultures--classer-une-tombe-un-relevé-un-registre-354).
+Mots reconnus dans un nom libre : tombe, tombeau, pierre tombale, caveau, stèle funéraire, columbarium, carré
+militaire, cimetière, Find a Grave, BillionGraves, grave, gravestone, headstone.
+
 **Détection depuis un nom libre** (premier motif trouvé). Un nom à la convention est lu par son code ;
 sinon les mots du nom sont essayés dans cet ordre :
 
