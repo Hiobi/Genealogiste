@@ -180,7 +180,9 @@ _MOTS = [  # (motif sur nom normalisé, code) — le premier qui correspond l'em
     (r"\b(recensements?)\b", "REC"),
     (r"\b(signatures?)\b", "SIGN"),
     (r"\b(capture d ecran|screenshot|capture|geneanet|filae|myheritage|familysearch)\b", "CAPTURE"),
-    (r"\b(tombe|tombes|sepultures? photo|cimetiere|findagrave|find a grave|grave)\b", "TOMBE"),
+    (r"\b(tombe|tombes|tombeaux?|pierres? tombales?|caveaux?|steles? funeraires?|columbarium|carres? militaires?"
+     r"|sepultures? photo|cimetieres?|findagrave|find a grave|billiongraves|graves?|gravestones?|headstones?)\b",
+     "TOMBE"),
     # enregistrement (série 3 Q, #258) : avant NOT, qui garde « succession » seul (partage, notoriété)
     (r"\b(tsa|tables? (des |de )?successions?|successions? et absences?)\b", "TSA"),
     (r"\b(mpd|mutations? (par|apres) deces|declarations? de (successions?|mutations?))\b", "MPD"),

@@ -657,6 +657,25 @@
    "notes": "~5 M de fiches."
   },
   {
+   "code": "GENEANET-CIMETIERES",
+   "nom": "Geneanet — cimetières (« Sauvons nos tombes »)",
+   "url": "https://www.geneanet.org/cimetieres/",
+   "type": "cimetieres_monuments",
+   "zone": [
+    "FR"
+   ],
+   "acces": "a_determiner",
+   "nature": "image",
+   "themes": [
+    "sepultures"
+   ],
+   "protection": "cloudflare",
+   "site_repond_le": "2026-12-07",
+   "verifie_le": "",
+   "origine": "relevé HTTP du 2026-12-07 (#354)",
+   "notes": "Photos de tombes et de monuments indexées par des bénévoles. Défi Cloudflare (HTTP 403) pour un client automatisé, robots.txt compris : lien seulement, à ouvrir dans le navigateur ; conditions d'accès non relevées. Une tombe récente peut nommer un conjoint survivant : ne rien chercher sur une personne présumée vivante."
+  },
+  {
    "code": "MEMORIALGENWEB",
    "nom": "MemorialGenWeb",
    "url": "https://www.memorialgenweb.org/",
@@ -667,13 +686,15 @@
    "acces": "libre",
    "nature": "releve_derive",
    "themes": [
-    "monuments_aux_morts"
+    "monuments_aux_morts",
+    "sepultures",
+    "sepultures_guerre"
    ],
    "protection": "captcha",
-   "site_repond_le": "2026-11-16",
+   "site_repond_le": "2026-12-07",
    "verifie_le": "",
-   "origine": "relevé curl/WebFetch du 2026-11-16 (#181)",
-   "notes": "Relevés et photos des monuments aux morts."
+   "origine": "relevé curl/WebFetch du 2026-11-16 (#181) ; relevé HTTP du 2026-12-07 (#354)",
+   "notes": "Relevés et photos des monuments aux morts, plaques et carrés militaires ; rubrique SépulturesGenWeb (sépultures de soldats, résistants et victimes civiles). Accueil lisible ; l'entrée de la base (/memorial3/html/fr/) présente un captcha et robots.txt exclut /memorial3/sep/ : lien seulement, aucune recherche pré-remplie. robots.txt : Crawl-delay 5, robots d'entraînement d'IA exclus."
   },
   {
    "code": "LANDRU",
@@ -685,12 +706,15 @@
    ],
    "acces": "libre",
    "nature": "notice",
-   "recherche": "https://www.landrucimetieres.fr/spip/spip.php?page=recherche&recherche={nom}",
-   "protection": "aucune",
-   "site_repond_le": "2026-11-16",
+   "protection": "robots",
+   "site_repond_le": "2026-12-07",
    "verifie_le": "",
-   "origine": "relevé curl/WebFetch du 2026-11-16 (#181)",
-   "notes": "Tombes de personnalités."
+   "origine": "relevé curl/WebFetch du 2026-11-16 (#181) ; relevé HTTP du 2026-12-07 (#354)",
+   "notes": "Tombes de personnalités. HTTP 403 pour un client automatisé le 2026-12-07 (accueil, /spip/ et robots.txt), alors que le site répondait le 2026-11-16 : lien d'accueil seulement, modèle de recherche retiré, aucun contournement.",
+   "themes": [
+    "sepultures",
+    "personnalites"
+   ]
   },
   {
    "code": "LIBRA-MEMORIA",
@@ -710,6 +734,160 @@
    "verifie_le": "",
    "origine": "relevé curl/WebFetch du 2026-11-16 (#181)",
    "notes": "Avis de décès récents : personnes vivantes possibles dans l'entourage. Aucune recherche automatique ; consultation par l'utilisateur seulement."
+  },
+  {
+   "code": "FINDAGRAVE",
+   "nom": "Find a Grave",
+   "url": "https://www.findagrave.com/",
+   "type": "cimetieres_monuments",
+   "zone": [
+    "INT"
+   ],
+   "acces": "a_determiner",
+   "nature": "releve_derive",
+   "themes": [
+    "sepultures"
+   ],
+   "protection": "robots",
+   "site_repond_le": "2026-12-07",
+   "verifie_le": "",
+   "origine": "relevé HTTP du 2026-12-07 (#354)",
+   "notes": "Mémoriaux mondiaux : photos de tombes, transcriptions, liens familiaux saisis par des contributeurs (piste, pas preuve). robots.txt interdit le site aux agents d'IA et aux robots d'entraînement (Claude-User, ChatGPT-User, GPTBot… : Disallow /) : seul robots.txt a été lu, lien d'accueil seulement, aucune recherche pré-remplie ni lecture de page par le plugin."
+  },
+  {
+   "code": "BILLIONGRAVES",
+   "nom": "BillionGraves",
+   "url": "https://billiongraves.com/",
+   "type": "cimetieres_monuments",
+   "zone": [
+    "INT"
+   ],
+   "acces": "a_determiner",
+   "nature": "releve_derive",
+   "themes": [
+    "sepultures"
+   ],
+   "protection": "robots",
+   "site_repond_le": "2026-12-07",
+   "verifie_le": "",
+   "origine": "relevé HTTP du 2026-12-07 (#354)",
+   "notes": "Photos de tombes géolocalisées et transcriptions de contributeurs (piste, pas preuve). robots.txt interdit le site aux agents d'IA et aux robots d'entraînement (Disallow /) : seul robots.txt a été lu, lien d'accueil seulement, aucune recherche pré-remplie ni lecture de page par le plugin."
+  },
+  {
+   "code": "MDH-SEPULTURES",
+   "nom": "Mémoire des hommes — Sépultures de guerre",
+   "url": "https://www.memoiredeshommes.defense.gouv.fr/conflits-et-operations-2/sepultures-de-guerre/faire-une-recherche",
+   "type": "cimetieres_monuments",
+   "zone": [
+    "FR"
+   ],
+   "acces": "libre",
+   "nature": "index",
+   "periode": {
+    "de": 1870
+   },
+   "themes": [
+    "sepultures",
+    "sepultures_guerre",
+    "ww1",
+    "ww2"
+   ],
+   "protection": "aucune",
+   "site_repond_le": "2026-12-07",
+   "verifie_le": "",
+   "origine": "relevé HTTP du 2026-12-07 (#354)",
+   "notes": "Base du ministère des Armées : environ 700 000 noms, lieu d'inhumation des morts des conflits depuis la guerre de 1870-1871 (nécropoles nationales, carrés militaires communaux, cimetières militaires à l'étranger). D'après le site, les fiches d'origine sont souvent incomplètes ou fautives (orthographe des noms, numéros de tombe). Moteur en JavaScript, robots.txt exclut /_arkotheque/ : lien vers la page de recherche, sans pré-remplissage. Ancien domaine memoiredeshommes.sga.defense.gouv.fr : certificat expiré."
+  },
+  {
+   "code": "CWGC",
+   "nom": "Commonwealth War Graves Commission — Find War Dead",
+   "url": "https://www.cwgc.org/find-records/find-war-dead/",
+   "type": "cimetieres_monuments",
+   "zone": [
+    "INT"
+   ],
+   "acces": "a_determiner",
+   "nature": "index",
+   "periode": {
+    "de": 1914
+   },
+   "themes": [
+    "sepultures",
+    "sepultures_guerre",
+    "ww1",
+    "ww2"
+   ],
+   "protection": "defi_js",
+   "site_repond_le": "2026-12-07",
+   "verifie_le": "",
+   "origine": "relevé HTTP du 2026-12-07 (#354)",
+   "notes": "Tombes et mémoriaux de guerre du Commonwealth. Page de recherche derrière un défi JavaScript (Azure WAF, HTTP 403) et robots.txt exclut les URL de résultats : lien seulement. Début de période d'après les conflits cités à l'accueil (guerres mondiales) ; fin non relevée."
+  },
+  {
+   "code": "ABMC",
+   "nom": "American Battle Monuments Commission — Burial Search",
+   "url": "https://weremember.abmc.gov/",
+   "type": "cimetieres_monuments",
+   "zone": [
+    "INT"
+   ],
+   "acces": "libre",
+   "nature": "index",
+   "periode": {
+    "de": 1914
+   },
+   "themes": [
+    "sepultures",
+    "sepultures_guerre",
+    "ww1",
+    "ww2"
+   ],
+   "protection": "aucune",
+   "site_repond_le": "2026-12-07",
+   "verifie_le": "",
+   "origine": "relevé HTTP du 2026-12-07 (#354)",
+   "notes": "Militaires américains inhumés ou commémorés dans les cimetières et mémoriaux de l'ABMC hors des États-Unis. Application JavaScript sans formulaire GET : lien seulement ; robots.txt absent (404). Début de période d'après les conflits cités à l'accueil (Première Guerre mondiale et suivants) ; fin non relevée."
+  },
+  {
+   "code": "JOWBR",
+   "nom": "JewishGen — Online Worldwide Burial Registry (JOWBR)",
+   "url": "https://www.jewishgen.org/databases/Cemetery/",
+   "type": "cimetieres_monuments",
+   "zone": [
+    "INT"
+   ],
+   "acces": "a_determiner",
+   "nature": "index",
+   "themes": [
+    "sepultures",
+    "juifs"
+   ],
+   "protection": "aucune",
+   "site_repond_le": "2026-12-07",
+   "verifie_le": "",
+   "origine": "relevé HTTP du 2026-12-07 (#354)",
+   "notes": "Registre mondial des sépultures juives. Formulaire envoyé en POST (pas d'URL de recherche pré-remplie) ; connexion JewishGen proposée, conditions d'accès aux résultats non relevées. robots.txt : Crawl-delay 2."
+  },
+  {
+   "code": "APPL",
+   "nom": "Amis et passionnés du Père-Lachaise (APPL)",
+   "url": "https://www.appl-lachaise.net/",
+   "type": "cimetieres_monuments",
+   "zone": [
+    "75"
+   ],
+   "acces": "libre",
+   "nature": "notice",
+   "themes": [
+    "sepultures",
+    "personnalites"
+   ],
+   "recherche": "https://www.appl-lachaise.net/?s={nom}",
+   "protection": "aucune",
+   "site_repond_le": "2026-12-07",
+   "verifie_le": "",
+   "origine": "relevé HTTP du 2026-12-07 (#354)",
+   "notes": "Notices et photos de tombes du cimetière du Père-Lachaise (Paris), surtout des personnalités. Recherche du site (WordPress, « ?s= ») relevée dans le formulaire et essayée une fois ; robots.txt sans restriction."
   },
   {
    "code": "ROGLO",
@@ -796,13 +974,14 @@
     "ww1",
     "ww2",
     "wehrmacht",
-    "sepultures"
+    "sepultures",
+    "sepultures_guerre"
    ],
    "protection": "aucune",
-   "site_repond_le": "2026-11-18",
+   "site_repond_le": "2026-12-07",
    "verifie_le": "",
-   "origine": "relevé HTTP du 2026-11-18 (#131)",
-   "notes": "Sépultures de soldats allemands (dont incorporés de force d'Alsace-Moselle) ; graphies allemandes à essayer (variantes_noms)."
+   "origine": "relevé HTTP du 2026-11-18 (#131) ; relevé HTTP du 2026-12-07 (#354)",
+   "notes": "Sépultures de soldats allemands (dont incorporés de force d'Alsace-Moselle) ; graphies allemandes à essayer (variantes_noms). Formulaire envoyé en POST avec jeton de page : aucune URL de recherche pré-remplie possible, lien vers le formulaire. robots.txt : seules les URL « ?id= » sont exclues."
   },
   {
    "code": "USHMM-HSV",

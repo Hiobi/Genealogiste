@@ -67,7 +67,24 @@ DOSSIER_NOM_AN = ("Archives nationales : dossier de la demande de changement de 
 COMMUNICABILITE_DIVORCE = ("dispositif (décision) librement communicable ; attendus et motifs : 75 ans après le "
                            "jugement, 100 ans si des mineurs sont en cause ou si la vie sexuelle est évoquée, 25 ans "
                            "après le décès des deux parties (justificatifs) ; dérogation possible avant")
-_COTES_AD = frozenset(SERIES.values()) | {POLICE_PASSEPORTS, JUGEMENTS_CIVILS, DOSSIERS_ASE, FONDS_PUPILLES}
+# Sépultures (#354). Provenance des affirmations (relevé du 2026-12-07) : AD de la Côte-d'Or, fiche « Retrouver un acte
+# de concession funéraire de 1790 à nos jours » (2025) : la recherche commence en mairie (les communes conservent ces
+# documents), puis archives communales déposées (E-dépôt, actes les plus anciens, début du XIXe siècle), série 2 O
+# (administration communale, XIXe siècle-1940) et, à défaut de l'acte, sa trace à l'enregistrement (3 Q, actes civils
+# publics) ; l'acquéreur est le défunt, son conjoint ou un parent, l'achat souvent consécutif au décès, parfois
+# antérieur de plusieurs années. Mémoire des hommes, page « Sépultures de guerre » : environ 700 000 noms, guerre de
+# 1870-1871 incluse, fiches d'origine souvent incomplètes ou fautives. Les cotes de la fiche sont propres au service :
+# seuls les fonds et séries sont repris. Classification d'une tombe : docs/gedcom-extensions.md.
+CONCESSIONS_CIMETIERE = ("mairie de la commune d'abord (service des cimetières : registres d'inhumation, actes de "
+                         "concession) ; aux archives départementales : archives communales déposées (E-dépôt), "
+                         "série O (administration communale) et, à défaut de l'acte, sa trace à l'enregistrement "
+                         "(3 Q, actes civils publics) ; classement propre à chaque service")
+CONFLITS_SEPULTURES_GUERRE = ((1870, 1871), (1914, 1921), (1939, 1945))
+AVERT_TOMBE = ("Source dérivée, information secondaire : la gravure est souvent postérieure au décès et son auteur "
+               "inconnu. Elle ne confirme pas seule une date ; un nom gravé sans date de décès peut être celui d'un "
+               "conjoint survivant (aucune recherche externe sur une personne présumée vivante).")
+_COTES_AD = frozenset(SERIES.values()) | {POLICE_PASSEPORTS, JUGEMENTS_CIVILS, DOSSIERS_ASE, FONDS_PUPILLES,
+                                          CONCESSIONS_CIMETIERE}
 
 
 def lieu_texte(lieu: Any) -> str:
@@ -475,6 +492,7 @@ def _hints(fact: str, when: str = "", where: str = "") -> list[dict]:
         if y and 1914 <= y <= 1921:
             add("Mémoire des hommes (Morts pour la France)", "SGA / Mémoire des hommes", "décès militaires 14-18", "en ligne")
         add("Transcription de décès / jugement déclaratif", SERIES["justice"], "décès hors commune ou disparu")
+        _pistes_sepulture(y, lieu, add)
     elif fact in ("MARR", "MARB", "MARC", "ENGA"):
         if civil:
             add(f"Acte de mariage{lieu}", SERIES["etat_civil"],
@@ -501,6 +519,25 @@ def _hints(fact: str, when: str = "", where: str = "") -> list[dict]:
         add("Actes d'état civil liés", SERIES["etat_civil"], "corroboration")
         add("Actes notariés", SERIES["notaires"], "biens, famille")
     return out
+
+
+def _pistes_sepulture(y: int | None, lieu: str, add) -> None:
+    """Décès ou inhumation (#354) : registre d'inhumation et acte de concession, sépultures de guerre, tombe. En
+    fin de liste : ces pistes orientent vers l'acte de décès, elles ne le remplacent pas."""
+    if y is None or y >= 1800:
+        add(f"Registre d'inhumation et acte de concession du cimetière{lieu}", CONCESSIONS_CIMETIERE,
+            "date d'inhumation et emplacement ; l'acte de concession nomme l'acquéreur (le défunt, son conjoint ou "
+            "un parent : piste de parenté), sa durée et parfois l'emplacement ; achat souvent consécutif au décès, "
+            "parfois antérieur de plusieurs années")
+    if y is not None and any(debut <= y <= fin for debut, fin in CONFLITS_SEPULTURES_GUERRE):
+        add("Sépultures de guerre (Mémoire des hommes)", "ministère des Armées / Mémoire des hommes, base « Sépultures "
+            "de guerre »", "militaire ou victime de guerre : lieu d'inhumation (nécropole nationale, carré militaire "
+            "communal, cimetière militaire à l'étranger) ; fiches souvent incomplètes ou fautives d'après le site",
+            "en ligne (liens_recherche)")
+    add(f"Tombe et relevé du cimetière{lieu}", "cimetière de la commune de décès ou d'inhumation ; photos et relevés "
+        "en ligne : liens_recherche (sepultures), sources_catalogue(type=\"cimetieres_monuments\")",
+        "dates gravées et regroupement familial (conjoint, enfants, nom d'épouse) : piste vers l'acte de décès et "
+        "vers la commune où le chercher", avertissement=AVERT_TOMBE)
 
 
 def _pistes_divorce(y: int | None, add) -> None:

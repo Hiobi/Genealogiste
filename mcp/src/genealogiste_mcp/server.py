@@ -1022,7 +1022,9 @@ def liens_recherche(nom: str, prenom: str = "", ne_vers: str = "", lieu: str = "
     (sources dérivées : remonter à l'acte). Base de noms FranceArchives (recensements 1836-1936, matricules
     1867-1925 ; index dérivé) et annuaire des archives municipales pour un lieu en France. Lieu en Belgique :
     moteurs AGATHA des Archives de l'État (sources généalogiques par commune, analyses d'actes nominatives,
-    inventaires), sans lien d'AD française."""
+    inventaires), sans lien d'AD française. sepultures : sites de tombes, cimetières et sépultures de guerre,
+    pour une personne décédée seulement (decede_vers, ou naissance d'au moins 100 ans ; sinon sepultures_omises) ;
+    une tombe est une piste (source dérivée) : remonter à l'acte de décès."""
     return liens.search_links(nom, prenom, ne_vers, lieu, decede_vers)
 
 
@@ -1550,7 +1552,9 @@ def prochaine_source(fait: str, date_fait: str = "", lieu: str = "") -> list[dic
     côté étranger intitulés génériques sans cote, avertissement quand l'existence du fonds n'est pas vérifiée.
     Lieu en Belgique : pistes des Archives de l'État (état civil dès 1796, registres paroissiaux avant, tables
     décennales et index, registres de population, analyses d'actes), sans cote. DIV, DIVF, ADOP et CHANGEMENT_NOM :
-    archives judiciaires (jugement, transcription ou mention, dossiers d'adoption, décret de changement de nom)."""
+    archives judiciaires (jugement, transcription ou mention, dossiers d'adoption, décret de changement de nom).
+    DEAT, BURI : en fin de liste, registre d'inhumation et acte de concession (mairie), sépultures de guerre,
+    tombe et relevé de cimetière (piste, ne confirme pas seule une date)."""
     return next_source_hint(fait.upper(), date_fait, lieu)
 
 
