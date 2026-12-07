@@ -586,9 +586,12 @@ def gallica_pagination(ark: str) -> dict:
 
 @mcp.tool()
 def gallica_notice(ark: str) -> dict:
-    """Notice d'un document Gallica (service OAIRecord) : titre, date, éditeur, lieu d'édition, fonds de
-    conservation, provenance, droits, qualité de l'OCR, ARK du périodique (ark_periodique) et mention de source
-    à citer. Champ absent de la notice : vide ou null, jamais complété."""
+    """Notice d'un document Gallica (service OAIRecord) : titre, date, numéro du fascicule, éditeur, lieu
+    d'édition, institution de conservation et cote (conservation : dc:source tel quel, pas toujours la BnF),
+    provenance, droits, qualité de l'OCR, ARK du périodique (ark_periodique) et mention de source à citer. Champ
+    absent de la notice : vide ou null, jamais complété. Si OAIRecord est bloqué ou injoignable, repli sur
+    l'entrepôt OAI-PMH officiel de la BnF (oai.bnf.fr) : service = « oairecord » ou « oai-pmh » dit la source ;
+    l'OAI-PMH ne donne ni qualité de l'OCR ni mode d'indexation (null)."""
     return gallica.notice(app().sctx, ark)
 
 

@@ -20,7 +20,8 @@ Résultats : ``Reference`` (``nature: primaire``, ``type_document: presse``) ins
 consultées (preuve : corps 2xx contenant l'ARK), avec l'extrait OCR éventuel (``ocr: true`` et la mention
 « lecture OCR non vérifiée »). Citation (#430) : la référence d'un résultat Gallica porte ce que les réponses
 donnent, et rien d'autre : ``vue`` (ContentSearch), page imprimée (``page_imprimee`` du service Pagination, rendue
-par le client Gallica ; ``null`` si inconnue), institution de conservation (``dc:source`` de la notice SRU, telle quelle), date de
+par le client Gallica ; ``null`` si inconnue), institution de conservation (``dc:source`` de la notice SRU, telle quelle), numéro du fascicule (mention N de
+``dc:description``, « 1918/03/20 (N142). » ; vide sinon), date de
 consultation ; le reste est cité « [Non renseigné : …] ». L'import d'une URL collée par l'utilisateur (RetroNews,
 Gallica, autre) est dans ``import_presse.py`` : aucune requête. Liens de consultation : forme vérifiée par une requête réelle (manifestes de
 ``tests/fixtures/contexte/reponses/``), sinon page d'accueil du service.
@@ -195,6 +196,30 @@ def _institutions_sru(xml_text: str) -> dict[str, str]:
     return out
 
 
+def _numeros_sru(xml_text: str) -> dict[str, str]:
+    """Numéro de chaque fascicule d'après sa notice SRU, par ARK : mention N de ``dc:description``
+    (« 1918/03/20 (N142). », lue par ``gallica.numero_fascicule``). Notice sans cette mention : absente du
+    résultat, le numéro n'est jamais déduit de la date."""
+    out: dict[str, str] = {}
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return out
+    for rec in root.iterfind(".//srw:record", gallica.NS):
+        dc = rec.find(".//oai_dc:dc", gallica.NS)
+        if dc is None:
+            continue
+        ident = next((e.text for e in dc.findall("dc:identifier", gallica.NS) if e.text and "ark:/12148" in e.text), "")
+        numero, _ = gallica.numero_fascicule([e.text for e in dc.findall("dc:description", gallica.NS) if e.text])
+        if not ident or not numero:
+            continue
+        try:
+            out[gallica.ark_id(ident)] = numero
+        except ValueError:
+            continue
+    return out
+
+
 def _page_imprimee(*sources: dict) -> str:
     """Page imprimée rendue par le client Gallica (clé ``page_imprimee``), premier porteur qui la donne ; vide
     sinon : la vue fN n'est jamais prise pour la page."""
@@ -205,14 +230,14 @@ def _page_imprimee(*sources: dict) -> str:
     return ""
 
 
-def _reference_gallica(rec: dict, requete: str, institution: str = "") -> Reference | None:
+def _reference_gallica(rec: dict, requete: str, institution: str = "", numero: str = "") -> Reference | None:
     if not rec.get("id_externe"):
         return None
     iso, annee = _date_iso(rec.get("date", ""))
     try:
         return Reference(identifiant=Identifiant("ark", f"ark:/12148/{rec['id_externe']}"), nature="primaire",
                          publication=rec.get("titre", ""), type_document="presse", annee=annee, date=iso,
-                         pages=_page_imprimee(rec), institution=institution or str(rec.get("institution") or ""),
+                         pages=_page_imprimee(rec), numero=numero, institution=institution or str(rec.get("institution") or ""),
                          lu="notice_seule", service="GALLICA", requete=requete,
                          consulte_le=date.today().isoformat())
     except ReferenceInvalide:
@@ -259,8 +284,10 @@ def _gallica(ctx: SourceContext, registre: RegistreReferences, texte: str, lieu:
     resultats: list[dict] = []
     extraits_possibles = True
     institutions = _institutions_sru(xml_text)
+    numeros = _numeros_sru(xml_text)
     for rec in records:
-        ref = _reference_gallica(rec, requete, institutions.get(rec.get("id_externe") or "", ""))
+        ark = rec.get("id_externe") or ""
+        ref = _reference_gallica(rec, requete, institutions.get(ark, ""), numeros.get(ark, ""))
         if ref is None:
             continue
         passage: dict = {"ocr": False, "extrait": "", "vue": None, "page_imprimee": None, "url": rec.get("url", "")}

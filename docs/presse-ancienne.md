@@ -23,7 +23,7 @@ de 1 s pour `gallica.bnf.fr`, cache, coupe-circuit anti-robot, plafond journalie
 | `gallica_recherche_document(ark, texte)` | ContentSearch, puis Pagination | Vues contenant le texte : `vue` (fN), `page_imprimee`, extrait OCR, URL de la vue et de l'image |
 | `gallica_fascicules(ark, annee)` | Issues | Années de parution d'un périodique, ou fascicules d'une année (ARK, date, précision) |
 | `gallica_pagination(ark)` | Pagination | Pour chaque vue : `page_imprimee`, type de pagination, légende ; nombre de vues, cote numérique |
-| `gallica_notice(ark)` | OAIRecord | Titre, date, éditeur, lieu d'édition, fonds de conservation, provenance, droits, qualité de l'OCR, `ark_periodique`, `mention_source` |
+| `gallica_notice(ark)` | OAIRecord ; en repli, entrepôt OAI-PMH de la BnF (`oai.bnf.fr`) | Titre, date, `numero` du fascicule, éditeur, lieu d'édition, `conservation` (institution et cote), provenance, droits, qualité de l'OCR, `ark_periodique`, `mention_source` ; `service` (`oairecord` ou `oai-pmh`) |
 | `gallica_texte(ark, page)` | texteBrut | Texte OCR d'un document ou d'une vue |
 | `gallica_alto(ark, page)` | RequestDigitalElement (ALTO) | Lignes OCR avec position et confiance |
 | `gallica_iiif(ark, page, region, taille)` | aucune requête | URL IIIF (manifeste, image, `info.json`) |
@@ -77,11 +77,77 @@ original. Les deux diffèrent dès qu'il y a une couverture, un supplément ou u
 
 1. `gallica_recherche` (patronyme, lieu, période, `type_doc="presse"`) : fascicules candidats.
 2. `gallica_recherche_document(ark, patronyme)` : vue, page imprimée, extrait OCR.
-3. `gallica_notice(ark)` : titre du périodique, date du fascicule, lieu d'édition, fonds de conservation ;
-   `ark_periodique` pour `gallica_fascicules(ark_periodique, annee)` (numéros voisins).
+3. `gallica_notice(ark)` : titre du périodique, date et numéro du fascicule, lieu d'édition, institution de
+   conservation ; `ark_periodique` pour `gallica_fascicules(ark_periodique, annee)` (numéros voisins).
 4. `gallica_texte` / `gallica_alto` : OCR de la vue ; `gallica_iiif` : image.
 5. `ark_resoudre` puis `piece_archiver` avec l'ARK de la vue (`ark:/12148/bpt6k…/fN`) : identifiant pérenne et
    pièce archivée. Jamais une URL de recherche ou de session comme identifiant.
+
+### Notice : ce que les réponses réelles établissent
+
+L'analyseur de notice (`_notice_dc`, commun à OAIRecord et à l'OAI-PMH) est écrit d'après cinq réponses réelles
+de l'entrepôt OAI-PMH enregistrées le 2026-12-07 (`mcp/tests/fixtures/gallica-oai/`, `MANIFESTE.json` : URL, date,
+code HTTP, « réponse réelle ») : trois fascicules de périodiques, une monographie, une notice inconnue. Elles
+tranchent les questions laissées ouvertes par la forme documentée :
+
+| Question | Constat sur les réponses réelles | Dans `gallica_notice` |
+|---|---|---|
+| Forme de `dc:publisher` | « Garnier frères (Paris) » (monographie) ; « [s.n.] » seul, ou « [s.n.] (Paris) » (presse) ; plusieurs `dc:publisher` possibles, lieu parfois écrit « (A Niort) » | `editeur` : tel quel (« [s.n.] » = sans nom, jamais remplacé) ; `lieu_edition` : ce qui est entre parenthèses à la fin, tel quel ; `null` sans parenthèses |
+| « Notice d'ensemble » dans `dc:relation` | **Absente pour la presse.** Le périodique est donné par une relation `http://gallica.bnf.fr/ark:/12148/cb…/date`, à côté de « Notice du catalogue : … ». « Notice d'ensemble » existe pour une monographie en plusieurs volumes et désigne l'ensemble des volumes | `ark_periodique` : relation `…/cb…/date` ; à défaut « Notice d'ensemble », sauf pour une monographie ; `notice_ensemble` rend l'ARK à part |
+| Numéro du fascicule | Dans un `dc:description` : « 1918/03/20 (N142). », « 1922/01/01 (A2,N13)-1922/01/31. » (année 2, numéro 13), « 1811 (A1812). » (pas de numéro) ; un autre `dc:description` porte la date en clair (« 20 mars 1918 ») | `numero` : mention N entre parenthèses, telle qu'écrite ; `null` sans mention N, **jamais déduit** ; `numerotation` : la description entière |
+| Institution de conservation | `dc:source` : « Bibliothèque nationale et universitaire de Strasbourg, D12107 », « CIRAD, 2016-120610 », « Médiathèque Jacques-Chirac, Troyes Champagne Métropole » (sans cote) ; « Bibliothèque nationale de France, département Littérature et art, YF-3270 » | `conservation` : `dc:source` tel quel (institution et cote) ; une bibliothèque partenaire n'est jamais remplacée par « BnF » |
+| Nombre de vues | `dc:format` « Nombre total de vues :  674 » (presse) ; description matérielle pour une monographie | `nb_vues` (`null` si absent) ; `format` tel quel |
+| `dc:identifier` | `http://gallica.bnf.fr/ark:/12148/…` (http) | `url` : forme `https://gallica.bnf.fr/ark:/12148/…` construite de l'ARK |
+| Éléments vides | un `<dc:description/>` vide dans chaque notice de fascicule | ignoré |
+
+Les mêmes champs sont lus dans la notice SRU par `presse_recherche` : institution (`dc:source`) et numéro
+(`dc:description`) passent dans la référence et dans la citation (« n° 142 », institution).
+
+Écart avec la forme documentée du lot précédent : le test `test_notice_fascicule_ark_du_periodique_et_champs_absents`
+(données fictives, « Notice d'ensemble » pour un fascicule) reste vrai, mais ne correspond à aucune notice de
+presse relevée ; les notices réelles sont testées dans `tests/test_gallica_oai.py`. La forme de la réponse
+`services/OAIRecord` elle-même (enveloppe `<results>`, `nqamoyen`, `typedoc`) reste « forme documentée » : ce
+service répond 403 depuis le serveur.
+
+### Repli OAI-PMH de gallica_notice
+
+`gallica_notice` interroge d'abord `services/OAIRecord`. S'il échoue pour une raison d'accès (blocage anti-robot,
+coupe-circuit, erreur réseau, 429 ou 5xx), l'outil interroge l'**entrepôt OAI-PMH de la BnF** :
+
+```
+GET http://oai.bnf.fr/oai2/OAIHandler?verb=GetRecord&metadataPrefix=oai_dc
+    &identifier=oai:bnf.fr:gallica/ark:/12148/<ark>
+```
+
+- **Ce n'est pas un contournement.** L'entrepôt « OAI-NUM » est le canal de moissonnage que la BnF publie pour
+  récupérer les notices Dublin Core de ses documents numérisés
+  ([documentation](https://www.bnf.fr/fr/recuperer-des-notices-descriptives-de-documents-numerises-en-dublin-core-oai-num)) ;
+  c'est un autre service, sur un autre hôte, sans protection anti-robot. Le blocage de `gallica.bnf.fr` reste
+  rendu tel quel pour tout le reste (recherche, pagination, texte, images) et n'est jamais retenté : après un
+  blocage, le coupe-circuit répond pour `gallica.bnf.fr` sans nouvelle requête.
+- **Source dite dans la réponse** : `service: "oairecord"` ou `"oai-pmh"`. En repli, `repli` donne le motif de
+  l'échec d'OAIRecord et son entrée de journal ; `entrepot` l'adresse interrogée ; `date_reponse` la date de
+  récupération (`responseDate`, que la Licence Ouverte des métadonnées demande de conserver) ; `date_notice` la
+  date de la notice dans l'entrepôt.
+- **Ce que l'OAI-PMH ne donne pas** : `nqamoyen` (`qualite_ocr`), `mode_indexation`, `ocr_indexe` et `provenance`
+  sont `null` (inconnus), listés dans `champs_indisponibles`. `typedoc` vient du `setSpec`
+  (`periodiques:fascicules`, `monographies`).
+- **Journal** : une entrée par requête, y compris l'échec du premier service (`oairecord` : `bloque_antirobot` ou
+  `erreur` ; `oai-pmh` : `positif`, `negatif` ou `erreur`). Notice inconnue de l'entrepôt (`idDoesNotExist`,
+  HTTP 200) : recherche négative. Si le repli échoue aussi, la réponse est celle du premier service (statut
+  `bloque_antirobot`, tâche manuelle) complétée de `repli.motif`.
+- **Pas de repli** quand OAIRecord a répondu : 400, 404 (document non indexé), réponse illisible ; ni sur un
+  refus du plugin (budget d'enquête, plafond journalier).
+- **HTTP en clair, choix documenté.** Relevé du 2026-12-07 : `http://oai.bnf.fr/oai2/OAIHandler` répond 200 ; en
+  HTTPS, aucune réponse (délai dépassé, 30 s) ; `verb=Identify` déclare `baseURL =
+  http://oai.bnf.fr/oai2/OAIHandler`. Essayer HTTPS d'abord coûterait 30 s à chaque appel : le plugin interroge
+  donc directement l'adresse HTTP déclarée par l'entrepôt. Ce sont des métadonnées publiques en lecture seule ;
+  la requête ne porte que l'ARK du document, aucune donnée de personne ni secret. Sans chiffrement, la réponse
+  n'est pas authentifiée : une notice se confirme sur la page Gallica du document avant d'être citée. Dès que
+  le serveur répond en HTTPS, passer la constante `OAI_PMH` de `sources/gallica.py` en `https`.
+- **Débit** : aucune limite publiée ; 2 s entre deux requêtes vers `oai.bnf.fr` ([securite.md](securite.md)),
+  une requête `GetRecord` par notice, cache de 90 jours. Aucun moissonnage (`ListRecords`, `ListIdentifiers`)
+  n'est fait par le plugin.
 
 ### API relevées
 
@@ -101,7 +167,7 @@ Documentation officielle lue le 2026-12-07 sur `api.bnf.fr` (HTTP 200).
 | Vignettes | `https://gallica.bnf.fr/ark:/12148/<ark>[/fN].thumbnail`, `.lowres`, `.medres`, `.highres` | — | image | 128 × 192 à 1024 × 1536 px | idem ; le plugin passe par IIIF |
 | IIIF Image | `https://gallica.bnf.fr/iiif/ark:/12148/<ark>/fN/<région>/<taille>/<rotation>/native.jpg`, `…/fN/info.json` | syntaxe IIIF Image | image, JSON | — (version 2 de l'API) | [API IIIF](https://api.bnf.fr/fr/api-iiif-de-recuperation-des-images-de-gallica) |
 | IIIF Presentation | `https://gallica.bnf.fr/iiif/ark:/12148/<ark>/manifest.json` | — | manifeste JSON | — | idem |
-| OAI-PMH (OAI-NUM) | `https://oai.bnf.fr/oai2/OAIHandler` | verbes OAI-PMH | notices Dublin Core | — | [OAI-NUM](https://www.bnf.fr/fr/recuperer-des-notices-descriptives-de-documents-numerises-en-dublin-core-oai-num) ; non utilisé par le plugin |
+| OAI-PMH (OAI-NUM) | `http://oai.bnf.fr/oai2/OAIHandler` (HTTP en clair : pas de réponse en HTTPS) | verbes OAI-PMH ; `GetRecord` : `metadataPrefix` (`oai_dc`, `didl`, `tel_ap`), `identifier` = `oai:bnf.fr:gallica/ark:/12148/<ark>` | XML `<OAI-PMH>` : `responseDate`, `<record>` (`header` : `datestamp`, `setSpec` ; `metadata` : `oai_dc:dc`), ou `<error code="idDoesNotExist">` (HTTP 200) | aucune limite publiée ; `ListIdentifiers` : 100 identifiants par page (`resumptionToken`) | [OAI-NUM](https://www.bnf.fr/fr/recuperer-des-notices-descriptives-de-documents-numerises-en-dublin-core-oai-num) ; repli de `gallica_notice` (`GetRecord` seulement) |
 
 Index CQL utiles : `gallica` (toutes les informations : notice, texte, table), `text` (texte OCR seul),
 `dc.title`, `dc.creator`, `dc.publisher`, `dc.type` (`monographie`, `carte`, `image`, `fascicule`, `manuscrit`,
@@ -135,7 +201,7 @@ requêtes, agent utilisateur du projet, sans cookie ni clé.
 | `gallica.bnf.fr/RequestDigitalElement` (ALTO) | 403 | 0,06 s | idem |
 | `gallica.bnf.fr/iiif/…/manifest.json` | 403 | 0,06 s | idem |
 | `gallica.bnf.fr/iiif/…/fN/info.json` | 403 | 0,06 s | idem |
-| `oai.bnf.fr/oai2/OAIHandler?verb=Identify` | — | 20 s | aucune réponse (délai dépassé) |
+| `https://oai.bnf.fr/oai2/OAIHandler?verb=Identify` (HTTPS) | — | 20 s | aucune réponse (délai dépassé) ; en HTTP : 200, voir ci-dessous |
 | `catalogue.bnf.fr/api/SRU` | 200 | 0,21 s | XML (catalogue général, déjà utilisé par `contexte_bibliographie`) |
 | `api.bnf.fr` (documentation) | 200 | 0,55 s | HTML |
 
@@ -143,6 +209,20 @@ Tout `gallica.bnf.fr` est refusé à l'adresse du serveur, `robots.txt` compris 
 (page « Sorry, you have been blocked », `server: cloudflare`), pas un défi à résoudre, et il ne dépend ni du
 service ni de l'agent utilisateur. Constats antérieurs identiques : 2026-11-17 (manifeste IIIF), 2026-11-21 et
 2026-11-23 (SRU). Le relevé depuis un poste résidentiel reste à faire (`make capture-gallica`, ci-dessous).
+
+Entrepôt OAI-PMH, relevé du 2026-12-07 à 21:00 UTC depuis le même serveur : six requêtes GET en lecture seule,
+3 s entre deux requêtes, agent utilisateur `Genealogiste/<version> (+https://github.com/Hiobi/Genealogiste)`,
+sans cookie ni clé.
+
+| Point d'accès | HTTP | Délai | Constat |
+|---|---|---|---|
+| `http://oai.bnf.fr/oai2/OAIHandler?verb=GetRecord&metadataPrefix=oai_dc&identifier=…` (quatre notices) | 200 | 0,03 s | XML `text/xml;charset=UTF-8`, `Server: Apache`, notice Dublin Core |
+| idem, identifiant inexistant | 200 | 0,03 s | `<error code="idDoesNotExist">` |
+| `http://oai.bnf.fr/oai2/OAIHandler?verb=ListIdentifiers&set=gallica:typedoc:periodiques:fascicules&from=2026-11-01` | 200 | 27 s | 100 identifiants, `resumptionToken` (liste complète : 1 028 614) ; verbe lent, non utilisé par le plugin |
+| `https://oai.bnf.fr/oai2/OAIHandler` (HTTPS) | — | 30 s | aucune réponse (délai dépassé), constat du même jour |
+
+L'entrepôt OAI-PMH est donc le seul point d'accès aux notices de Gallica joignable depuis le serveur : il sert
+de repli à `gallica_notice` (ci-dessus). Recherche, pagination, texte et images restent bloqués.
 
 Conséquences dans le plugin, sans contournement :
 
@@ -178,6 +258,15 @@ service, à corriger dans l'analyseur.
 
 Reste après la capture : lever l'exception `GALLICA` de `tests/test_contexte_reponses.py` (« aucun analyseur
 sans réponse réelle enregistrée ») et mettre à jour le référentiel de contexte.
+
+Les réponses **réelles** de l'entrepôt OAI-PMH sont à part, dans `mcp/tests/fixtures/gallica-oai/` (cinq
+`GetRecord` du 2026-12-07, corps non modifiés ; `MANIFESTE.json` : URL, date, code HTTP, type, empreinte,
+« réponse réelle »), testées par `tests/test_gallica_oai.py`. Elles ne sont ni dans `fixtures/gallica/`, que
+`make capture-gallica` rejoue sur `gallica.bnf.fr`, ni dans `fixtures/contexte/reponses/GALLICA/` : l'exception
+ci-dessus porte sur le SRU et ContentSearch, qui n'ont toujours aucune réponse réelle.
+
+`Toc` (table des matières) n'est pas implémenté : bloqué comme le reste de `gallica.bnf.fr`, et peu utile à
+la recherche d'un patronyme dans un fascicule de presse.
 
 ### Conditions d'utilisation
 

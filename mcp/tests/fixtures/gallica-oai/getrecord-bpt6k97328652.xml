@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?><OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/ http://www.openarchives.org/OAI/2.0/OAI-PMH.xsd"><responseDate>2026-12-07T21:00:44Z</responseDate><request verb="GetRecord" metadataPrefix="oai_dc" identifier="oai:bnf.fr:gallica/ark:/12148/bpt6k97328652">http://oai.bnf.fr/oai2/OAIHandler</request><GetRecord><record><header><identifier>oai:bnf.fr:gallica/ark:/12148/bpt6k97328652</identifier><datestamp>2026-11-04</datestamp><setSpec>gallica:theme:3:33</setSpec><setSpec>gallica:typedoc:periodiques:fascicules</setSpec></header><metadata><oai_dc:dc xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/oai_dc/ http://www.openarchives.org/OAI/2.0/oai_dc.xsd">
+<dc:identifier>http://gallica.bnf.fr/ark:/12148/bpt6k97328652</dc:identifier>
+<dc:date>1922-01-01</dc:date>
+<dc:description>01 janvier 1922</dc:description>
+<dc:description>1922/01/01 (A2,N13)-1922/01/31.</dc:description>
+<dc:description/>
+<dc:title>Bulletin mensuel de l'Agence économique de l'Afrique occidentale française</dc:title>
+<dc:creator>Agence économique de l'Afrique occidentale francaise. Auteur du texte / Autrice du texte</dc:creator>
+<dc:publisher>[s.n.] (Paris)</dc:publisher>
+<dc:type xml:lang="fre">texte</dc:type>
+<dc:type xml:lang="eng">text</dc:type>
+<dc:type xml:lang="fre">publication en série imprimée</dc:type>
+<dc:type xml:lang="eng">printed serial</dc:type>
+<dc:language>fre</dc:language>
+<dc:relation>Notice du catalogue : http://catalogue.bnf.fr/ark:/12148/cb327181170</dc:relation>
+<dc:source>CIRAD, 2016-120610</dc:source>
+<dc:rights xml:lang="fre">domaine public</dc:rights>
+<dc:rights xml:lang="eng">public domain</dc:rights>
+<dc:relation>http://gallica.bnf.fr/ark:/12148/cb327181170/date</dc:relation>
+<dc:description>Appartient à l’ensemble documentaire : GCGen1</dc:description>
+<dc:description>Appartient à l’ensemble documentaire : GCFrafr9</dc:description>
+<dc:description>Appartient à l’ensemble documentaire : NmBA001</dc:description>
+</oai_dc:dc>
+</metadata></record></GetRecord></OAI-PMH>
