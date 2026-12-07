@@ -1914,6 +1914,10 @@ def arbre_appliquer(jeton: str) -> dict:
             res["enquete_signets"] = a.enquetes.trace_signets(trace["enquete"], trace["poses"], trace["retires"])
         except EnqueteError as exc:  # enquête supprimée à la main : les signets restent écrits et journalisés
             res["enquete_signets"] = {"erreur": str(exc)}
+    if "erreur" not in res:  # import Gramps appliqué : la zone d'attente appartient à l'arbre, son suivi part
+        from .gramps.lecture_xml import zone_adoptee
+
+        zone_adoptee(a.config.data_dir, jeton)
     if "erreur" not in res and (entree := a.file.par_jeton(jeton)):  # reprise d'une proposition de la file
         ref = {k: res[k] for k in ("commit", "transaction") if res.get(k)}
         a.file.maj(entree["id"], fp.APPLIQUEE, f"appliquée (jeton {jeton})", **ref)
@@ -1953,8 +1957,41 @@ def arbre_statut_transaction(jeton: str) -> dict:
 
 @mcp.tool()
 def arbre_annuler_proposition(jeton: str) -> dict:
-    """Abandonne une proposition en attente."""
-    return {"annulee": app().backend.cancel(jeton)}
+    """Abandonne une proposition en attente. Proposition d'import d'un paquet .gpkg : sa zone d'attente (médias
+    extraits, jamais rangés) est retirée avec elle, sauf si l'arbre ou la file de propositions y renvoie."""
+    a = app()
+    out: dict = {"annulee": a.backend.cancel(jeton)}
+    if out["annulee"]:
+        out.update(_retirer_zone_import(jeton))
+    return out
+
+
+def _retirer_zone_import(jeton: str) -> dict:
+    """Zone d'attente de la proposition d'import ``jeton`` (annulée, donc jamais appliquée) : supprimée seulement si
+    ni l'arbre courant ni une entrée de la file de propositions ne cite son chemin ; sinon gardée et signalée."""
+    from .gramps import lecture_xml
+
+    a = app()
+    if (sz := lecture_xml.zone_du_jeton(a.config.data_dir, jeton)) is None:
+        return {}
+    suivi, zone = sz
+    prefixe = zone.relative_to(a.config.data_dir).as_posix()
+    try:
+        cite = prefixe in write_gedcom(a.tree())
+        dossier_file = a.file.dir
+        if not cite and dossier_file.is_dir():
+            cite = any(prefixe in f.read_text(encoding="utf-8", errors="replace") for f in dossier_file.glob("*.json"))
+    except Exception as exc:  # noqa: BLE001 — dans le doute, rien n'est supprimé
+        return {"zone_attente_conservee": str(zone), "motif": f"vérification impossible ({exc})"}
+    if cite:
+        return {"zone_attente_conservee": str(zone),
+                "motif": "l'arbre ou une proposition de la file renvoie encore à cette zone"}
+    try:
+        retiree = lecture_xml.retirer_zone(a.config.data_dir, suivi, zone)
+    except OSError as exc:
+        return {"zone_attente_conservee": str(zone), "motif": f"suppression impossible ({exc})"}
+    return {"zone_attente_retiree": str(zone)} if retiree else {"zone_attente_conservee": str(zone),
+                                                                  "motif": "zone absente ou qui n'est pas un dossier"}
 
 
 @mcp.tool()
@@ -2039,6 +2076,18 @@ def _importer_gramps(p: Path, mode: str) -> dict:
                             f"Gramps {info['version_gramps']}, {info['personnes']} personnes).")
     if "erreur" in prop and zone is not None:
         shutil.rmtree(zone, ignore_errors=True)  # zone neuve créée par cet appel : rien d'autre n'y est
+    elif zone is not None and prop.get("jeton"):
+        lecture_xml.suivre_zone(zone, prop["jeton"])  # retirée si la proposition est annulée (arbre_annuler_proposition)
+    try:
+        en_attente = {t["jeton"] for t in a.backend.pending()}
+    except Exception:  # noqa: BLE001 — signalement seulement : jamais bloquant
+        en_attente = None
+    if en_attente is not None and (orphelines := lecture_xml.zones_abandonnees(a.config.data_dir, en_attente)):
+        info["zones_abandonnees"] = orphelines
+        prop.setdefault("avertissements", []).append(
+            f"{len(orphelines)} zone(s) d'attente d'un import précédent dont la proposition a expiré sans être "
+            "appliquée : voir import.zones_abandonnees (non supprimées ; à retirer à la main si l'import n'est plus "
+            "voulu, docs/gramps.md#médias).")
     ref = info.get("personne_reference") or {}
     if ref.get("suggestion"):
         prop.setdefault("avertissements", []).append(ref["suggestion"])
@@ -2049,7 +2098,10 @@ def _importer_gramps(p: Path, mode: str) -> dict:
     if info.get("non_repris"):
         prop.setdefault("avertissements", []).append(
             "Contenu Gramps non représenté par l'arbre Genealogiste, non importé : voir import.non_repris "
-            "(valeurs en moins par champ Gramps ; docs/gramps.md#import-depuis-gramps-desktop).")
+            "(valeurs en moins par champ Gramps) et import.non_repris_detail (objets du fichier concernés, par "
+            "identifiant Gramps" + (f" ; liste complète : {info['non_repris_detail_complet']}"
+                                    if info.get("non_repris_detail_complet") else "")
+            + ") ; docs/gramps.md#import-depuis-gramps-desktop.")
     return prop
 
 

@@ -9,8 +9,11 @@ Import : **$ARGUMENTS**
   paquet `.gpkg`, format reconnu au contenu ; Gramps XML 1.8.0 et versions inconnues sont refusés. Présenter
   aussi `import.non_repris` (ce que l'arbre ne représente pas : étiquettes, adresses, texte stylé, lieux
   hiérarchiques… non importés ; un type personnalisé en français, « Baptême », « Témoin », « Âge », est repris
-  comme le type standard qu'il désigne) et, pour un `.gpkg`, `import.medias` : fichiers extraits dans une zone
-  d'attente du répertoire de données, jamais rangés sans accord. Après application, proposer de les classer
+  comme le type standard qu'il désigne) et `import.non_repris_detail` : pour chaque champ, les identifiants Gramps
+  des objets du fichier concernés (`exact` : objets qui perdent la valeur ; sinon objets qui portent le champ),
+  20 au plus par champ, liste complète dans le fichier `import.non_repris_detail_complet` si elle est tronquée et, pour un `.gpkg`, `import.medias` : fichiers extraits dans une zone
+  d'attente du répertoire de données, jamais rangés sans accord ; si l'utilisateur renonce, `arbre_annuler_proposition(jeton)`
+  retire cette zone ; signaler `import.zones_abandonnees` (zones d'imports expirés, jamais supprimées d'office). Après application, proposer de les classer
   avec `pieces_proposer(dossier=<zone_attente>, suivre_medias=true)` (docs/gramps.md#import-depuis-gramps-desktop). Rapporter aussi `import.medias.mediapath` (chemin de base du fichier, jamais utilisé) et
   `import.medias.resolution` (médias dont le chemin se résout ou non dans les racines autorisées).
   Si le fichier porte une personne de référence, présenter `import.personne_reference` (identifiant, état par rapport

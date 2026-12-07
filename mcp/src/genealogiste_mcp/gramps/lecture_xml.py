@@ -810,15 +810,45 @@ def _vide(v: Any) -> bool:
                                                   and v.get("modifier") != 6)
 
 
+_CLASSES_CONTENU = ("Tag", "Person", "Family", "Event", "Place", "Citation", "Source", "Repository", "Media", "Note")
+
+
+def _objets_comptes(db: GrampsDb, auto: set[str]):
+    """(classe, objet) dont le contenu est compté : étiquettes et notes générées par Genealogiste exclues."""
+    for cls in _CLASSES_CONTENU:
+        for h, o in db.all(cls).items():
+            if cls == "Tag" and h in auto:
+                continue
+            if cls == "Note" and auto & set(o.get("tag_list") or []):
+                continue
+            yield cls, o
+
+
+def _exclus(db: GrampsDb, auto: set[str]) -> set[str]:
+    """Handles exclus du compte : étiquettes générées (``auto``) et notes qu'elles étiquettent (leurs références
+    ``note_list`` comprises : une note générée que l'import ne reprend pas n'est pas une perte)."""
+    return set(auto) | {h for h, o in db.all("Note").items() if auto & set(o.get("tag_list") or [])}
+
+
 def compter_contenu(db: GrampsDb, auto: set[str] | None = None) -> dict[str, int]:
     """Valeurs non vides par chemin de champ (``Person.address_list.city``), objets par classe ; attributs
     comptés par type (``Person.attribute_list[Profession]``), un libellé reconnu sous son type standard (« Âge » :
-    ``[Age]``, #273) ; étiquettes et notes générées par Genealogiste
+    ``[Age]``, #273), un marqueur géré sous son nom logique (``Sosa-UID`` relu puis réécrit ``Genealogiste-UID`` :
+    ``[Genealogiste-UID]``, il n'est pas perdu) ; étiquettes et notes générées par Genealogiste
     (``auto`` : handles d'étiquettes) exclues. Sert à mesurer ce qu'une conversion ne reprend pas."""
     from collections import Counter
 
-    auto = auto or set()
+    auto = _exclus(db, auto or set())
     n: Counter = Counter()
+    for cls, o in _objets_comptes(db, auto):
+        compter_objet(cls, o, auto, n)
+    return dict(n)
+
+
+def compter_objet(cls: str, o: dict, auto: set[str], n) -> None:
+    """Ajoute au compteur ``n`` le contenu d'un objet (règles de :func:`compter_contenu` ; ``auto`` : handles
+    exclus, voir :func:`_exclus`)."""
+    from ..marqueurs import canon
 
     def visiter(o: Any, chemin: str) -> None:
         if isinstance(o, dict):
@@ -835,10 +865,12 @@ def compter_contenu(db: GrampsDb, auto: set[str] | None = None) -> dict[str, int
                     continue
                 if k == "attribute_list" and isinstance(v, list):
                     for a in v:  # attribut : compté par type, puis ce qu'il porte (valeur, citations, notes)
-                        p = f"{chemin}.{k}[{tcanon(a.get('type'))}]"
+                        p = f"{chemin}.{k}[{canon(tcanon(a.get('type')))}]"
                         n[p] += 1
                         visiter({x: y for x, y in a.items() if x != "type"}, p)
                     continue
+                if k == "note_list" and isinstance(v, list):  # référence à une note générée : hors compte
+                    v = [x for x in v if x not in auto]
                 visiter(v, f"{chemin}.{k}")
         elif isinstance(o, list):
             for x in o:
@@ -850,16 +882,9 @@ def compter_contenu(db: GrampsDb, auto: set[str] | None = None) -> dict[str, int
         elif not _vide(o):
             n[chemin] += 1
 
-    for cls in ("Tag", "Person", "Family", "Event", "Place", "Citation", "Source", "Repository", "Media", "Note"):
-        for h, o in db.all(cls).items():
-            if cls == "Tag" and h in auto:
-                continue
-            if cls == "Note" and auto & set(o.get("tag_list") or []):
-                continue
-            o = {k: ([t for t in v if t not in auto] if k == "tag_list" else v) for k, v in o.items()}
-            n[cls] += 1
-            visiter(o, cls)
-    return dict(n)
+    o = {k: ([t for t in v if t not in auto] if k == "tag_list" else v) for k, v in o.items()}
+    n[cls] += 1
+    visiter(o, cls)
 
 
 def pertes(source: GrampsDb, apres: GrampsDb, meta: gx.Metadonnees | None = None) -> dict[str, int]:
@@ -885,6 +910,150 @@ def pertes(source: GrampsDb, apres: GrampsDb, meta: gx.Metadonnees | None = None
             if v:
                 out[nom] = v
     return out
+
+
+# objets que l'arbre Genealogiste garde sous le même identifiant (gramps_id devenu xref ; étiquette : son nom) : leur
+# perte se mesure objet par objet. Les autres (événements, lieux, citations, notes) reçoivent un identifiant neuf.
+_IDS_STABLES = ("Person", "Family", "Source", "Repository", "Media", "Tag")
+DETAIL_OBJETS_MAX = 20
+
+
+def _ident(cls: str, o: dict) -> str:
+    return str((o.get("name") if cls == "Tag" else o.get("gramps_id")) or o.get("handle") or "?")
+
+
+def detail_pertes(source: GrampsDb, apres: GrampsDb, limite: int | None = DETAIL_OBJETS_MAX) -> list[dict]:
+    """Pour chaque chemin de champ perdu (mêmes règles que :func:`pertes`), les objets du fichier concernés, par leur
+    identifiant dans le fichier (``gramps_id`` après :func:`identifiants_importables`, nom d'une étiquette), pour
+    les retrouver dans Gramps. ``exact`` : objets qui perdent effectivement la valeur (personne, famille, source,
+    dépôt, média, étiquette : comparés objet par objet ; ou chemin perdu en entier) ; sinon les objets qui la
+    portent (événement, lieu, citation, note : identifiant neuf dans l'arbre, perte partielle non attribuable).
+    ``limite`` : identifiants par chemin (``None`` : tous). Ni nom ni valeur : seulement des identifiants."""
+    from collections import Counter
+
+    from .mapping import auto_tags
+
+    auto_s, auto_a = _exclus(source, auto_tags(source)), _exclus(apres, auto_tags(apres))
+    tot_s: Counter = Counter()
+    tot_a: Counter = Counter()
+    objets_s: list[tuple[str, str, Counter]] = []
+    objets_a: dict[tuple[str, str], Counter] = {}
+    for cls, o in _objets_comptes(source, auto_s):
+        c: Counter = Counter()
+        compter_objet(cls, o, auto_s, c)
+        objets_s.append((cls, _ident(cls, o), c))
+        tot_s.update(c)
+    for cls, o in _objets_comptes(apres, auto_a):
+        c = Counter()
+        compter_objet(cls, o, auto_a, c)
+        tot_a.update(c)
+        if cls in _IDS_STABLES:
+            objets_a.setdefault((cls, _ident(cls, o)), Counter()).update(c)
+    perdus = {k: v - tot_a[k] for k, v in tot_s.items() if v > tot_a[k]}
+    concernes: dict[str, set[str]] = {k: set() for k in perdus}
+    for cls, ident, c in objets_s:
+        for chemin, v in c.items():
+            if chemin not in perdus:
+                continue
+            if cls not in _IDS_STABLES or v > objets_a.get((cls, ident), Counter())[chemin]:
+                concernes[chemin].add(ident)
+    formes = sorted(_ident("Event", e) for e in source.all("Event").values()
+                    if not _vide(e.get("date")) and not date_reprise(e["date"]))
+    out = []
+    for chemin in sorted(perdus):
+        cls = chemin.split(".", 1)[0].split("[", 1)[0]
+        out.append(_entree_detail(chemin, perdus[chemin], cls in _IDS_STABLES or not tot_a[chemin],
+                                  sorted(concernes[chemin]), limite))
+    if formes:
+        out.append(_entree_detail("Event.date[forme non reprise]", len(formes), True, formes, limite))
+    return out
+
+
+def _entree_detail(chemin: str, perdues: int, exact: bool, ids: list[str], limite: int | None) -> dict:
+    e: dict = {"champ": chemin, "perdues": perdues, "exact": exact,
+               "objets": ids if limite is None else ids[:limite]}
+    if limite is not None and len(ids) > limite:
+        e["objets_en_plus"] = len(ids) - limite
+    return e
+
+
+def ecrire_detail_complet(detail: list[dict], data_dir: Path, nom: str) -> Path:
+    """Liste complète des pertes (identifiants et chemins seulement) dans ``<données>/imports/gramps/`` : écrite
+    quand la réponse a dû la tronquer. Nom neuf, jamais d'écrasement."""
+    import json
+
+    racine = data_dir / "imports" / "gramps"
+    racine.mkdir(parents=True, exist_ok=True)
+    i = 1
+    while True:
+        p = racine / (f"{nom}-non-repris.json" if i == 1 else f"{nom}-non-repris-{i}.json")
+        try:
+            with p.open("x", encoding="utf-8") as f:
+                json.dump(detail, f, ensure_ascii=False, indent=1)
+            return p
+        except FileExistsError:
+            i += 1
+
+
+# ============================================================================ zones d'attente des paquets .gpkg
+
+# Chaque zone extraite pour une proposition d'import est suivie par un fichier voisin « <zone>.jeton » (le jeton de
+# la proposition) : retiré quand la proposition est appliquée (la zone appartient alors à l'arbre) ; la zone d'une
+# proposition annulée par arbre_annuler_proposition est retirée avec lui ; celle d'une proposition expirée est
+# seulement signalée (jamais supprimée sans demande).
+_SUFFIXE_SUIVI = ".jeton"
+
+
+def _racine_zones(data_dir: Path) -> Path:
+    return data_dir / "imports" / "gramps"
+
+
+def suivre_zone(zone: Path, jeton: str) -> None:
+    (zone.parent / f"{zone.name}{_SUFFIXE_SUIVI}").write_text(jeton, encoding="utf-8")
+
+
+def _suivis(data_dir: Path) -> list[tuple[Path, Path, str]]:
+    """(fichier de suivi, zone, jeton) des zones suivies ; une zone absente ou qui n'est pas un dossier réel (lien
+    symbolique) n'est jamais rendue."""
+    racine = _racine_zones(data_dir)
+    if not racine.is_dir():
+        return []
+    out = []
+    for suivi in sorted(racine.glob(f"*{_SUFFIXE_SUIVI}")):
+        zone = racine / suivi.name[: -len(_SUFFIXE_SUIVI)]
+        try:
+            jeton = suivi.read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+        out.append((suivi, zone, jeton))
+    return out
+
+
+def zone_du_jeton(data_dir: Path, jeton: str) -> tuple[Path, Path] | None:
+    """(fichier de suivi, zone) de la proposition d'import ``jeton``, ou ``None``."""
+    return next(((s, z) for s, z, j in _suivis(data_dir) if j == jeton and jeton), None)
+
+
+def zone_adoptee(data_dir: Path, jeton: str) -> None:
+    """Proposition appliquée : la zone appartient désormais à l'arbre (ses médias y pointent) ; seul le suivi part."""
+    if (sz := zone_du_jeton(data_dir, jeton)) is not None:
+        sz[0].unlink(missing_ok=True)
+
+
+def zones_abandonnees(data_dir: Path, en_attente: set[str]) -> list[str]:
+    """Zones suivies dont la proposition n'est plus en attente sans avoir été appliquée (expirée) : signalées."""
+    return [str(z) for _, z, j in _suivis(data_dir) if j not in en_attente and z.is_dir() and not z.is_symlink()]
+
+
+def retirer_zone(data_dir: Path, suivi: Path, zone: Path) -> bool:
+    """Supprime une zone d'attente et son suivi, si la zone est un vrai dossier directement sous la racine des
+    zones (aucun lien symbolique suivi)."""
+    racine = _racine_zones(data_dir).resolve()
+    if zone.is_symlink() or not zone.is_dir() or zone.resolve().parent != racine:
+        return False
+    shutil.rmtree(zone)
+    suivi.unlink(missing_ok=True)
+    return True
 
 
 # ============================================================================ import dans Genealogiste
@@ -1054,7 +1223,15 @@ def importer(chemin: Path, data_dir: Path, horodatage: str, racine_sosa: str = "
                 [f"… {len(reattribues) - 50} autre(s)"] if len(reattribues) > 50 else [])
         tree = gramps_to_tree(db)[0]
         relu = read_gedcom(write_gedcom(tree))[0]  # ce qui sera réellement écrit (arbre.ged ou Gramps Web)
-        info["non_repris"] = pertes(db, tree_to_gramps(relu, generated=False), lecture.meta)
+        apres = tree_to_gramps(relu, generated=False)
+        info["non_repris"] = pertes(db, apres, lecture.meta)
+        if info["non_repris"]:
+            complet = detail_pertes(db, apres, None)
+            info["non_repris_detail"] = [_entree_detail(e["champ"], e["perdues"], e["exact"], e["objets"],
+                                                        DETAIL_OBJETS_MAX) for e in complet]
+            if any("objets_en_plus" in e for e in info["non_repris_detail"]):
+                info["non_repris_detail_complet"] = str(ecrire_detail_complet(complet, data_dir,
+                                                                             f"{base[:60]}-{horodatage}"))
     except BaseException:
         if lecture.zone is not None:
             shutil.rmtree(lecture.zone, ignore_errors=True)
