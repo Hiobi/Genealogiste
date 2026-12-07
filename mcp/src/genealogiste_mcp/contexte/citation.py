@@ -4,6 +4,12 @@ Style choisi par GENEALOGISTE_CONTEXTE_STYLE_CITATION (``iso690`` | ``evidence_e
 incomplète est citée avec ses champs connus, suivis de « [Non renseigné : …] » : aucun champ n'est complété de
 mémoire ni remplacé par une valeur conventionnelle (« s. d. », « s. n. »). Une notice dont le texte n'a pas été lu
 porte « [Notice seule, non lu.] ».
+
+Presse (#430) : la citation d'un numéro de presse attend le titre du journal, la date du fascicule, la page
+imprimée (``pages`` ; la vue ``fN`` de la visionneuse est citée à part, « vue N », quand elle est connue), le titre
+de l'article, la date de consultation et l'institution de conservation, en plus de l'identifiant pérenne (ARK,
+sinon URL) toujours présent. Une référence issue de Gallica (``service: GALLICA``) porte la mention exigée par les
+conditions d'utilisation des contenus de Gallica : « Source gallica.bnf.fr / BnF ».
 """
 
 from __future__ import annotations
@@ -14,6 +20,7 @@ STYLES = ("iso690", "evidence_explained")
 MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
         "novembre", "décembre")
 NON_LU = "[Notice seule, non lu.]"
+MENTION_GALLICA = "Source gallica.bnf.fr / BnF"  # conditions d'utilisation des contenus de Gallica
 
 # Champs attendus par type de document : (attribut, libellé du manque)
 _PUBLICATION = {"article": "revue", "chapitre": "ouvrage", "monographie": "éditeur", "these": "université",
@@ -23,11 +30,13 @@ _ATTENDUS = {
     "chapitre": ("auteurs", "titre", "publication", "annee", "pages"),
     "monographie": ("auteurs", "titre", "publication", "lieu_edition", "annee"),
     "these": ("auteurs", "titre", "publication", "annee"),
-    "presse": ("publication", "date"),
+    "presse": ("publication", "date", "pages", "titre", "consulte_le", "institution"),
     "autre": ("titre", "annee"),
 }
 _LIBELLES = {"auteurs": "auteur", "titre": "titre", "lieu_edition": "lieu d'édition", "annee": "année",
              "pages": "pages", "date": "date"}
+_LIBELLES_PRESSE = {"pages": "page imprimée", "titre": "titre de l'article", "consulte_le": "date de consultation",
+                    "institution": "institution de conservation"}
 _IDENTIFIANTS = {"doi": "DOI ", "hal": "HAL ", "handle": "Handle ", "ppn": "PPN ", "lccn": "LCCN ",
                  "europeana": "Europeana ", "ark": "", "url": "Disponible à l'adresse : "}
 
@@ -50,8 +59,18 @@ def champs_manquants(ref: Reference) -> list[str]:
     out = []
     for champ in _ATTENDUS[ref.type_document]:
         if not getattr(ref, champ):
-            out.append(_PUBLICATION[ref.type_document] if champ == "publication" else _LIBELLES[champ])
+            if champ == "publication":
+                out.append(_PUBLICATION[ref.type_document])
+            elif ref.type_document == "presse" and champ in _LIBELLES_PRESSE:
+                out.append(_LIBELLES_PRESSE[champ])
+            else:
+                out.append(_LIBELLES[champ])
     return out
+
+
+def source_gallica(ref: Reference) -> bool:
+    """Vrai pour une référence obtenue de Gallica (``service: GALLICA``) : mention de source obligatoire."""
+    return ref.service.strip().upper() == "GALLICA"
 
 
 def _identifiant(ref: Reference) -> str:
@@ -118,8 +137,11 @@ def _iso690(ref: Reference, it) -> list[str]:
     if t in ("article", "presse"):
         blocs += [ref.titre, it(ref.publication)]
         details = [_quand(ref), f"vol. {ref.volume}" if ref.volume else "",
-                   f"n° {ref.numero}" if ref.numero else "", _pages(ref, False)]
+                   f"n° {ref.numero}" if ref.numero else "", _pages(ref, False),
+                   f"vue {ref.vue}" if ref.vue else ""]
         blocs.append(", ".join(x for x in details if x))
+        if t == "presse":
+            blocs.append(ref.institution)
     elif t == "chapitre":
         blocs += [ref.titre, f"In : {it(ref.publication)}" if ref.publication else "",
                   ", ".join(x for x in (_editeur(ref) if ref.lieu_edition else _quand(ref), _pages(ref, False)) if x)]
@@ -132,6 +154,8 @@ def _iso690(ref: Reference, it) -> list[str]:
     if ref.consulte_le:
         blocs.append(f"[Consulté le {date_fr(ref.consulte_le)}]")
     blocs.append(_identifiant(ref))
+    if source_gallica(ref):
+        blocs.append(MENTION_GALLICA)
     return [_point(b) for b in blocs if b]
 
 
@@ -167,7 +191,8 @@ def _evidence(ref: Reference, it) -> str:
             corps += f" : {ref.pages}"
     elif t == "presse":
         corps = ", ".join(tete + [x for x in (it(ref.publication), _quand(ref),
-                                              f"n° {ref.numero}" if ref.numero else "", _pages(ref, False)) if x])
+                                              f"n° {ref.numero}" if ref.numero else "", _pages(ref, False),
+                                              f"vue {ref.vue}" if ref.vue else "") if x])
     else:
         parenthese = _editeur(ref)
         if t == "these":
@@ -179,7 +204,8 @@ def _evidence(ref: Reference, it) -> str:
             corps += f" ({parenthese})"
         if ref.pages:
             corps += ", " + _pages(ref, t in ("monographie", "these"))
-    morceaux = [corps, _identifiant(ref)]
+    morceaux = [corps, ref.institution if t == "presse" else "", _identifiant(ref),
+                MENTION_GALLICA if source_gallica(ref) else ""]
     if ref.consulte_le:
         morceaux.append(f"consulté le {date_fr(ref.consulte_le)}")
     return " ; ".join(x for x in morceaux if x) + "."

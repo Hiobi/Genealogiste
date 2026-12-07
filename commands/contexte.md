@@ -42,7 +42,8 @@ source n'est pas affiché. Le contexte oriente une recherche, il ne conclut pas.
      source absente du registre).
 5. **Services et tâches manuelles** : `services_en_echec` (service, erreur), `services_ecartes` (service,
    motif : désactivé, clé absente, lien seulement, pays non couvert), `taches_manuelles` (liens de consultation,
-   ce qu'il faut relever ; reprise par `source_collee`, `piece_archiver` ou `media_enregistrer`). Un service bloqué
+   ce qu'il faut relever ; reprise par `presse_importer` pour une page de presse lue par l'utilisateur, `source_collee`,
+   `piece_archiver` ou `media_enregistrer`). Un service bloqué
    ne se relance pas et ne se contourne pas.
 6. **Pistes** : `pistes_contexte` avec les mêmes arguments. Pour chaque piste de `pistes` : `hypothese` telle
    quelle, ses fondements (`fondements.arbre` : faits avec leur statut de preuve et leurs citations ;

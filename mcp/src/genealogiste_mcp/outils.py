@@ -53,6 +53,12 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     "gallica_notice": (RESEAU, COLLECTE),  # API Document : OAIRecord
     "gallica_iiif": (LECTURE, LECTURE),  # construit des URL, sans requête
     "presse_recherche": (RESEAU, COLLECTE),  # Gallica, Europeana (clé en en-tête) ; registre des références consultées
+    # import manuel d'une page de presse (#430) : URL collée analysée hors ligne, AUCUNE requête (RetroNews interdit
+    # les robots). Classe « écriture » : l'inscription au registre des références consultées rend la référence
+    # citable par la rédaction et par contexte_verifier sans qu'aucune réponse HTTP ne la prouve ; l'accord demandé
+    # à chaque appel montre les paramètres à l'utilisateur, qui atteste avoir consulté la page (garde
+    # anti-invention du registre, #321). Refusé en campagne sans surveillance.
+    "presse_importer": (ECRITURE, ECRITURE),
     "ark_resoudre": (RESEAU, COLLECTE),  # requête HEAD, cache
     "archive_image": (RESEAU, COLLECTE),  # téléchargement dans le cache d'images
     "pdf_markdown": (LECTURE, LECTURE),  # fichier local ; écrit seulement dans le cache cache-pdf

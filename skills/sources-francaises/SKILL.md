@@ -154,7 +154,10 @@ service ne s'applique pas à ce fonds : passer par le lien de consultation, un l
   Détail : `docs/contexte-historique.md`, § « Émigration ».
 - **Contexte du lieu et de l'époque** (renvoi, pas une source de l'individu) : `lieu_historique` (commune à une
   date, niveau par niveau ; un niveau « inconnu » ne se complète pas de mémoire), `presse_recherche` (presse
-  ancienne, OCR à vérifier sur l'image), `contexte_bibliographie` (littérature citée), `contexte_local` et
+  ancienne, OCR à vérifier sur l'image), `presse_importer` (page de presse lue par l'utilisateur sur RetroNews,
+  Gallica ou ailleurs : il colle l'adresse et ce qu'il a relevé ; aucune requête, RetroNews n'est jamais
+  interrogé ; citation à sept éléments, « [Non renseigné : …] » pour ce qui manque, extrait marqué
+  « transcription utilisateur, non vérifiée », mention « Source gallica.bnf.fr / BnF » pour Gallica), `contexte_bibliographie` (littérature citée), `contexte_local` et
   `pistes_contexte` (éléments et pistes d'une personne) ; commande `/genealogiste:contexte`. Méthode :
   `methodologie-gps`, § « Contexte historique » ; détail : `docs/contexte-historique.md`.
 

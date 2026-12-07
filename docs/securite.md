@@ -52,7 +52,7 @@ de Claude Code (#153).
 | Lecture | aucune écriture hors du cache et du journal internes | sans confirmation | `arbre_*` en lecture, `gramps_grouper_noms`, `archives_service`, `sources_catalogue`, `liens_recherche`, `variantes_noms`, `journal_ajouter`, `source_collee`, `pdf_markdown` |
 | Collecte | réseau et/ou écriture **additive et réversible** dans un répertoire géré par le plugin (cache, journal, pièce nouvelle archivée avec sa note) ; jamais d'écrasement ni de suppression, jamais l'arbre ni Gramps Web | sans confirmation | sources externes, `ark_resoudre`, `archive_image`, `archives_naviguer`, `archives_planche`, `piece_archiver`, `enquete_ouvrir`, `enquete_noter`, `archives_sonder`, `gramps_synchroniser`, `rapport_campagne_enregistrer` |
 | Proposition | prépare une modification sans l'écrire (diff et jeton, file de propositions) | sans confirmation | `cassini_preparer`, `arbre_proposer`, `propositions_*`, `pieces_proposer`, `marqueurs_migrer_proposer`, `gramps_bascule_proposer`, `gramps_recalculer_notes`, `gramps_structurer_lieux`, `gramps_dater_lieux`, `gramps_normaliser_types`, `gramps_proteger_vivants` |
-| Écriture | arbre, Gramps Web, fichiers de l'utilisateur (notes, pièces existantes, exports), suppression, envoi de ses fichiers à un tiers, identifiants | confirmation demandée | `cassini_installer`, `cassini_desinstaller`, `arbre_appliquer`, `pieces_appliquer`, `marqueurs_migrer_appliquer`, `rapport_enregistrer`, `media_enregistrer`, `arbre_exporter`, `notes_*`, `cache_purger`, `gramps_tirer`, `familysearch_exporter`, `matchid_appariement_csv`, `agatha_connexion`, `agatha_image` |
+| Écriture | arbre, Gramps Web, fichiers de l'utilisateur (notes, pièces existantes, exports), suppression, envoi de ses fichiers à un tiers, identifiants | confirmation demandée | `cassini_installer`, `cassini_desinstaller`, `arbre_appliquer`, `pieces_appliquer`, `marqueurs_migrer_appliquer`, `rapport_enregistrer`, `media_enregistrer`, `arbre_exporter`, `notes_*`, `cache_purger`, `gramps_tirer`, `familysearch_exporter`, `matchid_appariement_csv`, `agatha_connexion`, `agatha_image`, `presse_importer` |
 
 **Outils en deux temps** (table `CONDITIONS`) : classés d'après leur effet maximal, mais le hook lit l'entrée
 de l'appel pour ne demander l'accord qu'au moment de l'écriture :
@@ -79,6 +79,13 @@ Cas tranchés d'après le code :
   (même règle que `gramps_dater_lieux` : la proposition l'emporte). `cassini_installer` est une écriture : il
   télécharge 25 Mo, écrit un fichier de l'utilisateur hors du répertoire de données et enregistre son acceptation
   d'une licence. `cassini_desinstaller` est une écriture : suppression.
+- `presse_importer` est une écriture (#430), bien qu'il n'émette **aucune requête** (adresse analysée hors ligne ;
+  RetroNews interdit son site aux robots d'IA par `robots.txt`) et n'ajoute qu'une entrée au journal et une ligne
+  au registre des références consultées. Motif : cette ligne rend la référence « consultée », donc citable par la
+  rédaction et par `contexte_verifier`, sans réponse HTTP pour la prouver. Sans accord, le modèle pourrait
+  importer une référence inventée puis la citer : c'est ce que le registre empêche (#321). L'accord demandé à
+  chaque appel montre les paramètres à l'utilisateur, qui **atteste avoir consulté la page**. Refusé en campagne
+  sans surveillance et avec `GENEALOGISTE_ECRITURE=interdite`. Ni budgété ni soumis à la garde réseau des vivants.
 - `piece_archiver` est une collecte : l'image est écrite sous un nom nouveau (suffixe « (n) » en cas de
   collision, jamais d'écrasement), la note compagnon n'est jamais réécrite, le registre des pièces est en ajout
   seul ; l'arbre n'est touché qu'à la proposition.

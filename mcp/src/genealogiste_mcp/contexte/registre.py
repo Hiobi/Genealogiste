@@ -6,6 +6,12 @@ entrée garde le service, la requête et la date de consultation. Les outils de 
 renvoient ; ``contexte_local``, la rédaction et le vérificateur n'acceptent qu'une source dont
 ``est_consultee(identifiant)`` est vrai.
 
+Exception nommée (#430) : l'**import manuel** (``enregistrer_import_manuel``, outil ``presse_importer``). La
+référence a été consultée par l'utilisateur lui-même, dans son navigateur, et décrite par lui ; le plugin n'émet
+aucune requête. L'entrée porte ``origine: import_manuel`` et aucun statut HTTP, la référence la requête
+``IMPORT_MANUEL`` : rien ne la fait passer pour une notice récupérée par le plugin. Seule voie d'appel : un
+outil soumis à l'accord de l'utilisateur (classe « écriture »), qui atteste ainsi avoir consulté la page.
+
 Stockage : ``<données>/references-consultees.jsonl`` (``Config.references_consultees_path``), une ligne JSON par
 consultation, la dernière l'emportant. Le fichier est hors du cache SQLite : ``cache_purger`` ne le touche jamais.
 Écritures verrouillées entre processus (plusieurs serveurs sur les mêmes données), lignes corrompues ignorées.
@@ -23,6 +29,7 @@ from ..fichiers import ajouter_jsonl, lire_jsonl, verrou
 from .modeles import Identifiant, Reference, ReferenceInvalide
 
 VERROU = ".references.lock"
+IMPORT_MANUEL = "import manuel : référence fournie par l'utilisateur, aucune requête émise par le plugin"
 
 
 class NonConsultee(ValueError):
@@ -83,6 +90,28 @@ class RegistreReferences:
             raise NonConsultee(f"identifiant {reference.identifiant.cle} absent de la réponse : notice non "
                                "récupérée, référence non inscrite")
         entree = {"cle": reference.identifiant.cle, "statut": statut,
+                  "enregistre_le": datetime.now(UTC).isoformat(timespec="seconds"),
+                  "reference": reference.to_dict()}
+        with self._lock, verrou(self.path.parent, VERROU):
+            ajouter_jsonl(self.path, entree)
+        return reference
+
+    def enregistrer_import_manuel(self, reference: Reference) -> Reference:
+        """Inscrit une référence consultée et décrite par l'utilisateur (#430) : aucune réponse HTTP à contrôler,
+        donc ``requete`` doit valoir ``IMPORT_MANUEL`` ; ``service`` et ``consulte_le`` restent obligatoires.
+        L'entrée est marquée ``origine: import_manuel``, sans statut. Lève ``ReferenceInvalide`` sans rien écrire.
+
+        Seule voie d'appel : l'outil ``presse_importer``, de classe « écriture » (accord de l'utilisateur à chaque
+        appel, refus avec GENEALOGISTE_ECRITURE=interdite). C'est cet accord, donné au vu des paramètres, qui tient
+        lieu de preuve de consultation ; ne jamais appeler cette méthode depuis un outil sans accord."""
+        if not isinstance(reference, Reference):
+            raise ReferenceInvalide("Reference attendue")
+        for champ in ("service", "consulte_le"):
+            if not getattr(reference, champ):
+                raise ReferenceInvalide(f"{champ} manquant : la trace de consultation est obligatoire")
+        if reference.requete != IMPORT_MANUEL:
+            raise ReferenceInvalide("import manuel : requete doit valoir registre.IMPORT_MANUEL")
+        entree = {"cle": reference.identifiant.cle, "statut": None, "origine": "import_manuel",
                   "enregistre_le": datetime.now(UTC).isoformat(timespec="seconds"),
                   "reference": reference.to_dict()}
         with self._lock, verrou(self.path.parent, VERROU):
