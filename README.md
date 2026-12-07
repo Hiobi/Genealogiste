@@ -112,7 +112,7 @@ dossier existant, base depuis zéro, arbre GEDCOM ou Gramps Web. Obsidian n’es
   chaque appel : vous attestez avoir consulté la page. Aucune requête n’est
   émise : RetroNews est un service sur abonnement dont le `robots.txt` interdit les robots d’IA, ses CGU et CGV
   sont à lire sur le site ; une citation Gallica porte la mention « Source gallica.bnf.fr / BnF »
-  ([détail et contraintes juridiques](docs/contexte-historique.md#presse_importer)).
+  ([détail et contraintes juridiques](docs/presse-ancienne.md#retronews)).
 - Base Cassini locale (facultative) : avant 1943, `lieu_historique` répond « inconnu ». Si vous le demandez,
   `cassini_preparer` présente la base Cassini de l’EHESS redéposée sur Nakala (25 Mo, licence CC BY-NC-SA 4.0 : pas
   d’usage commercial, attribution, partage dans les mêmes conditions ; licence d’origine non vérifiée), puis

@@ -695,73 +695,10 @@ enregistrées »).
 
 <!-- #430 -->
 
-`presse_importer(url, titre_journal="", date="", page="", titre_article="", extrait="", institution="",
-personne="", vue=0, numero="")` (classe **écriture** : aucune requête, mais l'outil **demande l'accord de
-l'utilisateur à chaque appel** : en confirmant, l'utilisateur atteste avoir consulté la page et voit les paramètres
-inscrits ; refusé avec `GENEALOGISTE_ECRITURE=interdite` et en campagne sans surveillance) importe une page de presse **que l'utilisateur a lue lui-même** : il colle
-l'adresse et ce qu'il a relevé. Code : `contexte/import_presse.py`, qui ne reçoit aucun client HTTP.
-
-- **Aucune requête réseau**, vers aucun hôte : ni la page, ni ses métadonnées, ni une API. L'adresse est analysée
-  comme une chaîne de caractères (`analyse_url`). Vérifié par les tests sous un routeur `respx` sans route.
-- **RetroNews** : la forme des adresses de pages de journaux **n'a pas été relevée sur le site** (aucune requête,
-  voir « Contraintes juridiques »). L'analyse est donc tolérante et ne reprend que ce que l'adresse écrit en
-  clair : une date dans un segment du chemin (`11-mars-1906`, `1906-03-11`) devient `date`, signalée dans
-  `champs_deduits_url` et `a_verifier`. Le segment qui suit `journal` est rendu comme indice
-  (`indices.libelle_adresse` : libellé d'adresse sans accents ni majuscules, **pas** un titre) ; les segments
-  numériques sont rendus tels quels (`indices.segments_numeriques`), sans interprétation : identifiant, page ou
-  vue, rien n'est établi. Paramètres et ancre de l'adresse (termes cherchés, navigation) sont retirés de
-  l'identifiant cité. Une adresse de recherche (`/search`) ou la page d'accueil est refusée.
-- **Gallica** : ARK du fascicule (identifiant) et vue `fN` lus dans l'adresse par `ark.parse`, hors réseau ; une
-  adresse sans ARK (recherche, session) est refusée. **Autre site** : ARK s'il y en a un, sinon l'URL.
-- **Complément libre** : `titre_journal`, `date` (`1906-03-11`, `11 mars 1906`, `11/03/1906` ou `1906` ; elle
-  prime sur l'adresse), `page` (page imprimée), `titre_article`, `extrait`, `institution`, `numero`, `vue`. Ce que
-  l'utilisateur ne donne pas reste `[Non renseigné : …]` dans la citation.
-- **Résultat** : `reference` (`Reference`, `nature: primaire`, `type_document: presse`, `lu: oui` avec un
-  extrait, `requete` = marque d'import manuel), `citations` (`iso690` et `evidence_explained`), `au_registre`,
-  `journal` (source `retronews`, `gallica` ou l'hôte ; opération `import_presse` ; statut `manuel`, comme
-  `source_collee` ; extrait en résumé ; `personne` si donnée), `requetes_emises: 0`, `conditions` du service et,
-  avec un extrait, `mention: « transcription utilisateur, non vérifiée »`.
-- **Renvoi vers Gallica** (`renvoi_gallica`, hors Gallica) : le fascicule peut exister sur Gallica, source
-  conservée librement consultable ; rien n'est affirmé ni vérifié. Lien construit localement : recherche des
-  fascicules du titre pour l'année (`dc.title`, `dc.type all "fascicule"`, `gallicapublication_date`, index de
-  l'API SRU ; forme non vérifiée par une requête) quand le titre et l'année sont connus, sinon page d'accueil et
-  ce qu'il faut saisir. Si le fascicule y est, réimporter son adresse `…/ark:/12148/…/fN` : la citation portera
-  l'ARK.
-- **Capture** : l'image que l'utilisateur a faite lui-même s'enregistre avec `media_enregistrer` (fichier local,
-  accord demandé) ; une vue Gallica s'archive avec `piece_archiver`.
-- **Vivants** : rien ne part vers l'extérieur, donc pas de garde réseau (`GARDE_VIVANTS` concerne les outils
-  réseau). Un fascicule sans date ou de moins de 100 ans rend `avertissement_vivants` : l'article peut nommer des
-  personnes vivantes (`arbre_vivant`, `communicabilite`, skill `droit-communicabilite`) avant toute publication.
-
-#### Presse ancienne : contraintes juridiques
-
-Relevé du 2026-12-07 ; rien n'est conclu au-delà des textes cités.
-
-- **RetroNews, API** : pas d'API publique connue (bilan de #288). L'existence d'un programme partenaire ou
-  de recherche (BnF Partenariats) n'a pas été examinée ici, faute de pouvoir lire le site : à demander à
-  l'éditeur. Le service reste en lien seulement, complété par l'import manuel.
-- **RetroNews, `robots.txt`** (`https://www.retronews.fr/robots.txt`, 2026-12-07) : pour tous les robots,
-  `Disallow` sur `/embed-journal/`, `/user/`, `/api/`, `/search?` et `/node/` ; pour les robots d'IA (ClaudeBot,
-  anthropic-ai, ChatGPT-User, GPTBot, CCBot, PerplexityBot…), `Disallow: /`, le site entier. **Le plugin n'émet
-  donc aucune requête vers `retronews.fr`** : ni page, ni API, ni métadonnées. Le lien de recherche pré-rempli est
-  ouvert par l'utilisateur dans son navigateur.
-- **RetroNews, CGU et CGV** : service commercial sur abonnement (BnF / RetroNews). Les conditions n'ont pas été
-  lues par le plugin (aucune requête) : **à consulter par l'utilisateur sur le site** avant toute réutilisation
-  ou redistribution d'un texte ou d'une image, en particulier d'un contenu réservé aux abonnés ou enrichi par
-  RetroNews. Aucune extraction automatisée, aucune réutilisation d'identifiants ou de session de l'utilisateur.
-- **Gallica** ([conditions d'utilisation des contenus](https://gallica.bnf.fr/edit/und/conditions-dutilisation-des-contenus-de-gallica)) :
-  réutilisation non commerciale libre et gratuite avec la mention de source `Source gallica.bnf.fr / BnF` (portée
-  par la citation) ; réutilisation commerciale soumise à licence ; documents encore protégés par le droit
-  d'auteur exclus ou en accès restreint. Le plugin cite et archive pour un usage personnel de recherche ; une
-  publication (récit, billet) doit garder la mention et respecter ces conditions.
-- **Fouille de textes et de données** (Code de la propriété intellectuelle, art. L122-5-3) : **point ouvert**.
-  Ni l'applicabilité de l'exception à cet usage, ni l'existence d'une réserve (opt-out) exprimée par chaque
-  service n'ont été établies sur texte ; le `robots.txt` de RetroNews est relevé ci-dessus sans être qualifié
-  juridiquement. Rien n'est conclu, et le plugin ne s'appuie pas sur cette exception.
-- **Données personnelles** : la presse nomme des personnes ; un article récent peut concerner des vivants (règle
-  « vivants », `communicabilite`, skill `droit-communicabilite`).
-- **Aucun contournement** : pas d'imitation de navigateur, pas de résolution de défi, pas de contournement d'une
-  mesure technique de protection (#150).
+Import manuel d'une page de presse lue par l'utilisateur (RetroNews, Gallica, autre site) : adresse collée et
+relevé, référence, citations, registre (import manuel) et journal, **sans aucune requête**. Classe écriture :
+l'accord de l'utilisateur est demandé à chaque appel, il atteste avoir consulté la page. Détail, analyse des
+adresses et contraintes juridiques : [presse-ancienne.md, « RetroNews »](presse-ancienne.md#retronews).
 
 ### contexte_bibliographie
 

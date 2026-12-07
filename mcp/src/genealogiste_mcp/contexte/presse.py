@@ -19,8 +19,8 @@ consultation construits pour la requête, règle de #150), jamais un silence.
 Résultats : ``Reference`` (``nature: primaire``, ``type_document: presse``) inscrites au registre des références
 consultées (preuve : corps 2xx contenant l'ARK), avec l'extrait OCR éventuel (``ocr: true`` et la mention
 « lecture OCR non vérifiée »). Citation (#430) : la référence d'un résultat Gallica porte ce que les réponses
-donnent, et rien d'autre : ``vue`` (ContentSearch), page imprimée (``page_imprimee`` rendue par le client Gallica
-quand il la connaît), institution de conservation (``dc:source`` de la notice SRU, telle quelle), date de
+donnent, et rien d'autre : ``vue`` (ContentSearch), page imprimée (``page_imprimee`` du service Pagination, rendue
+par le client Gallica ; ``null`` si inconnue), institution de conservation (``dc:source`` de la notice SRU, telle quelle), date de
 consultation ; le reste est cité « [Non renseigné : …] ». L'import d'une URL collée par l'utilisateur (RetroNews,
 Gallica, autre) est dans ``import_presse.py`` : aucune requête. Liens de consultation : forme vérifiée par une requête réelle (manifestes de
 ``tests/fixtures/contexte/reponses/``), sinon page d'accueil du service.

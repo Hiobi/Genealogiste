@@ -108,7 +108,7 @@ def test_presse_recherche_remplit_vue_institution_et_mention(app):
         res = server.presse_recherche("grève", lieu="Courrières", periode="1885")
     (r,) = res["resultats"]
     assert r["vue"] == 3 and r["institution"] == SOURCE and r["consulte_le"] == AUJOURD_HUI
-    assert r["page_imprimee"] == "" and r["pages"] == ""  # non rendue par le client : jamais déduite de la vue
+    assert r["page_imprimee"] is None and r["pages"] == ""  # Pagination non rendue : jamais déduite de la vue
     assert "10 janvier 1885, vue 3." in r["citation"] and SOURCE in r["citation"]
     assert r["citation"].rstrip().endswith("[Notice seule, non lu.]") and MENTION_GALLICA in r["citation"]
     assert "[Non renseigné : page imprimée, titre de l'article.]" in r["citation"]
