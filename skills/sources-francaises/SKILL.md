@@ -96,6 +96,9 @@ En mode autonome (aucune personne présente), ce blocage devient une tâche manu
 | Hypothèques | 1798 → | 4 Q | transcriptions de ventes, inscriptions | |
 | Cadastre napoléonien | 1807–1850 env. | 3 P | propriétés, voisinage | états de sections, matrices |
 | Justice de paix, tribunaux | 1790 → | U | tutelles, émancipations, actes de notoriété | |
+| Jugements civils : divorce, séparation de corps, adoption | 1792 → | U, puis W (versements récents) | parties, mariage, enfants ; requête d'adoption | dispositif libre ; attendus 75/100 ans |
+| Changements de nom | 1803 → | Bulletin des lois (1817-1914), Journal officiel ; dossier aux AN | ancien et nouveau nom, naissance | répertoires Gérôme, Ratier (dérivés) |
+| Base de noms FranceArchives | 1836-1936 | francearchives.gouv.fr/fr/basedenoms | recensements, matricules 1867-1925 | index dérivé, navigateur seulement |
 | Fichier des décès INSEE (matchID) | 1970 → | en ligne | décès, n° d'acte, lieu | dérivée → demander l'acte |
 | Presse, annuaires (Gallica) | XVIIᵉ s. → | gallica.bnf.fr | avis de décès, faire-part, annuaires | OCR à vérifier sur l'image ; citer la page imprimée, pas la vue |
 | Mémoire des hommes | 1914 → | SGA en ligne | morts pour la France, JMO | |
@@ -140,6 +143,13 @@ service ne s'applique pas à ce fonds : passer par le lien de consultation, un l
   « Des villages de Cassini aux communes d'aujourd'hui » (EHESS). En mode gramps, `gramps_dater_lieux` propose
   les noms anciens et anciens départements datés des communes de l'arbre (Gramps affiche alors le nom d'époque
   à la date de l'événement) : diff, accord, annulable ; jamais de fusion des lieux.
+- **Divorce, adoption, changement de nom** (`DIV`, `DIVF`, `ADOP`, `CHANGEMENT_NOM`) : `prochaine_source` donne le
+  jugement (siège du tribunal, date, noms des parties), la transcription (depuis 1886) ou la mention en marge (depuis
+  1958) du divorce, la liquidation chez le notaire ; entre 1816 et 1884, séparation de corps seulement. Adoption :
+  jugement (contrat avant 1958), dossiers de l'aide sociale à l'enfance, pupilles de la Nation (dès 1917). Nom :
+  décret (Bulletin des lois, Journal officiel ; `gallica_recherche`), répertoires imprimés, dossier aux AN.
+- **Archives municipales** : `liens_recherche` et `cotes_a_consulter` renvoient à l'annuaire FranceArchives
+  (collection communale des registres, fonds de la commune) ; à défaut de service, la mairie ou les AD.
 - **Mobilité** : registres matricules (domiciles successifs), recensements, publications de bans.
 - **Émigration, immigration** (`EMIG`, `IMMI`, `NATU`, `RESI` à l'étranger, `RESI_ETRANGER`) : `prochaine_source`
   donne les deux versants (`versant` : `france` / `etranger`). Côté français : registre matricule de la classe,

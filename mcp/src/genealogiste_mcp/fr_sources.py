@@ -41,7 +41,33 @@ AVERT_FONDS_ETRANGER = ("Existence du fonds non vérifiée par le plugin : intit
                         "auprès du service d'archives du pays.")
 AVERT_TRANSCRIPTION = "Transcription ou acte consulaire sans garantie d'existence."
 SITES_EMIGRATION = 'sources_catalogue(theme="emigration") : sites relevés (guides, index, sources dérivées)'
-_COTES_AD = frozenset(SERIES.values()) | {POLICE_PASSEPORTS}
+
+# Archives judiciaires (#426) : divorce, adoption, changement de nom. Provenance des affirmations (relevé du
+# 2026-12-04) : AD de la Côte-d'Or, fiches « Les jugements de divorce » (2025) et « Les enfants adoptés » ; AD de la
+# Mayenne, « Les jugements de divorce ou de séparation de corps » (2022, MAJ 2024) ; Filae, « Naturalisations et
+# changements de noms » et « Le Bulletin des Lois ». Les cotes de ces fiches sont propres à chaque service : aucune
+# n'est reprise, seuls les fonds et séries le sont.
+DIVORCE_ABOLI = (1816, 1884)  # aboli le 8 mai 1816, rétabli le 27 juillet 1884 (institué le 20 septembre 1792)
+DIVORCE_TRANSCRIT = 1886  # jugement définitif transcrit sur les registres du lieu du mariage depuis 1886
+DIVORCE_MENTION = 1958  # transcription remplacée par la mention en marge (mariage, naissance des époux)
+ADOPTION_JUDICIAIRE = 1958  # traitée comme un contrat, l'adoption devient un acte judiciaire en 1958
+PUPILLES_NATION = 1917  # loi de juillet 1917 : adoption par la Nation des orphelins de guerre
+BULLETIN_DES_LOIS_NOMS = (1817, 1914)  # changements de nom publiés au Bulletin des lois (Filae)
+JUGEMENTS_CIVILS = ("série U (tribunal civil ou de première instance), puis série W pour les versements récents "
+                    "(tribunal de grande instance après 1958, tribunal judiciaire depuis 2020) ; classement propre à "
+                    "chaque service, à vérifier dans l'inventaire")
+DOSSIERS_ASE = ("archives du département : versements du service de l'aide sociale à l'enfance (DDASS puis "
+                "Département), en général en série W ; classement propre à chaque service")
+FONDS_PUPILLES = ("versements de l'Office national des anciens combattants (ONACVG), de la préfecture et des "
+                  "tribunaux (séries W, R et U selon les services)")
+DECRETS_NOMS = ("Bulletin des lois (décrets nominatifs ; changements de nom publiés de 1817 à 1914, tables "
+                "décennales par matière), puis Journal officiel")
+DOSSIER_NOM_AN = ("Archives nationales : dossier de la demande de changement de nom (date et numéro du décret), "
+                  "cote à identifier auprès des Archives nationales")
+COMMUNICABILITE_DIVORCE = ("dispositif (décision) librement communicable ; attendus et motifs : 75 ans après le "
+                           "jugement, 100 ans si des mineurs sont en cause ou si la vie sexuelle est évoquée, 25 ans "
+                           "après le décès des deux parties (justificatifs) ; dérogation possible avant")
+_COTES_AD = frozenset(SERIES.values()) | {POLICE_PASSEPORTS, JUGEMENTS_CIVILS, DOSSIERS_ASE, FONDS_PUPILLES}
 
 
 def lieu_texte(lieu: Any) -> str:
@@ -402,10 +428,12 @@ def _hints(fact: str, when: str = "", where: str = "") -> list[dict]:
     lieu = f" de {where.split(',')[0]}" if where else ""
     out: list[dict] = []
 
-    def add(source: str, cote: str, pourquoi: str, en_ligne: str = ""):
+    def add(source: str, cote: str, pourquoi: str, en_ligne: str = "", avertissement: str = ""):
         d = {"source": source, "cote_typique": cote, "pourquoi": pourquoi}
         if en_ligne:
             d["en_ligne"] = en_ligne
+        if avertissement:
+            d["avertissement"] = avertissement
         out.append(d)
 
     civil = y is None or y >= 1792
@@ -456,6 +484,12 @@ def _hints(fact: str, when: str = "", where: str = "") -> list[dict]:
             add(f"Registre paroissial (mariage){lieu}", SERIES["paroissiaux"], "dispenses de consanguinité")
         add("Contrat de mariage (notaire)", SERIES["notaires"], "date, parents, dot ; cité dans l'acte civil après 1850",
             "répertoire du notaire ; tables de l'enregistrement")
+    elif fact in ("DIV", "DIVF"):
+        _pistes_divorce(y, add)
+    elif fact == "ADOP":
+        _pistes_adoption(y, add)
+    elif fact == "CHANGEMENT_NOM":
+        _pistes_changement_nom(y, add)
     elif fact in ("OCCU", "RESI", "CENS"):
         add("Listes nominatives de recensement", SERIES["recensements"], "profession, domicile, composition du foyer")
         add("Actes d'état civil (naissance des enfants, mariage)", SERIES["etat_civil"], "profession et domicile déclarés")
@@ -467,6 +501,62 @@ def _hints(fact: str, when: str = "", where: str = "") -> list[dict]:
         add("Actes d'état civil liés", SERIES["etat_civil"], "corroboration")
         add("Actes notariés", SERIES["notaires"], "biens, famille")
     return out
+
+
+def _pistes_divorce(y: int | None, add) -> None:
+    """Divorce ou demande de divorce (#426) : jugement, transcription ou mention, liquidation chez le notaire."""
+    aboli = y is not None and DIVORCE_ABOLI[0] < y < DIVORCE_ABOLI[1]
+    if aboli:
+        add("Jugement de séparation de corps (tribunal civil)", JUGEMENTS_CIVILS,
+            "divorce aboli du 8 mai 1816 au 27 juillet 1884 : seule la séparation de corps (et de biens) était "
+            "possible ; noms et domiciles des parties, date et lieu du mariage. " + COMMUNICABILITE_DIVORCE)
+    else:
+        add("Jugement de divorce (tribunal civil ; tribunal de grande instance après 1958)", JUGEMENTS_CIVILS,
+            "noms et domiciles des parties, date et lieu du mariage, enfants, décision ; il faut le siège du "
+            "tribunal, la date du jugement et les noms des parties ; en appel : fonds de la cour d'appel. "
+            "Séparations de corps et ordonnances de non-conciliation précèdent parfois le jugement. "
+            + COMMUNICABILITE_DIVORCE)
+    if not aboli and (y is None or y >= DIVORCE_TRANSCRIT):
+        add("Transcription ou mention du divorce sur les registres d'état civil", SERIES["etat_civil"],
+            "depuis 1886, jugement définitif transcrit sur les registres du lieu du mariage ; depuis 1958, mention "
+            "en marge de l'acte de mariage et de l'acte de naissance de chacun des époux : date et tribunal du "
+            "jugement", "AD (registres de plus de 75 ans)")
+    add("Liquidation et partage chez le notaire", SERIES["notaires"],
+        "le notaire chargé de la liquidation des biens mentionne le jugement ; il peut l'avoir transcrit quand "
+        "l'état civil fait défaut" + (" ; divorce par consentement mutuel parfois devant notaire depuis 2017"
+                                     if y is None or y >= 2017 else ""))
+
+
+def _pistes_adoption(y: int | None, add) -> None:
+    """Adoption (#426) : jugement, dossiers de l'aide sociale à l'enfance, pupilles de la Nation."""
+    contrat = y is not None and y < ADOPTION_JUDICIAIRE
+    add("Jugement d'adoption (minutes des jugements sur requête du tribunal civil)", JUGEMENTS_CIVILS,
+        ("avant 1958, l'adoption était traitée comme un contrat : chercher dans les fonds des justices de paix et "
+         "des tribunaux, classement à vérifier ; " if contrat else "acte judiciaire depuis 1958 ; ")
+        + "la requête nomme la personne qui a consenti à l'adoption ; pour les tiers (enfant et descendants "
+          "compris), dispositif communicable, attendus après 100 ans")
+    add("Dossier d'adoption (aide sociale à l'enfance)", DOSSIERS_ASE,
+        "agrément des adoptants, état civil de l'enfant avant adoption (nom et prénom, date de naissance) ; "
+        "communicable à la personne concernée, sinon 100 ans après le document ou 25 ans après le décès")
+    if y is None or y >= PUPILLES_NATION:
+        add("Pupilles de la Nation (loi de juillet 1917)", FONDS_PUPILLES,
+            "adoption par la Nation des orphelins de guerre : jugements des tribunaux civils, dossiers de l'ONACVG")
+    add("Acte de naissance de l'enfant", SERIES["etat_civil"], "filiation d'origine et mentions marginales",
+        "AD (registres de plus de 75 ans)")
+
+
+def _pistes_changement_nom(y: int | None, add) -> None:
+    """Changement de nom par décret (#426) : publication, répertoires imprimés, dossier."""
+    add("Décret de changement de nom", DECRETS_NOMS,
+        "date du décret, ancien et nouveau nom, date et lieu de naissance de l'intéressé ; à chercher dans "
+        "Gallica (gallica_recherche), en bibliothèque ou aux AD",
+        "Gallica (à vérifier pour l'année)")
+    if y is None or y <= 1997:
+        add("Répertoires imprimés des changements de nom", "Gérôme, Dictionnaire des changements de noms "
+            "(1803-1962) ; Ratier, Encyclopédie des changements de noms (1963-1997)",
+            "dépouillement alphabétique du Bulletin des lois et du Journal officiel (source dérivée : remonter au "
+            "décret)")
+    add("Dossier de la demande", DOSSIER_NOM_AN, "motifs et pièces de la demande", avertissement=AVERT_FONDS_FR)
 
 
 # ---------------------------------------------------------------------------- communicabilité

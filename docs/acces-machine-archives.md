@@ -82,6 +82,12 @@ dans le [référentiel](archives.md).
   automatiquement. Une installation peut pointer `GENEALOGISTE_COG_MVT_URL` et `GENEALOGISTE_COG_COMMUNES_URL`
   vers ses propres copies.
 
+- **FranceArchives, base de noms et annuaire des services** (#427, 2026-12-04) : défi JavaScript et cookies
+  confirmé le 2026-12-04 sur les articles du site. Le plugin ne les interroge pas et n'y envoie aucun nom :
+  `liens_recherche` et `cotes_a_consulter` donnent les liens (base de noms ; annuaire filtré sur les archives
+  municipales, `es_level=level-C`) à ouvrir dans le navigateur. Contenus relevés à partir de pages collées par le
+  mainteneur.
+
 ## Points à arbitrer
 
 - **Wikidata** : `Disallow: /sparql` vise les robots d'indexation ; le manuel du service documente l'usage

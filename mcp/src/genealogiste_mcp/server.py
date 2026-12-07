@@ -1012,8 +1012,10 @@ def recherche_multi(nom: str, prenom: str = "", ne_vers: str = "", lieu: str = "
 def liens_recherche(nom: str, prenom: str = "", ne_vers: str = "", lieu: str = "", decede_vers: str = "") -> dict:
     """URL de recherche pour Geneanet, FranceArchives, Mémoire des hommes, Grand Mémorial, AD (navigateur
     de l'utilisateur, lecture seule), plus sites_tiers : cercles et relevés bénévoles du département du lieu
-    (sources dérivées : remonter à l'acte). Lieu en Belgique : moteurs AGATHA des Archives de l'État (sources
-    généalogiques par commune, analyses d'actes nominatives, inventaires), sans lien d'AD française."""
+    (sources dérivées : remonter à l'acte). Base de noms FranceArchives (recensements 1836-1936, matricules
+    1867-1925 ; index dérivé) et annuaire des archives municipales pour un lieu en France. Lieu en Belgique :
+    moteurs AGATHA des Archives de l'État (sources généalogiques par commune, analyses d'actes nominatives,
+    inventaires), sans lien d'AD française."""
     return liens.search_links(nom, prenom, ne_vers, lieu, decede_vers)
 
 
@@ -1089,7 +1091,8 @@ def sources_catalogue(departement: str = "", type: str = "", acces: str = "", th
 
 @mcp.tool()
 def cotes_a_consulter(fait: str, date_fait: str = "", lieu: str = "") -> dict:
-    """Sources et cotes typiques (cadre de classement des AD) pour étayer un fait (BIRT, DEAT, MARR, FILIATION…).
+    """Sources et cotes typiques (cadre de classement des AD) pour étayer un fait (BIRT, DEAT, MARR, FILIATION,
+    DIV, ADOP, CHANGEMENT_NOM…). Lieu en France avec commune : archives_municipales (annuaire FranceArchives).
     pays : pays du lieu et provenance ; hors de France, aucune série d'AD (renvoi générique, piste de transcription) ;
     pays inconnu : séries « si le lieu est en France » et pays_a_preciser. Lieu en Belgique : service_archives =
     Archives de l'État (AGATHA) et pistes belges sans cote (état civil dès 1796, paroissiaux avant, tables)."""
@@ -1515,7 +1518,8 @@ def prochaine_source(fait: str, date_fait: str = "", lieu: str = "") -> list[dic
     EMIG, IMMI, NATU, RESI hors de France et RESI_ETRANGER : pistes des deux côtés (versant france / etranger),
     côté étranger intitulés génériques sans cote, avertissement quand l'existence du fonds n'est pas vérifiée.
     Lieu en Belgique : pistes des Archives de l'État (état civil dès 1796, registres paroissiaux avant, tables
-    décennales et index, registres de population, analyses d'actes), sans cote."""
+    décennales et index, registres de population, analyses d'actes), sans cote. DIV, DIVF, ADOP et CHANGEMENT_NOM :
+    archives judiciaires (jugement, transcription ou mention, dossiers d'adoption, décret de changement de nom)."""
     return next_source_hint(fait.upper(), date_fait, lieu)
 
 

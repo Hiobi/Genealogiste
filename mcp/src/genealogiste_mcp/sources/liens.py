@@ -13,6 +13,17 @@ from ..normalize.dates import parse_date
 from ..normalize.pays import pays_du_lieu
 from ..normalize.places import DEPARTEMENTS, normalize_place
 
+# FranceArchives (#427), relevé du 2026-12-04 : article « Débuter une généalogie » (base de noms : recensements de
+# 1836 à 1936, matricules de 1867 à 1925, état civil de quelques services) et annuaire des services (1 315 services,
+# dont 815 archives municipales ; filtre « Archives municipales » = es_level=level-C). Site derrière un défi JavaScript
+# et cookies : liens à ouvrir dans le navigateur, aucun nom envoyé par le plugin.
+BASE_DE_NOMS = (1836, 1936)
+BASE_DE_NOMS_URL = "https://francearchives.gouv.fr/fr/basedenoms"
+ANNUAIRE_MUNICIPALES_URL = "https://francearchives.gouv.fr/fr/services?es_level=level-C"
+ARCHIVES_MUNICIPALES_NOTE = ("toutes les communes n'ont pas de service d'archives ; sinon, s'adresser à la mairie "
+                             "(collection communale des registres d'état civil) ou aux archives départementales "
+                             "(dépôts communaux).")
+
 
 def _year(v: str) -> int | None:
     g = parse_date(v) if v else None
@@ -42,6 +53,16 @@ def search_links(nom: str, prenom: str = "", ne_vers: str = "", lieu: str = "", 
     add("FranceArchives (portail national des archives)",
         "https://francearchives.gouv.fr/fr/search?" + urlencode({"q": f"{prenom} {nom} {commune}".strip()}),
         "inventaires des services d'archives, index nominatifs")
+    if (y is None or y <= BASE_DE_NOMS[1]) and (dy is None or dy >= BASE_DE_NOMS[0]):
+        add("Base de noms FranceArchives", BASE_DE_NOMS_URL,
+            "recensements 1836-1936, matricules militaires 1867-1925, état civil de quelques services (index)",
+            note=f"Rechercher « {prenom} {nom} » dans le navigateur (défi JavaScript : aucune interrogation par le "
+                 "plugin). Index = source dérivée : vérifier sur la liste nominative ou le registre.")
+    if dep_code:
+        add("Annuaire des archives municipales (FranceArchives)", ANNUAIRE_MUNICIPALES_URL,
+            "archives municipales : collection communale des registres, fonds de la commune",
+            note=(f"Chercher {commune or 'la commune'} dans l'annuaire ; " if commune else "")
+                 + ARCHIVES_MUNICIPALES_NOTE)
     if y is None or y >= 1870 or (dy and dy >= 1914):
         add("Mémoire des hommes (SGA)", "https://www.memoiredeshommes.sga.defense.gouv.fr/",
             "morts pour la France (14-18, 39-45, Indochine, AFN), JMO, sépultures de guerre",
@@ -141,6 +162,8 @@ def cote_suggestions(fait: str, date: str = "", lieu: str = "") -> dict:
         "sources": next_source_hint(fait.upper(), date, lieu),
         "series": SERIES,
         **({"sites_tiers": tiers} if (tiers := sites_tiers_du_lieu(dep_code or "", _year(date))) else {}),
+        **({"archives_municipales": {"annuaire": ANNUAIRE_MUNICIPALES_URL, "commune": place.get("commune"),
+                                     "note": ARCHIVES_MUNICIPALES_NOTE}} if place.get("commune") else {}),
         "avertissement": "Cotes typiques du cadre de classement : vérifier dans l'inventaire du service.",
     }
     if pays["france"] is None:
