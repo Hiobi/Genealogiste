@@ -656,7 +656,7 @@
    "verifie_le": "",
    "origine": "relevé curl du 2026-11-21 (#285) ; sondage du 2026-11-23 (une requête GET, sans clé)",
    "releve": "2026-11-21 : 200 ; pas d'API publique connue ; 2026-11-23 : 200 (page d'accueil)",
-   "notes": "Pas d'API publique connue : lien seulement."
+   "notes": "Pas d'API publique connue : lien seulement. robots.txt relevé le 2026-12-07 : /api/, /search?, /embed-journal/, /user/ et /node/ interdits à tous les robots ; site entier interdit (Disallow: /) à ClaudeBot, anthropic-ai, GPTBot, ChatGPT-User, CCBot, PerplexityBot. Service commercial sur abonnement : aucune requête du plugin (ni page, ni API, ni métadonnées) ; import manuel d'une URL collée par presse_importer, analyse hors ligne (#430)."
   }
  ]
 }

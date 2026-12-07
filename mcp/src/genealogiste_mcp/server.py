@@ -38,10 +38,10 @@ from .chemins import CheminRefuse, nom_simple, sous
 from .config import Config, load_config
 from .contexte import bibliographie as biblio_contexte
 from .contexte import cassini as cassini_contexte
+from .contexte import import_presse, presse
 from .contexte import lieux as lieux_contexte
 from .contexte import local as contexte_local_mod
 from .contexte import pistes as pistes_contexte_mod
-from .contexte import presse
 from .contexte import services as services_contexte
 from .contexte import verifier as contexte_verifier_mod
 from .contexte.registre import RegistreReferences
@@ -624,6 +624,28 @@ def presse_recherche(texte: str, lieu: str = "", periode: str = "", services: st
     try:
         return presse.rechercher(a.sctx, a.registre_references, texte, lieu, periode, services, nombre)
     except presse.PresseInvalide as exc:
+        return {"erreur": str(exc), "requetes_emises": 0}
+
+
+@mcp.tool()
+def presse_importer(url: str, titre_journal: str = "", date: str = "", page: str = "", titre_article: str = "",
+                    extrait: str = "", institution: str = "", personne: str = "", vue: int = 0,
+                    numero: str = "") -> dict:
+    """Import manuel d'une page de presse consultée par l'utilisateur (#430) : url collée (RetroNews, Gallica ou
+    autre), complétée par ce qu'il a lu (titre_journal, date « 1906-03-11 » ou « 11 mars 1906 », page imprimée,
+    titre_article, extrait, institution de conservation, numero, vue). AUCUNE requête : l'adresse est analysée
+    hors ligne (ARK et vue fN d'une adresse Gallica ; date écrite dans une adresse RetroNews), rien n'est lu sur
+    le site. Rend la référence (primaire, presse), les citations ISO 690 et Evidence Explained (champ absent :
+    « [Non renseigné : …] », jamais deviné), l'inscription au registre des références consultées (import manuel),
+    la trace au journal et, pour un extrait, la mention « transcription utilisateur, non vérifiée ». RetroNews :
+    renvoi vers Gallica construit localement. Capture de l'utilisateur : media_enregistrer ; vue Gallica :
+    piece_archiver."""
+    a = app()
+    try:
+        return import_presse.importer(a.journal, a.registre_references, url, titre_journal, date, page,
+                                      titre_article, extrait, institution, personne, vue, numero,
+                                      a.config.contexte_style_citation)
+    except import_presse.ImportInvalide as exc:
         return {"erreur": str(exc), "requetes_emises": 0}
 
 
