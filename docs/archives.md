@@ -22,6 +22,25 @@ public, lu par `archives_naviguer`, `archive_image` et `piece_archiver`. Le port
 un défi Anubis (jamais résolu) ; l'ancien domaine `caomec2` est hors service
 ([accès machine](acces-machine-archives.md)).
 
+Anciennes URL `anom.archivesnationales.culture.gouv.fr/caomec2/…` (#429) : `ark_resoudre`, `archive_image`,
+`archives_naviguer`, `archives_planche` et `piece_archiver` les reconnaissent et répondent sans requête
+(`statut: hors_service`, détail dans `anom_ancienne_url`) ; `anom_migrer_urls` en fait l'inventaire dans
+l'arbre. Correspondance relevée le 2026-12-07 sur des cas publics (anciennes pages relues dans la Wayback
+Machine, comparées au site actuel ; `mcp/tests/fixtures/anom_caomec2/MANIFESTE.json`) :
+
+| Ancienne URL | Devenir | Ce que fait le plugin |
+|---|---|---|
+| `collection/<TERRITOIRE>/<dossier>/<fichier>` (`.jpg`, `_thn.jpg`, `.dzi`) | même chemin sous `/iiif/ETAT_CIVIL/ETAT_CIVIL/` du site actuel (vérifié pour `ALGERIE` et `GUYANE`) | conversion **établie** : URL IIIF et `info.json` ; opération préparée si c'est toute l'URL d'une source ou le fichier d'un média |
+| `osd.php` / `pix2web.php` / `recherche.php` avec `territoire`, `commune`, `annee` (ou `debut`, `fin`), `typeacte` (`AC_NA`, `AC_MA`, `AC_DE`) | mêmes champs que le moteur actuel | recherche `anom_recherche` **pré-remplie**, à lancer ; l'ARK vient du résultat |
+| `?acte=<n>`, `?registre=<n>` | numéros internes de l'ancienne base, absents du moteur actuel | **aucune** correspondance, jamais d'URL devinée ; recherche à compléter d'après la citation (`recherches_suggerees` : nom, année et type de l'événement qui cite la source) |
+| autre application du même hôte (`regmatmil`…) | non relevé | signalée hors service, sans recherche |
+
+`anom_migrer_urls()` ne lit que l'arbre (aucune requête) : URL des sources et des dépôts, fichier des médias,
+page, note et texte des citations, notes. Les conversions établies forment une proposition ordinaire (diff,
+jeton ; l'ancienne URL est gardée dans la note de la source), écrite par `arbre_appliquer` après accord ; les
+autres URL sont listées avec leur suite et laissées intactes. Les critères d'une personne présumée vivante
+ne sont jamais proposés.
+
 ## Utilisation
 
 | Outil | Apport du référentiel |

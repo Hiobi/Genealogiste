@@ -87,7 +87,8 @@ VUES = ("Vues : passer le manifeste d'un résultat à archives_naviguer (fenêtr
         "« Archives nationales d'outre-mer (France) », la date et la référence (page « La réutilisation des "
         "archives » du site des ANOM).")
 ANCIEN_DOMAINE = ("Les URL de l'ancien domaine anom.archivesnationales.culture.gouv.fr/caomec2/ (osd.php) ne "
-                  "répondent plus depuis décembre 2026 : citer l'ARK du résultat.")
+                  "répondent plus depuis décembre 2026 : citer l'ARK du résultat (inventaire de l'arbre : "
+                  "anom_migrer_urls).")
 _MARQUE = re.compile(r"<[^>]+>")
 _ODD = re.compile(r'<odd type="(principal|secondaire)_(nom|prenom)">([^<]*)</odd>')
 

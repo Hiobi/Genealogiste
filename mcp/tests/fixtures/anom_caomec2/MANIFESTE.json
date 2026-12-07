@@ -1,0 +1,117 @@
+{
+  "service": "ANOM",
+  "objet": "Anciennes URL caomec2 de l'ANOM (hôte hors service) : correspondance avec le site actuel pour sources/anom_caomec2.py (#429, point c)",
+  "enregistre_par": "#429",
+  "releve_le": "2026-12-07",
+  "capture": "lecture seule depuis le VPS du projet ; anciennes pages : captures publiques de la Wayback Machine (l'hôte d'origine ne répond plus) ; site actuel : User-Agent du plugin, 5 s entre deux requêtes, une tentative par URL, aucun défi résolu",
+  "personnes": "cas publics choisis dans l'index des captures de la Wayback Machine, sans lien avec un arbre ; noms de l'index public de l'état civil (mariage de 1904) tels que servis par l'ANOM ; aucune personne vivante",
+  "constats": [
+    "image : /caomec2/collection/<TERRITOIRE>/<dossier>/<fichier> se retrouve sous /iiif/ETAT_CIVIL/ETAT_CIVIL/<TERRITOIRE>/<dossier>/<fichier>.jpg (quatre info.json en HTTP 200)",
+    "critères : territoire, commune, annee et typeacte de l'ancienne URL sont les champs du moteur actuel (Cayenne 1689 AC_MA : un registre, mêmes vues)",
+    "numéros internes acte= et registre= : absents des réponses du moteur actuel (ni champ, ni données originales) : aucune correspondance"
+  ],
+  "reponses": [
+    {
+      "fichier": "ancien-osd-acte-alger-1842.html",
+      "url": "http://web.archive.org/web/20250823202552id_/http://anom.archivesnationales.culture.gouv.fr/caomec2/osd.php?territoire=ALGERIE&acte=1000165",
+      "ancienne_url": "http://anom.archivesnationales.culture.gouv.fr/caomec2/osd.php?territoire=ALGERIE&acte=1000165",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "archive": "Wayback Machine (Internet Archive), capture du 20250823",
+      "date": "2026-12-07",
+      "statut": 200,
+      "empreinte": "sha256:c93528da1fe7afadac74740a20e938525e31eb96e9948b1633cd0215e0e5e6b4",
+      "note": "visionneuse OpenSeadragon d'un acte : numéro interne « acte », titre « Algérie ALGER 1842 », image /caomec2/collection/ALGERIE/04S040/DAFANCAOM02_ALGEC04S040_0301.dzi"
+    },
+    {
+      "fichier": "ancien-pix2web-cayenne-1689.html",
+      "url": "http://web.archive.org/web/20210126195830id_/http://anom.archivesnationales.culture.gouv.fr/caomec2/pix2web.php?territoire=GUYANE&commune=CAYENNE&annee=1689&typeacte=AC_MA",
+      "ancienne_url": "http://anom.archivesnationales.culture.gouv.fr/caomec2/pix2web.php?territoire=GUYANE&commune=CAYENNE&annee=1689&typeacte=AC_MA",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "archive": "Wayback Machine (Internet Archive), capture du 20210126",
+      "date": "2026-12-07",
+      "statut": 200,
+      "empreinte": "sha256:7fb4c96200062fb841bb7372d0e55ece7f71f44ba1e19a0943b9191a7f60ba88",
+      "note": "visionneuse par critères : trois vues GUYANE/850796/DAFCAOM04_DPPCEC_850796_0145 à 0147"
+    },
+    {
+      "fichier": "ancien-pix2web-registre-edough-1904.html",
+      "url": "http://web.archive.org/web/20210126063806id_/http://anom.archivesnationales.culture.gouv.fr/caomec2/pix2web.php?territoire=ALGERIE&registre=10033",
+      "ancienne_url": "http://anom.archivesnationales.culture.gouv.fr/caomec2/pix2web.php?territoire=ALGERIE&registre=10033",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "archive": "Wayback Machine (Internet Archive), capture du 20210126",
+      "date": "2026-12-07",
+      "statut": 200,
+      "empreinte": "sha256:ead1b73c90367b142ab0daac08a27ab4931012c6f3e1829ba18b51b14e40d2c4",
+      "note": "visionneuse d'un registre : numéro interne « registre », titre « Algérie EDOUGH 1904 », deux vues ALGERIE/000685/DAFANCAOM02_ALGEC000685_0098 et 0099"
+    },
+    {
+      "fichier": "info-alger-04S040-0301.json",
+      "url": "https://recherche-bases-anom.culture.gouv.fr/iiif/ETAT_CIVIL/ETAT_CIVIL/ALGERIE/04S040/DAFANCAOM02_ALGEC04S040_0301.jpg/info.json",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T22:50:20Z",
+      "statut": 200,
+      "type": "text/html; charset=UTF-8",
+      "empreinte": "sha256:c5a0331cc9b939be6ac302d501bd29b4dff998d1fd0446907a7e0e50ed969eb7",
+      "note": "image de l'acte « Algérie ALGER 1842 » de l'ancienne visionneuse"
+    },
+    {
+      "fichier": "info-cayenne-850796-0145.json",
+      "url": "https://recherche-bases-anom.culture.gouv.fr/iiif/ETAT_CIVIL/ETAT_CIVIL/GUYANE/850796/DAFCAOM04_DPPCEC_850796_0145.jpg/info.json",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T22:50:25Z",
+      "statut": 200,
+      "type": "text/html; charset=UTF-8",
+      "empreinte": "sha256:eaaae1efd1296a490965ff18b97eb0d5d7f5b2f65e413c31a483123f7b97f3df",
+      "note": "première vue du registre de Cayenne 1689"
+    },
+    {
+      "fichier": "info-edough-000685-0098.json",
+      "url": "https://recherche-bases-anom.culture.gouv.fr/iiif/ETAT_CIVIL/ETAT_CIVIL/ALGERIE/000685/DAFANCAOM02_ALGEC000685_0098.jpg/info.json",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T22:50:31Z",
+      "statut": 200,
+      "type": "text/html; charset=UTF-8",
+      "empreinte": "sha256:a9a3df072d344d2efe314ae0991046a2b401a7ad5e65408782381d16e2cf74fc",
+      "note": "première vue du registre d'Edough 1904"
+    },
+    {
+      "fichier": "info-000001-0001.json",
+      "url": "https://recherche-bases-anom.culture.gouv.fr/iiif/ETAT_CIVIL/ETAT_CIVIL/ALGERIE/000001/DAFANCAOM02_ALGEC000001_0001.jpg/info.json",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T22:50:36Z",
+      "statut": 200,
+      "type": "text/html; charset=UTF-8",
+      "empreinte": "sha256:e7678580cfb25bfafb7a15f7e73497e63172c3e681e137188d6c69fcc9ac7b57",
+      "note": "ancienne miniature /caomec2/collection/ALGERIE/000001/DAFANCAOM02_ALGEC000001_0001_thn.jpg (capture Wayback du 2024-08-07, non recopiée)"
+    },
+    {
+      "fichier": "recherche-cayenne-1689-mariage.json",
+      "url": "https://search.rediffusion.anom.ligeo-archives.com/etatcivilanom-5c405179-464d-4e07-826e-559fcac458b9/search?facet%5Bterritoire%5D%5B0%5D=GUYANE&facet%5Bcommune%5D%5B0%5D=CAYENNE&facet%5Btypeacte%5D%5B0%5D=Mariage&query%5Bdate_integer_range%5D%5B0%5D=1689&query%5Bdate_integer_range%5D%5B1%5D=1689&page=1&size=20",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T22:50:41Z",
+      "statut": 200,
+      "type": "application/json",
+      "empreinte": "sha256:c94b8ddb6f371bc6443300e5ae8c81ad236c44a8089f06193ead0745aa9d5cb4",
+      "note": "mêmes critères que l'ancienne URL : un registre, les trois mêmes vues ; « données originales » : code AC_MA et ancien chemin de collection"
+    },
+    {
+      "fichier": "recherche-edough-1904.json",
+      "url": "https://search.rediffusion.anom.ligeo-archives.com/etatcivilanom-5c405179-464d-4e07-826e-559fcac458b9/search?facet%5Bterritoire%5D%5B0%5D=ALGERIE&facet%5Bcommune%5D%5B0%5D=EDOUGH&query%5Bdate_integer_range%5D%5B0%5D=1904&query%5Bdate_integer_range%5D%5B1%5D=1904&page=1&size=20",
+      "methode": "GET",
+      "origine": "capture réelle",
+      "date": "2026-12-07T22:50:46Z",
+      "statut": 200,
+      "type": "application/json",
+      "empreinte": "sha256:fd52f50b11a9014a5e1b74ee2772fdcad86fe730f3a91f281b27ca965fa5cea4",
+      "note": "registre d'Edough 1904 : les deux vues de l'ancien registre=10033, numéro absent"
+    }
+  ]
+}

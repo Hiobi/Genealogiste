@@ -336,6 +336,17 @@ identiques sont fondues et aucune source orpheline ne reste. Un porteur qui n'a 
 dans les avertissements. Notes : la fiche `sources/<S…>.md` d'une source supprimée perd ses sections générées ;
 sans texte libre, elle est retirée, sinon conservée avec une alerte ; les fiches des porteurs sont régénérées.
 
+### Anciennes URL de l'ANOM (`anom_migrer_urls`, #429)
+
+- `anom_migrer_urls()` inventorie les URL de l'ancien site de l'ANOM (`…/caomec2/…`, hors service) dans
+  l'arbre, sans requête ni écriture. Seule l'image `collection/<TERRITOIRE>/<dossier>/<fichier>` a un
+  équivalent établi : quand elle est toute l'URL d'une source ou le fichier d'un média, le résultat est une
+  proposition ordinaire (`modifier_source`, `modifier_media` en lot : diff, jeton), écrite par
+  `arbre_appliquer` après accord, journalisée et annulable ; l'ancienne URL reste dans la note de la source.
+- Les autres formes ne sont jamais réécrites : URL par critères → recherche `anom_recherche` pré-remplie ;
+  `?acte=` / `?registre=` → recherche à compléter (`recherches_suggerees`), puis `modifier_source` avec
+  l'ARK trouvé. Détail et preuves : [archives](archives.md).
+
 ### ARK (liens pérennes des archives)
 
 - `ajouter_source` avec un `ark` (ou une `url` contenant `ark:/NAAN/…`) : ARK de la ressource enregistré sans

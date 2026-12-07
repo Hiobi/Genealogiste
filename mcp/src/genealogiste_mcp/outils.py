@@ -104,6 +104,9 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     "agatha_image": (RESEAU, ECRITURE),
     # ANOM (#429) : index de l'état civil (moteur Ligeo, API JSON publique) ; noms envoyés, garde des vivants
     "anom_recherche": (RESEAU, COLLECTE),
+    # anciennes URL caomec2 de l'ANOM (#429) : inventaire local sans requête ; les conversions établies deviennent une
+    # proposition (diff + jeton) écrite par arbre_appliquer, comme gramps_relocaliser_medias
+    "anom_migrer_urls": (PROPOSITION, PROPOSITION),
     # sondage guidé (#156) : sans réseau ; avec enquete, note lectures, historique et verdict dans l'état
     # d'enquête (registre négatif : entrée de journal), jamais le budget ni la réouverture
     "archives_sonder": (ECRITURE, COLLECTE),

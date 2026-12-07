@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ANOM, Etat Civil, R&eacute;sultats</title>
+    <link rel="shortcut icon" href="favicon.ico" type="image/x-icon" />
+    <link rel="stylesheet" type="text/css" media="all" href="/osdanom/css/osdanom.css?_t=1755980752" />
+    <link rel="stylesheet" type="text/css" media="print" href="/osdanom/css/osdanom_print.css?_t=1755980752" />
+    <script src="/osdanom/js/vendor/jquery/jquery-3.1.1.min.js"></script>
+    <link rel="stylesheet" href="/osdanom/js/vendor/jqueryui/jquery-ui.min.css" />
+    <script src="/osdanom/js/vendor/jqueryui/jquery-ui.min.js"></script>
+    <script src="/osdanom/js/vendor/jquery-inview/jquery.inview.min.js"></script>
+</head>
+<body class="view">
+    <table class="layout">
+        <caption>Pour la mise en page seulement</caption>
+
+        <!-- Titre et bouton aide -->
+        <tr class="header">
+            <td colspan="2">
+                <a id="helpbtn" class="help" href="/osdanom/aideosd.html" target="helpOsd">Aide</a>
+                                <div id="title">Algérie  ALGER  1842</div>            </td>
+        </tr>
+        <!-- Barre d'icones -->
+        <tr class="toolbar">
+            <td colspan="2">
+                <div class="btn right" id="full-page" title="Passer en plein-écran"></div>
+                <div class="right">
+                    <a href="#" id="printlnk" title="Imprimer"><img src="/osdanom/img/printer.png" alt="" /></a>
+                    <form id="printfrm" method="post" action="/osdanom/print.php" target="_blank">
+                        <input type="hidden" id="input_title" name="title" />
+                        <input type="hidden" id="input_subtitle" name="subtitle" />
+                        <input type="hidden" id="input_url" name="url" />
+                        <input type="hidden" id="input_mode" name="mode" />
+                        <input type="hidden" id="input_tilesource" name="tilesource"/>
+                        <input type="hidden" id="input_app" name="app" value="caomec2"/>
+                        <input type="hidden" id="input_initialimgwidth" name="initialimgwidth" />
+                        <input type="hidden" id="input_imgbounds" name="imgbounds" />
+                        <input type="hidden" id="input_imgrotation" name="imgrotation" />
+                        <input type="hidden" id="input_valid" name="zoom" />
+                    </form>
+                </div>
+                  <div class="btn right" id="print-selection" title="Imprimer la sélection"> <!-- -->
+                    <form id="printfrm_sel" method="post" action="/osdanom/print.php" target="_blank">
+                        <input type="hidden" id="input_title_sel" name="title" />
+                        <input type="hidden" id="input_subtitle_sel" name="subtitle" />
+                        <input type="hidden" id="input_url_sel" name="url" />
+                        <input type="hidden" id="input_mode_sel" name="mode" />
+                        <input type="hidden" id="input_tilesource_sel" name="tilesource"/>
+                        <input type="hidden" id="input_app_sel" name="app" value="caomec2"/>
+                        <input type="hidden" id="input_initialimgwidth_sel" name="initialimgwidth" />
+                        <input type="hidden" id="input_imgbounds_sel" name="imgbounds" />
+                        <input type="hidden" id="input_imgrotation_sel" name="imgrotation" />
+                        <input type="hidden" id="input_valid_sel" name="select" />
+                    </form>
+                </div>
+                <div class="btn" id="zoom-in" title="Zoom+"></div>
+                <div class="btn" id="zoom-out" title="Zoom-"></div>
+                <div class="btn" id="zoom-selection" title="Zoom sur sélection"></div>
+                <div class="btn" id="rotate-left" title="Rotation gauche"></div>
+                <div class="btn" id="rotate-right" title="Rotation droite"></div>
+                <div id="filters">
+                    <div class="filter">
+                        <label>contraste :</label>
+                        <input type="range" id="contrast"
+                        min="0.4" max="1.6"
+                        step="0.1"
+                            value="1" />
+                    </div>
+                    <div class="filter">
+                        <label>luminosité :</label>
+                        <input type="range" id="brightness"
+                            min="-100" max="100"
+                            step="10"
+                            value="0" />
+                    </div>
+                </div>
+                <div class="razdiv">
+                    <input id="raz" type="button" value="R.A.Z" title="Remise à zéro" />
+                </div>
+                <div class="wddiv">
+                    <div class="absdiv">
+                        <img id="whole-doc" title="Voir l'image dans son ensemble" src="/osdanom/img/doc_page_entiere.png" />
+                    </div>
+                </div>
+                <div id="notoolbar"></div>
+            </td>
+        </tr>
+        <tr>
+            <!-- Navigateur et vignettes -->
+            <td id="leftbar">
+                <div id="navwrapper">
+                    <div id="navigator"></div>
+                </div>
+                            </td>
+            <!-- Visionneuse -->
+            <td id="maintd">
+                <div id="osdview"></div>
+            </td>
+            </tr>
+    </table>
+    <div id="print-dialog" title="Imprimer la vue">
+        <form>
+            <input type="hidden" name="x1" id="print_x1"/>
+            <input type="hidden" name="y1" id="print_y1"/>
+            <input type="hidden" name="x2" id="print_x2"/>
+            <input type="hidden" name="y2" id="print_y2"/>
+            <p>Mode d'impression :</p>
+            <input id="portrait_format_radio" name="mode" type="radio" value="portrait" checked="checked" />
+            <label for="portrait_format_radio">portrait</label>
+            <br/>
+            <input id="landscape_format_radio" name="mode" type="radio" value="landscape" />
+            <label for="landscape_format_radio">paysage</label>
+            <input type="submit" tabindex="-1" style="position:absolute; top:-1000px">
+        </form>
+    </div>
+    <div id="errorscreen">
+        <div id="imgnotfoundmsg">
+            <h2>Image non trouvée</h2>
+        </div>
+    </div>
+
+    <script src="/osdanom/openseadragon/openseadragon.min.js"></script>
+    <script src="/osdanom/openseadragon/openseadragon-filtering.js"></script>
+    <script src="/osdanom/openseadragon/selection/selection.js"></script>
+    <script src="/osdanom/openseadragon/selection/selectionoverlay.js"></script>
+    <script src="/osdanom/openseadragon/selection/selectionrect.js"></script>
+    <script src="/osdanom/js/osdanom.js?_=1755980752" encoding="UTF-8"></script>
+    <script>var viewer = initViewer('/osdanom/', ["\/caomec2\/collection\/ALGERIE\/04S040\/DAFANCAOM02_ALGEC04S040_0301.dzi"], 1,
+                1, 0);
+    </script>
+</body>
+</html>
