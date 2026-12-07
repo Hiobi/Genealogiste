@@ -68,7 +68,9 @@
 
 ## En ligne
 - Archives départementales (état civil, BMS, matricules, recensements numérisés).
-- Gallica (presse, annuaires, bulletins), Retronews, FranceArchives (inventaires), Mémoire des hommes,
+- Gallica (presse, annuaires, bulletins : `gallica_recherche` avec patronyme, lieu et période, puis vue et
+  page imprimée par `gallica_recherche_document`, notice par `gallica_notice`, numéros d'un titre par
+  `gallica_fascicules`), Retronews, FranceArchives (inventaires), Mémoire des hommes,
   Grand Mémorial, matchID (décès ≥ 1970), Geneanet/FamilySearch/WikiTree (arbres = composites).
 
 ## Sites tiers (associations, relevés, bases thématiques)

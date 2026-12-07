@@ -97,12 +97,23 @@ En mode autonome (aucune personne présente), ce blocage devient une tâche manu
 | Cadastre napoléonien | 1807–1850 env. | 3 P | propriétés, voisinage | états de sections, matrices |
 | Justice de paix, tribunaux | 1790 → | U | tutelles, émancipations, actes de notoriété | |
 | Fichier des décès INSEE (matchID) | 1970 → | en ligne | décès, n° d'acte, lieu | dérivée → demander l'acte |
-| Presse, annuaires (Gallica) | XVIIᵉ s. → | gallica.bnf.fr | avis de décès, faire-part, annuaires | OCR à vérifier sur l'image |
+| Presse, annuaires (Gallica) | XVIIᵉ s. → | gallica.bnf.fr | avis de décès, faire-part, annuaires | OCR à vérifier sur l'image ; citer la page imprimée, pas la vue |
 | Mémoire des hommes | 1914 → | SGA en ligne | morts pour la France, JMO | |
 | Grand Mémorial | 14-18 | culture.gouv.fr | matricules indexés | |
 | Passeports, police des étrangers | XIXᵉ s. → | 4 M dans plusieurs services (à vérifier dans l'inventaire) | départs, déclarations de résidence des étrangers | classement propre à chaque service |
 | Décrets de naturalisation | inventaire 1883-1948 | Archives nationales | n° de dossier, accès au dossier | partiellement indexé ; cote du dossier auprès des AN |
 | État civil consulaire | | Service central d'état civil (Nantes) ; transcription en commune du dernier domicile | actes de Français à l'étranger | sans garantie d'existence |
+
+**Presse ancienne sur Gallica** (défunts seulement : rien n'est envoyé pour un vivant) :
+`gallica_recherche(texte=<patronyme>, lieu=<commune ou titre local>, type_doc="presse", debut, fin)` cherche le
+patronyme en expression exacte, le lieu et la période en une requête ; résultats paginés (`pagination.suivant`),
+une requête par variante du nom (`variantes_noms`). Puis `gallica_recherche_document(ark, patronyme)` : `vue`
+(numéro d'image fN) et `page_imprimee` (foliotation relevée par Gallica ; `null` = inconnue, ne jamais la déduire
+de la vue) ; `gallica_notice(ark)` : titre du périodique, date du fascicule, lieu d'édition, fonds de
+conservation, mention « Source gallica.bnf.fr / BnF » ; `gallica_fascicules(ark_periodique, annee)` : numéros
+voisins ; `gallica_pagination(ark)` : correspondance vue ↔ page. Lire l'image (`gallica_iiif`) avant de citer,
+archiver la vue par son ARK (`piece_archiver`). Service bloqué (`bloque_antirobot`) : ne pas relancer, confier
+la consultation à l'utilisateur (`source_collee`). Détail : `docs/presse-ancienne.md`.
 
 ## Types acceptés par les outils
 

@@ -252,7 +252,7 @@ l'analyseur précise notice par notice.
 | `INSEE-MELODI` | INSEE Melodi | rest | aucune | primaire | FR, 1968-2023 | actif par défaut | 2026-11-21 : 200 (163 jeux) ; 2026-11-23 : 200 ; `DS_POPULATIONS_HISTORIQUES` 1968-2023 seulement |
 | `IGN-GEOPLATEFORME` | Géoplateforme IGN (WMTS) | wmts | aucune | primaire | FR | actif par défaut | 2026-11-21 : 200 ; 2026-11-23 : 200 ; couches Cassini, état-major, SCAN50 1950, orthophotos 1950-1965 |
 | `CULTURE-DATA` | culture.data.gouv.fr (Explore v2.1) | rest | aucune | secondaire | FR | actif par défaut | 2026-11-21 : 200 ; 2026-11-23 : 200 ; jeux de données à identifier |
-| `GALLICA` | Gallica (SRU) | sru | aucune | primaire | FR | lien seulement (sauf `presse_recherche`, qui l'interroge par le client Gallica existant, soumis au coupe-circuit) | 2026-11-21 : 403 Cloudflare ; 2026-11-23 : 403 (voir #150) |
+| `GALLICA` | Gallica (SRU) | sru | aucune | primaire | FR | lien seulement (sauf `presse_recherche`, qui l'interroge par le client Gallica existant, soumis au coupe-circuit) | 2026-11-21 : 403 Cloudflare ; 2026-11-23 : 403 ; 2026-12-07 : 403 sur tous les points d'accès de `gallica.bnf.fr` ([relevé](presse-ancienne.md#accessibilité-depuis-le-serveur-relevé-du-2026-12-07), voir #150, #430) |
 | `CHRONICLING-AMERICA` | Chronicling America (Library of Congress) | rest | aucune | primaire | US | lien seulement | 2026-11-21 : 403 Cloudflare ; 2026-11-23 : 403 |
 | `NARA` | NARA Catalog (API v2) | rest | requise | primaire | US | lien seulement | 2026-11-21 : non qualifié ; 2026-11-23 : 200 à la racine de l'API, sans clé |
 | `APE` | Archives Portal Europe | aucun | requise | primaire | EU | lien seulement | 2026-11-21 : point d'accès en 404, à qualifier ; 2026-11-23 : 403 sur la page d'accueil (serveur Cloudflare) |
@@ -614,7 +614,9 @@ Limites : la fenêtre ne voit que l'arbre ; elle ne déduit aucune date d'un con
   ligne : `services.refus`), `lien_seulement`.
 - **Résultats** (`resultats[]`) : une `Reference` sérialisée (`nature: primaire`, `type_document: presse`,
   `publication` = titre du périodique, `date`, `annee`, identifiant ARK, `service`, `requete`, `consulte_le`,
-  `citation`), plus `url`, `vue` (numéro de vue Gallica `fN`, pas forcément la page imprimée), `ocr`, `extrait`
+  `citation`), plus `url`, `vue` (numéro de vue Gallica `fN`, pas forcément la page imprimée), `page_imprimee`
+  (foliotation rendue par le service Pagination de Gallica, #430 ; `null` si elle n'a pas été relevée ou si la
+  vue n'est pas paginée, jamais déduite de la vue), `ocr`, `extrait`
   et, si un extrait OCR est donné, `mention: « lecture OCR non vérifiée »`, `au_registre`, `suite`. Chaque
   référence est inscrite au registre des références consultées (réponse 2xx contenant l'ARK) ; `lu` reste
   `notice_seule` : relire l'image (`gallica_iiif`), l'archiver (`piece_archiver`), puis citer numéro et page lus.
@@ -637,7 +639,7 @@ Limites : la fenêtre ne voit que l'arbre ; elle ne déduit aucune date d'un con
 
 | Service | Traitement | Lien de consultation |
 |---|---|---|
-| Gallica | client existant (`sources/gallica.py` : SRU sur les fascicules, puis `ContentSearch` pour la vue et l'extrait OCR des 3 premiers documents) ; coupe-circuit et plafonds du client commun | page d'accueil (recherche en 403 Cloudflare le 2026-11-23, forme non vérifiée) |
+| Gallica | client existant (`sources/gallica.py` : SRU sur les fascicules, puis `ContentSearch` pour la vue et l'extrait OCR des 3 premiers documents, et `Pagination` pour la page imprimée de ces vues : une requête par document qui a une occurrence, #430) ; coupe-circuit et plafonds du client commun | page d'accueil (recherche en 403 Cloudflare le 2026-11-23, forme non vérifiée) |
 | Europeana | `services.refus` (activation, `GENEALOGISTE_CLE_EUROPEANA` : sans [clé personnelle](#clé-personnelle-europeana), écarté avec le motif, aucune requête). Avec la clé (#343) : Search API du référentiel, une requête (`query` = mots sans syntaxe de recherche, `qf=YEAR:[début TO fin]` si une période est donnée, `rows`), clé dans l'en-tête `X-Api-Key`, réponse épurée de la clé avant le cache ; recherche sur les notices, pas sur le texte des journaux (réponses réelles du 2026-11-24) | recherche du site public (`/fr/search?query=`, vérifiée, HTTP 200) |
 | Chronicling America | lien seulement (403 Cloudflare, une tentative le 2026-11-23) | page de la collection |
 | Retronews | lien seulement (pas d'API publique) | recherche avancée pré-remplie (`/search?…&q=` : base64 du JSON encodé, forme relevée sur le site) ; période à régler dans le site |
