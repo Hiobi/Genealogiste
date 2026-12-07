@@ -108,7 +108,8 @@ dossier existant, base depuis zéro, arbre GEDCOM ou Gramps Web. Obsidian n’es
 - Presse lue par vous-même (RetroNews, Gallica, autre site) : `presse_importer` prend l’adresse que vous collez et
   ce que vous avez relevé (titre du journal, date, page, titre de l’article, extrait) et rend la référence, la
   citation (ISO 690 et *Evidence Explained* ; un élément absent est écrit « [Non renseigné : …] », jamais deviné)
-  et la trace au journal ; l’extrait porte « transcription utilisateur, non vérifiée ». Aucune requête n’est
+  et la trace au journal ; l’extrait porte « transcription utilisateur, non vérifiée ». Votre accord est demandé à
+  chaque appel : vous attestez avoir consulté la page. Aucune requête n’est
   émise : RetroNews est un service sur abonnement dont le `robots.txt` interdit les robots d’IA, ses CGU et CGV
   sont à lire sur le site ; une citation Gallica porte la mention « Source gallica.bnf.fr / BnF »
   ([détail et contraintes juridiques](docs/contexte-historique.md#presse_importer)).

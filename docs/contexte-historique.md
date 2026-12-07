@@ -165,7 +165,9 @@ l'utilisateur dans son navigateur et décrite par lui ; le plugin n'émet aucune
 réponse à contrôler. `enregistrer_import_manuel(reference)` exige `service`, `consulte_le` et une `requete` égale
 à `registre.IMPORT_MANUEL` (« import manuel : référence fournie par l'utilisateur, aucune requête émise par le
 plugin ») ; l'entrée porte `origine: import_manuel` et aucun statut HTTP. Rien ne fait passer cette référence pour
-une notice récupérée par le plugin : sa trace de consultation dit qui l'a lue.
+une notice récupérée par le plugin : sa trace de consultation dit qui l'a lue. Seule voie d'appel : un outil
+de classe « écriture », soumis à l'accord de l'utilisateur à chaque appel ; cet accord, donné au vu des paramètres,
+tient lieu de preuve de consultation et garde le registre contre une référence inventée par le modèle.
 
 Stockage : `<données>/references-consultees.jsonl` (une ligne par consultation, la dernière l'emporte), hors du
 cache SQLite : `cache_purger` ne le vide jamais. Accessible dans le serveur par `App.registre_references`.
@@ -694,8 +696,9 @@ enregistrées »).
 <!-- #430 -->
 
 `presse_importer(url, titre_journal="", date="", page="", titre_article="", extrait="", institution="",
-personne="", vue=0, numero="")` (classe collecte, effet journal : aucune requête, écriture additive au journal et
-au registre des références consultées) importe une page de presse **que l'utilisateur a lue lui-même** : il colle
+personne="", vue=0, numero="")` (classe **écriture** : aucune requête, mais l'outil **demande l'accord de
+l'utilisateur à chaque appel** : en confirmant, l'utilisateur atteste avoir consulté la page et voit les paramètres
+inscrits ; refusé avec `GENEALOGISTE_ECRITURE=interdite` et en campagne sans surveillance) importe une page de presse **que l'utilisateur a lue lui-même** : il colle
 l'adresse et ce qu'il a relevé. Code : `contexte/import_presse.py`, qui ne reçoit aucun client HTTP.
 
 - **Aucune requête réseau**, vers aucun hôte : ni la page, ni ses métadonnées, ni une API. L'adresse est analysée

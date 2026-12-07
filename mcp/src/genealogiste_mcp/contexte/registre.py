@@ -9,7 +9,8 @@ renvoient ; ``contexte_local``, la rédaction et le vérificateur n'acceptent qu
 Exception nommée (#430) : l'**import manuel** (``enregistrer_import_manuel``, outil ``presse_importer``). La
 référence a été consultée par l'utilisateur lui-même, dans son navigateur, et décrite par lui ; le plugin n'émet
 aucune requête. L'entrée porte ``origine: import_manuel`` et aucun statut HTTP, la référence la requête
-``IMPORT_MANUEL`` : rien ne la fait passer pour une notice récupérée par le plugin.
+``IMPORT_MANUEL`` : rien ne la fait passer pour une notice récupérée par le plugin. Seule voie d'appel : un
+outil soumis à l'accord de l'utilisateur (classe « écriture »), qui atteste ainsi avoir consulté la page.
 
 Stockage : ``<données>/references-consultees.jsonl`` (``Config.references_consultees_path``), une ligne JSON par
 consultation, la dernière l'emportant. Le fichier est hors du cache SQLite : ``cache_purger`` ne le touche jamais.
@@ -98,7 +99,11 @@ class RegistreReferences:
     def enregistrer_import_manuel(self, reference: Reference) -> Reference:
         """Inscrit une référence consultée et décrite par l'utilisateur (#430) : aucune réponse HTTP à contrôler,
         donc ``requete`` doit valoir ``IMPORT_MANUEL`` ; ``service`` et ``consulte_le`` restent obligatoires.
-        L'entrée est marquée ``origine: import_manuel``, sans statut. Lève ``ReferenceInvalide`` sans rien écrire."""
+        L'entrée est marquée ``origine: import_manuel``, sans statut. Lève ``ReferenceInvalide`` sans rien écrire.
+
+        Seule voie d'appel : l'outil ``presse_importer``, de classe « écriture » (accord de l'utilisateur à chaque
+        appel, refus avec GENEALOGISTE_ECRITURE=interdite). C'est cet accord, donné au vu des paramètres, qui tient
+        lieu de preuve de consultation ; ne jamais appeler cette méthode depuis un outil sans accord."""
         if not isinstance(reference, Reference):
             raise ReferenceInvalide("Reference attendue")
         for champ in ("service", "consulte_le"):

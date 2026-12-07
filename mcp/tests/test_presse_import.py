@@ -303,8 +303,34 @@ def test_lire_date():
 
 # ------------------------------------------------------------------------------------- catalogue, référentiel
 
+def test_import_soumis_a_l_accord_de_l_utilisateur():
+    """L'import manuel rend une référence « consultée » sans réponse HTTP : classe écriture, accord à chaque appel
+    (hook « ask »), refus quand l'écriture est interdite, deny dans le profil de campagne."""
+    assert outils.OUTILS["presse_importer"] == (outils.ECRITURE, outils.ECRITURE)
+    assert outils.decision("presse_importer") == "ask" and "presse_importer" not in outils.CONDITIONS
+    from pathlib import Path
+
+    fichier = json.loads((Path(__file__).parents[2] / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    assert fichier == outils.hooks_json()  # hooks.json régénéré (make hooks)
+    concernes = [h for h in fichier["hooks"]["PreToolUse"] if "presse_importer" in h["matcher"]]
+    assert len(concernes) == 1  # un seul hook le couvre : celui de la classe écriture
+    commande = concernes[0]["hooks"][0]["command"]
+    assert '"permissionDecision": "ask"' in commande and "allow" not in commande
+    assert commande.startswith("printf")  # sans condition : accord demandé à chaque appel
+    permissions = outils.profil_sans_surveillance()["permissions"]
+    assert any(x.endswith("presse_importer") for x in permissions["deny"])
+    assert not any(x.endswith("presse_importer") for x in permissions["allow"])
+
+
+def test_import_refuse_quand_l_ecriture_est_interdite(app):
+    app.config.ecriture = "interdite"
+    with _sans_reseau():
+        res = server.presse_importer(RETRONEWS, titre_journal="Le Réveil du Nord")
+    assert "erreur" in res and app.registre_references.lister() == [] and list(app.journal.entries()) == []
+
+
 def test_catalogue_import_sans_reseau_et_retronews_reste_lien_seulement():
-    assert outils.OUTILS["presse_importer"] == (outils.JOURNAL, outils.COLLECTE)
+    assert outils.OUTILS["presse_importer"][0] != outils.RESEAU
     assert "presse_importer" not in outils.BUDGET_ENQUETE and "presse_importer" not in outils.GARDE_VIVANTS
     s = services.par_code("RETRONEWS")
     assert s["mode"] == "lien_seulement" and s["url_api"] == "" and "2026-12-07" in s["notes"]

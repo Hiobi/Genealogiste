@@ -639,7 +639,8 @@ def presse_importer(url: str, titre_journal: str = "", date: str = "", page: str
     « [Non renseigné : …] », jamais deviné), l'inscription au registre des références consultées (import manuel),
     la trace au journal et, pour un extrait, la mention « transcription utilisateur, non vérifiée ». RetroNews :
     renvoi vers Gallica construit localement. Capture de l'utilisateur : media_enregistrer ; vue Gallica :
-    piece_archiver."""
+    piece_archiver. Demande l'accord de l'utilisateur à chaque appel : il atteste avoir consulté cette page ; ne
+    jamais importer une référence qu'il n'a pas fournie lui-même."""
     a = app()
     try:
         return import_presse.importer(a.journal, a.registre_references, url, titre_journal, date, page,
