@@ -68,6 +68,7 @@ from .reseau import NetworkPolicy
 from .serveur_mcp import ServeurMCP
 from .sources import (
     agatha,
+    anom,
     ark_resolver,
     familysearch,
     gallica,
@@ -1288,6 +1289,30 @@ def agatha_image(source: str, page: int = 0, region: str = "full", largeur: int 
     de l'État et une redevance (licence). Tracé au journal (source agatha)."""
     a = app()
     return agatha.image(a.sctx, a.config.cache_images_dir, source, page, region, largeur, gris, originale)
+
+
+@mcp.tool()
+def anom_recherche(territoire: str = "ALGERIE", nom: str = "", prenom: str = "", commune: str = "",
+                   type_acte: str = "", annee: int = 0, annee_fin: int = 0, page: int = 1, nom_exact: bool = False,
+                   personne: str = "") -> dict:
+    """État civil des Archives nationales d'outre-mer (ANOM, #429) : index du moteur de recherche public (API JSON
+    Ligeo, sans défi anti-robot au relevé du 2026-12-07). Index nominatif (nom, prenom) pour l'Algérie seulement,
+    1830-1904 ; ailleurs (Guadeloupe, Martinique, Réunion, Sénégal, Inde…, 52 territoires) et après 1904 : commune,
+    type_acte et annee, une ligne par registre. territoire : ALGERIE par défaut (vocabulaire de l'ANOM, accents
+    ignorés). nom : contient le texte (nom_exact=true : nom exact) ; mariage et divorce : les deux époux sont
+    cherchés. commune : prise dans le vocabulaire du moteur (commune_service ; absente ou ambiguë : erreur qui
+    liste les valeurs). type_acte : N, M, D, vide (tous) ou libellé exact (« Tous actes », « Reconnaissance »,
+    « Table annuelle des naissances »…). annee, annee_fin : année ou intervalle. Vingt résultats par page.
+    Chaque résultat : type_acte, commune, annee, principal et secondaire (noms de l'index), ARK, url (notice),
+    visionneuse, manifeste IIIF (à passer à archives_naviguer, archive_image ou piece_archiver), nb_vues.
+    Acte de naissance ou de mariage non communicable (délai du plugin, communicabilite) : écarté. Les noms et
+    prénoms partent vers l'ANOM : refus si la personne est présumée vivante. personne : id local (garde des
+    vivants et journal), jamais envoyé. Défi anti-robot ou refus 403 : statut bloque_antirobot et suite manuelle
+    (formulaire de l'ANOM), sans nouvel essai. Les anciennes URL caomec2 (osd.php) sont mortes : citer l'ARK."""
+    if refus := _garde(personne=personne, nom=nom, prenom=prenom, texte=commune):
+        return refus
+    return anom.rechercher(app().sctx, territoire, nom, prenom, commune, type_acte, annee, annee_fin, page,
+                           nom_exact, personne)
 
 
 @mcp.tool()

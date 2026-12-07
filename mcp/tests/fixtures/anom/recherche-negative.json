@@ -1,0 +1,1 @@
+{"page":1,"size":20,"took":3,"total":{"value":0,"relation":"eq"},"hits":[],"facets":{"commune":{"buckets":[]},"typeacte":{"buckets":[]},"date_integer_range":{"buckets":[]},"territoire":{"buckets":[]}}}

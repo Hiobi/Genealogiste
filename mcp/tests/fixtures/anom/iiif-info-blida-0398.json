@@ -1,0 +1,33 @@
+{
+  "@context" : "http://iiif.io/api/image/3/context.json",
+  "protocol" : "http://iiif.io/api/image",
+  "width" : 4416,
+  "height" : 3232,
+  "sizes" : [
+     { "width" : 138, "height" : 101 },
+     { "width" : 276, "height" : 202 },
+     { "width" : 552, "height" : 404 },
+     { "width" : 1104, "height" : 808 },
+     { "width" : 2208, "height" : 1616 }
+  ],
+  "tiles" : [
+     { "width" : 256, "height" : 256, "scaleFactors" : [ 1, 2, 4, 8, 16, 32 ] }
+  ],
+  "id" : "https://archives.rediffusion.anom.ligeo-archives.com/iiif/pool2/anom-rediffusion/ETAT_CIVIL/ETAT_CIVIL/ALGERIE/000431/DAFANCAOM02_ALGEC000431_0398/FOND.TIF",
+  "type": "ImageService3",
+  "profile" : "level2",
+  "maxWidth" : 25000,
+  "maxHeight" : 25000,
+  "extraQualities": ["gray","bitonal"],
+  "extraFormats": ["tif","webp","avif"],
+  "extraFeatures": ["regionByPct","sizeByPct","sizeByConfinedWh","sizeUpscaling","rotationBy90s","mirroring"],
+  "service": [
+    {
+      "@context": "http://iiif.io/api/annex/services/physdim/1/context.json",
+      "profile": "http://iiif.io/api/annex/services/physdim",
+      "physicalScale": 0.005,
+      "physicalUnits": "in"
+    }
+  ]
+
+}
