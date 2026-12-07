@@ -18,6 +18,13 @@ Lieu en Belgique : Archives de l'État (service `AGATHA`), délais belges (`comm
 `agatha_image` après `agatha_connexion` (accord de l'utilisateur à chaque appel, 100 images par jour au plus, usage
 personnel : redevance pour toute publication), puis `piece_archiver` après `agatha_image(originale=true)` ; sinon à
 la main, connecté (docs/archives-belges.md).
+Archives nationales d'outre-mer (état civil des colonies et de l'Algérie) : `anom_recherche(territoire="ALGERIE",
+nom=…, prenom=…, commune=…, type_acte="N"|"M"|"D", annee=…, annee_fin=…, personne=id)` interroge l'index public
+(moteur Ligeo, sans défi anti-robot au relevé du 2026-12-07). Noms et prénoms : Algérie seulement, 1830-1904 ;
+ailleurs (Guadeloupe, Martinique, Réunion, Sénégal, Inde…) et après 1904 : commune, type et année, une ligne par
+registre. Chaque résultat donne l'ARK (61561) et un manifeste IIIF à passer à `archives_naviguer`,
+`archive_image` ou `piece_archiver`. Un résultat d'index est une source dérivée : lire l'image de l'acte. Les
+anciennes URL `caomec2` (osd.php) sont mortes : citer l'ARK (docs/acces-machine-archives.md).
 Pour AD59 et les services Mnesys du référentiel (AD14, AD19, AD25, AD27, AD37, AD39, AD51, AD55, AD58, AD69, AD80, AD90, AD91, AD972), `archives_registres(service=…, commune=…, annee=…, type_acte="N"|"M"|"D", personne=id)`
 localise les registres depuis le résultat officiel. Une page par appel ; poursuivre explicitement avec
 `page_suivante`. `NMD` ou le type vide ne filtre pas le type ; `type_acte="TD"` donne les tables décennales
