@@ -92,6 +92,37 @@ clé personnelle. Démarche pour l'utilisateur :
 `presse_recherche` est livré sur cette dernière forme ; la recherche dans le texte des journaux n'est pas
 qualifiée. Réponses réduites : `mcp/tests/fixtures/contexte/reponses/EUROPEANA/`.
 
+## Suite du 2026-12-07 : INSEE Melodi (#346)
+
+Rejeu limité à Melodi, le 2026-12-07 entre 21 h 53 et 21 h 55 UTC, depuis un serveur (autre adresse que le poste
+du relevé du 2026-11-23), avec les agents utilisateur du projet, sans clé, HTTP/1.1, requêtes espacées ; aucun
+contournement :
+
+| Exécution | Requête | Résultat |
+|---|---|---|
+| Sondage (agent utilisateur de `verifier_archives.py`) | `HEAD https://api.insee.fr/melodi/catalog/all` | **200** (0,3 s), `application/json` |
+| Client du plugin (`genealogiste-mcp/0.35.0`) | `GET https://api.insee.fr/melodi/catalog/DS_POPULATIONS_HISTORIQUES` | **200**, 7 543 octets (taille de la réponse enregistrée le 2026-11-23) |
+| Recette (`make test-contexte`, `-k lieu_historique` : une exécution de l'outil) | catalogue puis `data/DS_POPULATIONS_HISTORIQUES?GEO=2025-COM-62133` | **OK** : `requetes.melodi` « positif », population rendue (COG, API Géo, Géoplateforme OK ; Wikidata AVERT 429) |
+| Rejeu (`make enregistrer-contexte SERVICE=INSEE-MELODI`, mode `--verifier`) | les deux réponses enregistrées | **forme conforme** (2 réponses) : pas de nouvelle réponse à enregistrer |
+
+Constats :
+
+- **Coupure non reproduite.** Le point d'accès n'a pas changé (`https://api.insee.fr/melodi`, sans clé), le format
+  non plus ; l'analyseur lit la réponse réelle et `lieu_historique` rend la population.
+- **Cause du 2026-11-23 non établie.** Rien n'indique une protection visant le client : le même agent utilisateur
+  et le même protocole reçoivent 200 aujourd'hui ; les en-têtes de réponse (passerelle d'API, `x-gravitee-*`) ne
+  portent ni défi, ni quota, ni `Retry-After`. La coupure du 2026-11-23 a touché le sondage (HEAD puis GET) comme
+  le client du plugin, deux heures après des réponses 200 : indisponibilité passagère de la passerelle ou
+  limitation non documentée après les enregistrements du matin, sans que ce relevé permette de trancher (il vient
+  d'une autre adresse). La page INSEE des API (<https://www.insee.fr/fr/information/8184146>, lue le 2026-12-07)
+  renvoie au catalogue du portail (<https://portail-api.insee.fr/catalog/all>) et ne publie ni point d'accès ni
+  limite de débit ; le portail, application JavaScript, n'a pas pu être lu.
+- **Référentiel** : `INSEE-MELODI` reste `api`, `protection: aucune` ; `site_repond_le` passe au 2026-12-07 et
+  `releve` garde la trace de la coupure.
+- **Outil** : quand Melodi n'est pas lu, le niveau `population` de `lieu_historique` porte désormais
+  `indisponibilite` (statut, motif, dernier relevé, suite manuelle avec liens) ; voir
+  [contexte-historique.md](contexte-historique.md), « Population non lue ».
+
 ## Sources
 
 - Sondage : `scripts/verifier_archives.py --contexte-seulement`, 25 services du référentiel.

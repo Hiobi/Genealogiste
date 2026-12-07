@@ -791,7 +791,9 @@ def lieu_historique(lieu: str, date: str) -> dict:
     depuis 1968 (INSEE Melodi) ; cartes anciennes de la Géoplateforme choisies selon la date (liens de tuile, aucun
     téléchargement). Tout le reste (avant 1943 ; canton, arrondissement, district ; province, généralité,
     bailliage, diocèse ; population avant 1968) vaut « inconnu » (à établir) avec un lien de consultation : ne
-    jamais le compléter de mémoire. Si l'utilisateur a installé la base Cassini (cassini_preparer puis
+    jamais le compléter de mémoire. Population « inconnu » avec indisponibilite (statut, motif, suite_manuelle) :
+    INSEE Melodi n'a pas été lu (non interrogé, sans réponse, illisible), la donnée n'est pas absente : le dire et
+    donner les liens. Si l'utilisateur a installé la base Cassini (cassini_preparer puis
     cassini_installer), certains de ces niveaux portent une indication (statut « indication », licence
     CC BY-NC-SA 4.0 et attribution à reprendre) qui oriente sans conclure ; bloc cassini : lieux rattachés. lieu : commune avec son département (« Billy-Montigny, Pas-de-Calais ») ou code
     INSEE ; date : GEDCOM ou texte (« 1906 », « vers 1750 »). Hors de France : hors périmètre ; pays inconnu ou

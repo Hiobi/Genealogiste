@@ -281,7 +281,7 @@ l'analyseur précise notice par notice.
 | `NAKALA` | Nakala (Huma-Num) | rest | aucune | index | FR | actif par défaut | 2026-11-21 : 200 JSON ; 2026-11-23 : 200 |
 | `WIKIPEDIA` | Wikipédia en français (REST) | rest | aucune | **tertiaire** | FR | actif par défaut | 2026-11-21 : 200 ; 2026-11-23 : 301 sans paramètre ; sert seulement à remonter aux références |
 | `WIKIDATA` | Wikidata Query Service (SPARQL) | sparql | aucune | **index** | INT | actif par défaut | 2026-11-21 : 200 simple, délai dépassé en requête géographique, 429 ensuite ; 2026-11-23 : 200 ; jamais source |
-| `INSEE-MELODI` | INSEE Melodi | rest | aucune | primaire | FR, 1968-2023 | actif par défaut | 2026-11-21 : 200 (163 jeux) ; 2026-11-23 : 200 ; `DS_POPULATIONS_HISTORIQUES` 1968-2023 seulement |
+| `INSEE-MELODI` | INSEE Melodi | rest | aucune | primaire | FR, 1968-2023 | actif par défaut | 2026-11-21 : 200 (163 jeux) ; 2026-11-23 : 200 à 10 h UTC, puis connexion coupée sans réponse vers 12 h 30 UTC ; 2026-12-07 : 200, coupure non reproduite ([relevé](releves-contexte-2026-11-23.md#suite-du-2026-12-07--insee-melodi-346)) ; `DS_POPULATIONS_HISTORIQUES` 1968-2023 seulement |
 | `IGN-GEOPLATEFORME` | Géoplateforme IGN (WMTS) | wmts | aucune | primaire | FR | actif par défaut | 2026-11-21 : 200 ; 2026-11-23 : 200 ; couches Cassini, état-major, SCAN50 1950, orthophotos 1950-1965 |
 | `CULTURE-DATA` | culture.data.gouv.fr (Explore v2.1) | rest | aucune | secondaire | FR | actif par défaut | 2026-11-21 : 200 ; 2026-11-23 : 200 ; jeux de données à identifier |
 | `GALLICA` | Gallica (SRU) | sru | aucune | primaire | FR | lien seulement (sauf `presse_recherche`, qui l'interroge par le client Gallica existant, soumis au coupe-circuit) | 2026-11-21 : 403 Cloudflare ; 2026-11-23 : 403 ; 2026-12-07 : 403 sur tous les points d'accès de `gallica.bnf.fr` ([relevé](presse-ancienne.md#accessibilité-depuis-le-serveur-relevé-du-2026-12-07), voir #150, #430) |
@@ -852,7 +852,7 @@ ni par le modèle.
 | Niveau | Source | Sinon |
 |---|---|---|
 | `nom`, `departement`, `rattachement_communal` (commune déléguée ou associée), `existence`, `communes_absorbees`, `evenements_depuis_1943` | COG INSEE par `geo_historique` et la chronologie COG de `sources/geo.py` (millésime configuré) ; `debut` 1943-01-01 = début de la couverture (antérieur inconnu) | avant 1943 ou intervalle à cheval sur 1943 : « inconnu » |
-| `population` | INSEE Melodi `DS_POPULATIONS_HISTORIQUES` : observation de l'année la plus proche avant la date (`annee`, code de `mesure` tel que servi, `ecart_annees`), géographie de diffusion lue dans le catalogue du jeu (2025-01-01 au relevé) | avant la première année du jeu (1968), commune absente de cette géographie, service non interrogeable : « inconnu » |
+| `population` | INSEE Melodi `DS_POPULATIONS_HISTORIQUES` : observation de l'année la plus proche avant la date (`annee`, code de `mesure` tel que servi, `ecart_annees`), géographie de diffusion lue dans le catalogue du jeu (2025-01-01 au relevé) | avant la première année du jeu (1968), commune absente de cette géographie, service non interrogeable ou sans réponse : « inconnu » (dans ces deux derniers cas avec `indisponibilite`, voir ci-dessous) |
 | `canton`, `arrondissement`, `district` | aucune (le COG ne date pas ces rattachements) | « inconnu » ; district : lien vers la carte des districts de 1790 (Nakala, ODbL) |
 | `province`, `generalite`, `bailliage_ou_senechaussee`, `diocese` | aucune source structurée ouverte par commune | « inconnu » ; lien Cassini et dictionnaire topographique du département |
 | `cartes` | Géoplateforme WMTS : `AN-` et `BNF-IGNF_GEOGRAPHICALGRIDSYSTEMS.CASSINI`, `GEOGRAPHICALGRIDSYSTEMS.ETATMAJOR40`, `GEOGRAPHICALGRIDSYSTEMS.ETATMAJOR10`, `GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN50.1950`, `ORTHOIMAGERY.ORTHOPHOTOS.1950-1965` | couche hors emprise du lieu ou période non renseignée : rangée dans `autres` avec son motif |
@@ -873,7 +873,19 @@ service ; aucune image n'est téléchargée. Commune disparue : pas de centre, p
 
 Réseau : seul le code INSEE part vers Melodi et Wikidata ; `services.refus` avant chaque service de contexte
 (désactivé, hors ligne : niveau « inconnu » avec le motif, résumé dans `requetes`) ; une entrée de journal par
-service et une pour l'ensemble. Réponses réelles enregistrées (Billy-Montigny, 2026-11-23) :
+service et une pour l'ensemble.
+
+Population non lue (#346) : quand « inconnu » tient au service et non à l'absence de donnée, le niveau
+`population` porte en plus `indisponibilite` : `service` (`INSEE-MELODI`), `statut` (`non_interroge` : désactivé
+ou hors ligne, aucune requête ; `hors_referentiel` ; `service_indisponible` : connexion coupée, délai, erreur
+HTTP, échec mémorisé ou coupe-circuit ; `bloque_antirobot` : protection, jamais contournée ; `reponse_illisible` :
+réponse reçue mais pas de la forme attendue), `motif` (l'erreur telle que tracée), `journal`, `reessayer_apres`
+si le service l'a demandé, `dernier_releve` (`site_repond_le` et `releve` du référentiel), `consigne` et
+`suite_manuelle` (dossier complet INSEE de la commune, `https://www.insee.fr/fr/statistiques/2011101?geo=COM-<code>`,
+et jeu dans le catalogue des données de l'INSEE ; pages relevées en 200 le 2026-12-07, jamais interrogées par le
+plugin). `hors_couverture` s'y ajoute quand la date précède 1968 : même joignable, le jeu n'aurait rien donné.
+Un « inconnu » sans `indisponibilite` (date avant 1968, commune absente de la géographie du jeu) tient à la
+donnée. Réponses réelles enregistrées (Billy-Montigny, 2026-11-23) :
 `mcp/tests/fixtures/contexte/reponses/` (`INSEE-MELODI`, `IGN-GEOPLATEFORME`, `WIKIDATA`, `COG-INSEE`, `API-GEO`,
 chacun avec `MANIFESTE.json`). Limites : la requête Wikidata a pris 45 s au premier essai (0,7 s ensuite) ; au-delà
 du délai HTTP, la fiche Cassini n'est pas identifiée et le lien générique est donné. Les liens `GetTile` suivent

@@ -443,10 +443,10 @@
    "cgu": "",
    "quota": "",
    "protection": "aucune",
-   "site_repond_le": "2026-11-23",
+   "site_repond_le": "2026-12-07",
    "verifie_le": "",
-   "origine": "relevé curl du 2026-11-21 (#285) ; sondage du 2026-11-23 (une requête GET, sans clé)",
-   "releve": "2026-11-21 : 200 (163 jeux) ; 2026-11-23 : 200 (catalog/all)",
+   "origine": "relevé curl du 2026-11-21 (#285) ; sondage du 2026-11-23 (une requête GET, sans clé) ; sondage et recette du 2026-12-07 (#346, client du plugin, sans clé)",
+   "releve": "2026-11-21 : 200 (163 jeux) ; 2026-11-23 : 200 (catalog/all) à 10 h UTC, connexion coupée sans réponse (RemoteProtocolError) vers 12 h 30 UTC ; 2026-12-07 : 200 (catalog/all, catalogue et données du jeu), coupure non reproduite, cause non établie",
    "url_sonde": "https://api.insee.fr/melodi/catalog/all",
    "notes": "DS_POPULATIONS_HISTORIQUES : 1968-2023 seulement."
   },
