@@ -21,7 +21,8 @@ from genealogiste_mcp.contexte.requete import residus_identite
 
 HOTES = {"HAL": "https://api.archives-ouvertes.fr/search/", "ISIDORE": "https://api.isidore.science/resource/search",
          "SUDOC": "https://www.sudoc.abes.fr/cbs/sru/", "BNF-CATALOGUE": "https://catalogue.bnf.fr/api/SRU",
-         "THESES-FR": "https://theses.fr/api/v1/theses/recherche/", "CROSSREF": "https://api.crossref.org/works"}
+         "THESES-FR": "https://theses.fr/api/v1/theses/recherche/", "CROSSREF": "https://api.crossref.org/works",
+         "OPENALEX": "https://api.openalex.org/works", "PERSEE-SPARQL": "https://data.persee.fr/sparql"}
 TEMOIN = {"sujet": "mines", "lieu": "Courrières", "periode": "1880-1914"}
 
 
@@ -46,6 +47,10 @@ def _vide(code: str) -> str:
         d = json.loads(_corps(code))
         d["message"].update({"items": [], "total-results": 0})
         return json.dumps(d)
+    if code == "OPENALEX":
+        return json.dumps({"meta": {"count": 0, "page": 1, "per_page": 5}, "results": []})
+    if code == "PERSEE-SPARQL":
+        return _corps(code, "billy-montigny-mines")  # réponse négative réelle
     import re
     t = re.sub(r"<srw:record>.*</srw:record>", "", _corps(code), flags=re.S)
     return re.sub(r"<srw:numberOfRecords>\d+<", "<srw:numberOfRecords>0<", t)

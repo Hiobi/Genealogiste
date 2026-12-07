@@ -762,13 +762,14 @@ def geo_historique(nom: str = "", code_insee: str = "", departement: str = "") -
 @mcp.tool()
 def contexte_bibliographie(sujet: str = "", lieu: str = "", periode: str = "", echelle: str = "commune",
                            services: list[str] | None = None, personne: str = "", limite: int = 10) -> dict:
-    """Littérature historique (HAL, Isidore, Sudoc, BnF catalogue, theses.fr, Crossref) sur un lieu, une période
-    et un thème : références normalisées, dédoublonnées, classées (lieu et période, puis savantes d'abord), citées
-    (GENEALOGISTE_CONTEXTE_STYLE_CITATION) et inscrites au registre des références consultées.
+    """Littérature historique (HAL, Isidore, Sudoc, BnF catalogue, theses.fr, Crossref, OpenAlex, Persée) sur un
+    lieu, une période et un thème : références normalisées, dédoublonnées, classées (lieu et période, puis savantes
+    d'abord), citées (GENEALOGISTE_CONTEXTE_STYLE_CITATION) et inscrites au registre des références consultées.
     sujet : thème libre (« mines », « émigration ») ; lieu : commune, département ou région ; periode : « 1880-1914 »
     (classement, pas un filtre) ; echelle : commune | departement | region | pays | nation ; services : codes
-    (défaut : services actifs) ; personne : id de l'arbre dont lieux, période et métier sourcés complètent les
-    arguments absents (jamais son nom). Vide : résultat vide explicite. Notices seules : « non lu »."""
+    (défaut : services actifs ; ["IDREF"], sur demande seulement : notices d'autorité pour désambiguïser un auteur
+    ou une collectivité, pas de la littérature) ; personne : id de l'arbre dont lieux, période et métier sourcés
+    complètent les arguments absents (jamais son nom). Vide : résultat vide explicite. Notices seules : « non lu »."""
     if refus := _garde(personne=personne, texte=sujet):
         return refus
     a = app()

@@ -1,0 +1,201 @@
+{
+ "meta": {
+  "count": 466,
+  "page": 1,
+  "per_page": 5
+ },
+ "results": [
+  {
+   "id": "https://openalex.org/W2023761663",
+   "doi": "https://doi.org/10.1016/s0140-6736(01)37980-1",
+   "display_name": "RESCUE WORK IN MINES : LESSONS FROM THE COURRIERES MINE CATASTROPHE IN FRANCE.",
+   "publication_year": 1907,
+   "type": "article",
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "display_name": "Thomas Oliver"
+     },
+     "raw_author_name": "Thomas Oliver"
+    }
+   ],
+   "primary_location": {
+    "is_oa": false,
+    "landing_page_url": "https://doi.org/10.1016/s0140-6736(01)37980-1",
+    "source": {
+     "display_name": "The Lancet",
+     "type": "journal",
+     "issn_l": "0099-5355"
+    }
+   },
+   "biblio": {
+    "volume": "169",
+    "issue": "4374",
+    "first_page": "1768",
+    "last_page": "1772"
+   },
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "green",
+    "oa_url": "https://archive.org/download/crossref-pre-1909-scholarly-works/10.1016%252Fs0140-6736%252801%252936902-7.zip/10.1016%252Fs0140-6736%252801%252937980-1.pdf",
+    "any_repository_has_fulltext": true
+   }
+  },
+  {
+   "id": "https://openalex.org/W1865737648",
+   "doi": null,
+   "display_name": "Disaster and Discourse: Reactions to the 1906 Courrières Colliery Mine Disaster",
+   "publication_year": 2015,
+   "type": "article",
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "display_name": "J.R. Abrams"
+     },
+     "raw_author_name": "J.R. Abrams"
+    }
+   ],
+   "primary_location": {
+    "is_oa": true,
+    "landing_page_url": "https://scholarworks.wm.edu/honorstheses/153",
+    "source": {
+     "display_name": "W&M Publish (College of William & Mary)",
+     "type": "repository",
+     "issn_l": null
+    }
+   },
+   "biblio": {
+    "volume": null,
+    "issue": null,
+    "first_page": null,
+    "last_page": null
+   },
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "green",
+    "oa_url": "https://scholarworks.wm.edu/honorstheses/153",
+    "any_repository_has_fulltext": true
+   }
+  },
+  {
+   "id": "https://openalex.org/W2597108219",
+   "doi": "https://doi.org/10.1051/metal/190603120709",
+   "display_name": "L'accident des mines de courrières",
+   "publication_year": 1906,
+   "type": "article",
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "display_name": "M. Cunynghame"
+     },
+     "raw_author_name": "M. Cunynghame"
+    },
+    {
+     "author_position": "last",
+     "author": {
+      "display_name": "M. Atkinson"
+     },
+     "raw_author_name": "M. Atkinson"
+    }
+   ],
+   "primary_location": {
+    "is_oa": false,
+    "landing_page_url": "https://doi.org/10.1051/metal/190603120709",
+    "source": {
+     "display_name": "Revue de Métallurgie",
+     "type": "journal",
+     "issn_l": "0035-1563"
+    }
+   },
+   "biblio": {
+    "volume": "3",
+    "issue": "12",
+    "first_page": "709",
+    "last_page": "716"
+   },
+   "open_access": {
+    "is_oa": false,
+    "oa_status": "closed",
+    "oa_url": null,
+    "any_repository_has_fulltext": false
+   }
+  },
+  {
+   "id": "https://openalex.org/W1671352453",
+   "doi": null,
+   "display_name": "1906 : catastrophe dans les mines de Courrières",
+   "publication_year": 2006,
+   "type": "article",
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "display_name": "Denis Varaschin"
+     },
+     "raw_author_name": "Denis Varaschin"
+    }
+   ],
+   "primary_location": {
+    "is_oa": false,
+    "landing_page_url": "https://www.cairn.info/magazine-l-histoire-2006-2-page-60.htm",
+    "source": {
+     "display_name": "L'Histoire",
+     "type": "journal",
+     "issn_l": "0182-2411"
+    }
+   },
+   "biblio": {
+    "volume": null,
+    "issue": "2",
+    "first_page": "60",
+    "last_page": "60"
+   },
+   "open_access": {
+    "is_oa": false,
+    "oa_status": "closed",
+    "oa_url": null,
+    "any_repository_has_fulltext": false
+   }
+  },
+  {
+   "id": "https://openalex.org/W1824990653",
+   "doi": null,
+   "display_name": "Histoire de la mine de Courrières : le 11 mars 1906, lendemain...",
+   "publication_year": 2009,
+   "type": "article",
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "display_name": "L Catherine"
+     },
+     "raw_author_name": "L Catherine"
+    }
+   ],
+   "primary_location": {
+    "is_oa": false,
+    "landing_page_url": "https://docs.school/histoire-et-geographie/histoire-contemporaine/dissertation/histoire-mine-courrieres-11-mars-1906-lendemain-catastrophe-94224.html",
+    "source": {
+     "display_name": "Docs.school Publications",
+     "type": "journal",
+     "issn_l": null
+    }
+   },
+   "biblio": {
+    "volume": null,
+    "issue": null,
+    "first_page": null,
+    "last_page": null
+   },
+   "open_access": {
+    "is_oa": false,
+    "oa_status": "closed",
+    "oa_url": null,
+    "any_repository_has_fulltext": false
+   }
+  }
+ ]
+}

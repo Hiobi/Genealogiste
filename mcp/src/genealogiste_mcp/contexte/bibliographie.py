@@ -2,7 +2,8 @@
 
 Orchestration, sans définition de format (socle #321) : construit la recherche (lieux, sujet, période ; depuis
 l'arbre quand une personne est donnée, jamais son identité), interroge les services bibliographiques actifs
-(``services.refus`` avant toute requête, hôtes du référentiel seulement), normalise chaque notice en
+(ceux de ``gabarits.SUR_DEMANDE``, comme IdRef, seulement quand ``services`` les nomme ;
+``services.refus`` avant toute requête, hôtes du référentiel seulement), normalise chaque notice en
 ``Reference`` (gabarits par service, analyseurs par protocole), dédoublonne (DOI, puis PPN, puis titre et année),
 classe (pertinence géographique et temporelle, puis nature : savante d'abord), cite dans le style configuré et
 inscrit chaque référence renvoyée au registre des références consultées. Chaque requête est tracée au journal, y
@@ -22,7 +23,7 @@ from datetime import date
 import httpx
 
 from . import services as srv
-from .gabarits import GABARITS, ORDRE, Notice, Recherche
+from .gabarits import GABARITS, ORDRE, SUR_DEMANDE, Notice, Recherche, RequeteImpossible
 from .modeles import Reference, ReferenceInvalide
 from .portee import Periode
 from .protocoles import ReponseInvalide
@@ -33,6 +34,7 @@ ECHELLES_LIEU = ("commune", "departement", "region", "pays", "nation")
 LIMITE_MAX = 25
 MAX_LIEUX = 3  # lieux d'une personne envoyés dans une même requête
 TTL = 30 * 86400.0
+RANG_SERVICE = {code: rang for rang, code in enumerate(GABARITS)}
 RANG_NATURE = {"secondaire_savante": 0, "primaire": 1, "secondaire": 2, "index": 3, "tertiaire": 4}
 EXCLUS = {"WIKIPEDIA": "Wikipédia n'est pas une source de cet outil (tertiaire) : remonter à ses références et "
                        "les chercher ici par leur sujet ou leur lieu."}
@@ -218,6 +220,7 @@ class _Trouvee:
     pertinence: dict
     rang: tuple
     services: list[str]
+    complement: dict = field(default_factory=dict)  # données propres au service (``autorite`` d'IdRef)
 
 
 def dedoublonner(trouvees: list[_Trouvee]) -> list[_Trouvee]:
@@ -303,10 +306,16 @@ def rechercher(ctx, registre: RegistreReferences, demande: Demande, services_dem
         if gab is None:
             ecartes.append({"service": code, "motif": (
                 f"{entree['nom']} : pas d'analyseur bibliographique livré pour ce service (protocole "
-                f"{entree['protocole']}) ; aucune requête émise. Services livrés : {', '.join(ORDRE)}")})
+                f"{entree['protocole']}) ; aucune requête émise. Services livrés : {', '.join(ORDRE)} ; sur "
+                f"demande : {', '.join(SUR_DEMANDE)}"
+                + (f". {entree['notes']}" if entree.get("notes") else ""))})
             continue
         base = entree["url_api"]
-        params = gab.parametres(demande.recherche, cfg)
+        try:
+            params = gab.parametres(demande.recherche, cfg)
+        except RequeteImpossible as exc:
+            ecartes.append({"service": code, "motif": f"{entree['nom']} : {exc} ; aucune requête émise"})
+            continue
         url = _url(base, params)
         url_masquee = srv.masquer_cles(url, cfg)
         params_journal = {"requete": url_masquee}
@@ -320,7 +329,8 @@ def rechercher(ctx, registre: RegistreReferences, demande: Demande, services_dem
                 "préciser lieu et sujet sans nom")})
             continue
         try:
-            contenu, cache = ctx.http.get(base, params=params, parse=gab.parse, ttl=TTL, source=f"contexte:{code}")
+            contenu, cache = ctx.http.get(base, params=params, parse=gab.parse, ttl=TTL, source=f"contexte:{code}",
+                                          epurer=gab.epurer)
         except Exception as exc:  # noqa: BLE001 — un service en échec n'empêche pas les autres
             echecs.append(_echec(ctx, code, params_journal, exc, personne, secret))
             continue
@@ -350,7 +360,7 @@ def rechercher(ctx, registre: RegistreReferences, demande: Demande, services_dem
                 continue
             geo, temps = _score(p)
             retenues.append(_Trouvee(ref, contenu, p, (-geo, -temps, RANG_NATURE.get(ref.nature, 9),
-                                                       ORDRE.index(code), rang), [code]))
+                                                       RANG_SERVICE[code], rang), [code], n.complement))
         jid = ctx.journal.add(code.lower(), "bibliographie", params_journal, "positif" if retenues else "negatif",
                               nb_resultats=len(retenues), cache=cache, personne=personne,
                               resume="; ".join(t.ref.titre[:80] for t in retenues[:5]),
@@ -368,7 +378,8 @@ def rechercher(ctx, registre: RegistreReferences, demande: Demande, services_dem
             notices_ecartees.append({"service": t.ref.service, "titre": t.ref.titre[:200],
                                      "motif": f"non inscrite au registre des références consultées : {exc}"})
             continue
-        references.append({**t.ref.to_dict(style), "trouvee_par": t.services, "pertinence": t.pertinence})
+        references.append({**t.ref.to_dict(style), "trouvee_par": t.services, "pertinence": t.pertinence,
+                           **t.complement})
 
     out = {"outil": OUTIL, "requete": demande.to_dict(), "style_citation": style, "nb_references": len(references),
            "references": references, "services_interroges": interroges, "services_en_echec": echecs,

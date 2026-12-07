@@ -50,6 +50,7 @@ from urllib.parse import quote, quote_plus, urlsplit
 
 import httpx
 
+from genealogiste_mcp.contexte.gabarits import epurer_openalex
 from genealogiste_mcp.contexte.lieux import COUCHES
 from genealogiste_mcp.contexte.presse import epurer_europeana
 
@@ -147,6 +148,26 @@ def _europeana(corps: bytes) -> bytes:
     et tout champ ``link`` (URL de la notice JSON portant ``wskey=<clé>``) retirés, paramètres d'URL de ``guid``
     retirés (``utm_campaign`` reprend la clé). Même épuration que celle du plugin avant sa mise en cache."""
     return _ecrire_json(epurer_europeana(_json(corps)), True)
+
+
+def _openalex(corps: bytes) -> bytes:
+    """API works d'OpenAlex (#344) : même épuration que le plugin avant sa mise en cache (``meta`` réduit à count,
+    page et per_page : l'avis sur la clé d'API et la requête reçue sont retirés) ; ``authorships`` réduits à la
+    position et au nom (ni ORCID, ni affiliation) ; ``primary_location`` réduit à ce que lit l'analyseur."""
+    d = epurer_openalex(_json(corps))
+    for w in d.get("results", []):
+        w["authorships"] = [
+            {"author_position": a.get("author_position"),
+             "author": {"display_name": (a.get("author") or {}).get("display_name")},
+             "raw_author_name": a.get("raw_author_name")}
+            for a in w.get("authorships") or [] if isinstance(a, dict)]
+        if isinstance(lieu := w.get("primary_location"), dict):
+            source = lieu.get("source")
+            w["primary_location"] = {
+                "is_oa": lieu.get("is_oa"), "landing_page_url": lieu.get("landing_page_url"),
+                "source": ({k: source.get(k) for k in ("display_name", "type", "issn_l")}
+                           if isinstance(source, dict) else None)}
+    return _ecrire_json(d, True)
 
 
 def contient_secret(corps: bytes, secret: str) -> bool:
@@ -307,6 +328,12 @@ REDUCTIONS: dict[tuple[str, str], Callable[[bytes], bytes]] = {
     # presse_recherche : analyseur Europeana (#343), enregistré avec une clé personnelle en en-tête
     ("EUROPEANA", "api-recherche-courrieres-1850-1950.json"): _europeana,
     ("EUROPEANA", "api-presse-greve-mineurs-1906-vide.json"): _europeana,
+    # contexte_bibliographie : OpenAlex, IdRef (sur demande) et recherche SPARQL de Persée (#344)
+    ("OPENALEX", "courrieres-mines.json"): _openalex,
+    ("IDREF", "courrieres-mines.json"): _json_reindente,
+    ("IDREF", "courrieres.json"): _json_reindente,
+    ("PERSEE-SPARQL", "courrieres-mines.json"): _json_reindente,
+    ("PERSEE-SPARQL", "billy-montigny-mines.json"): _json_reindente,
 }
 
 

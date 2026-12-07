@@ -1,0 +1,18 @@
+{
+  "service": "OPENALEX",
+  "objet": "Réponse réelle enregistrée pour les tests de contexte_bibliographie (#344), rejouée par respx ; aucun test n'accède au réseau.",
+  "reponses": [
+    {
+      "fichier": "courrieres-mines.json",
+      "url": "https://api.openalex.org/works?search=Courri%C3%A8res+mines&filter=type%3Aarticle%7Cbook-chapter%7Cbook%7Cdissertation&per-page=5&select=id%2Cdoi%2Cdisplay_name%2Cpublication_year%2Ctype%2Cauthorships%2Cprimary_location%2Cbiblio%2Copen_access",
+      "methode": "GET",
+      "date": "2026-12-07T21:22:40Z",
+      "statut": 200,
+      "type": "application/json",
+      "reduction": "meta réduit à count, page et per_page (avis sur la clé d'API et requête reçue retirés) ; authorships réduits à la position et au nom ; primary_location réduit à is_oa, landing_page_url et source (display_name, type, issn_l) ; JSON réindenté",
+      "empreinte": "sha256:f7e0aca8aa675ba58e2eaba29f4c8441acc0fe16f049043dc31049ce91851bd7",
+      "client": "httpx, User-Agent du script d'enregistrement (scripts/enregistrer_contexte.py), sans clé ni mailto",
+      "octets_origine": 10633
+    }
+  ]
+}

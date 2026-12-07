@@ -1,0 +1,212 @@
+{
+ "head": {
+  "link": [],
+  "vars": [
+   "doc",
+   "titre",
+   "doi",
+   "annee",
+   "debut",
+   "fin",
+   "numero",
+   "revue",
+   "citation",
+   "nom",
+   "prenom"
+  ]
+ },
+ "results": {
+  "distinct": false,
+  "ordered": true,
+  "bindings": [
+   {
+    "doc": {
+     "type": "uri",
+     "value": "http://data.persee.fr/doc/hes_0752-5702_2006_num_25_4_2619#Web"
+    },
+    "titre": {
+     "type": "literal",
+     "value": "Une entreprise face à la gestion de « risques majeurs » : la compagnie des mines de Courrières (1852-1944)"
+    },
+    "doi": {
+     "type": "literal",
+     "value": "10.3406/hes.2006.2619"
+    },
+    "annee": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#gYear",
+     "value": "2006"
+    },
+    "debut": {
+     "type": "literal",
+     "value": "61"
+    },
+    "fin": {
+     "type": "literal",
+     "value": "78"
+    },
+    "numero": {
+     "type": "literal",
+     "value": "Histoire, économie et société, 2006, 25ᵉ année, n°4."
+    },
+    "revue": {
+     "type": "literal",
+     "value": "Histoire, économie et société"
+    },
+    "citation": {
+     "type": "literal",
+     "value": "Conus Marie-France. Une entreprise face à la gestion de « risques majeurs » : la compagnie des mines de Courrières (1852-1944). In: Histoire, économie et société, 2006, 25ᵉ année, n°4. pp. 61-78. [En ligne] Disponible sur : https://www.persee.fr/doc/hes_0752-5702_2006_num_25_4_2619"
+    },
+    "nom": {
+     "type": "literal",
+     "value": "Conus"
+    },
+    "prenom": {
+     "type": "literal",
+     "value": "Marie-France"
+    }
+   },
+   {
+    "doc": {
+     "type": "uri",
+     "value": "http://data.persee.fr/doc/hes_0752-5702_2006_num_25_4_2619#Web"
+    },
+    "titre": {
+     "type": "literal",
+     "value": "Une entreprise face à la gestion de « risques majeurs » : la compagnie des mines de Courrières (1852-1944)"
+    },
+    "doi": {
+     "type": "literal",
+     "value": "10.3406/hes.2006.2619"
+    },
+    "annee": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#gYear",
+     "value": "2006"
+    },
+    "debut": {
+     "type": "literal",
+     "value": "61"
+    },
+    "fin": {
+     "type": "literal",
+     "value": "78"
+    },
+    "numero": {
+     "type": "literal",
+     "value": "Histoire, économie et société, 2006, 25ᵉ année, n°4."
+    },
+    "revue": {
+     "type": "literal",
+     "value": "Histoire, économie et société"
+    },
+    "citation": {
+     "type": "literal",
+     "value": "Conus Marie-France. Une entreprise face à la gestion de « risques majeurs » : la compagnie des mines de Courrières (1852-1944). In: Histoire, économie et société, 2006, 25ᵉ année, n°4. pp. 61-78. [En ligne] Disponible sur : https://www.persee.fr/doc/hes_0752-5702_2006_num_25_4_2619"
+    },
+    "nom": {
+     "type": "literal",
+     "value": "Conus"
+    },
+    "prenom": {
+     "type": "literal",
+     "value": "Marie-France"
+    }
+   },
+   {
+    "doc": {
+     "type": "uri",
+     "value": "http://data.persee.fr/doc/hes_0752-5702_2006_num_25_4_2619#Web"
+    },
+    "titre": {
+     "type": "literal",
+     "value": "Une entreprise face à la gestion de « risques majeurs » : la compagnie des mines de Courrières (1852-1944)"
+    },
+    "doi": {
+     "type": "literal",
+     "value": "10.3406/hes.2006.2619"
+    },
+    "annee": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#gYear",
+     "value": "2006"
+    },
+    "debut": {
+     "type": "literal",
+     "value": "61"
+    },
+    "fin": {
+     "type": "literal",
+     "value": "78"
+    },
+    "numero": {
+     "type": "literal",
+     "value": "Histoire, économie et société, 2006, 25ᵉ année, n°4."
+    },
+    "revue": {
+     "type": "literal",
+     "value": "Histoire, économie et société"
+    },
+    "citation": {
+     "type": "literal",
+     "value": "Conus Marie-France. Une entreprise face à la gestion de « risques majeurs » : la compagnie des mines de Courrières (1852-1944). In: Histoire, économie et société, 2006, 25ᵉ année, n°4. pp. 61-78. [En ligne] Disponible sur : https://www.persee.fr/doc/hes_0752-5702_2006_num_25_4_2619"
+    },
+    "nom": {
+     "type": "literal",
+     "value": "Conus"
+    },
+    "prenom": {
+     "type": "literal",
+     "value": "Marie-France"
+    }
+   },
+   {
+    "doc": {
+     "type": "uri",
+     "value": "http://data.persee.fr/doc/hes_0752-5702_2006_num_25_4_2619#Web"
+    },
+    "titre": {
+     "type": "literal",
+     "value": "Une entreprise face à la gestion de « risques majeurs » : la compagnie des mines de Courrières (1852-1944)"
+    },
+    "doi": {
+     "type": "literal",
+     "value": "10.3406/hes.2006.2619"
+    },
+    "annee": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#gYear",
+     "value": "2006"
+    },
+    "debut": {
+     "type": "literal",
+     "value": "61"
+    },
+    "fin": {
+     "type": "literal",
+     "value": "78"
+    },
+    "numero": {
+     "type": "literal",
+     "value": "Histoire, économie et société, 2006, 25ᵉ année, n°4."
+    },
+    "revue": {
+     "type": "literal",
+     "value": "Histoire, économie et société"
+    },
+    "citation": {
+     "type": "literal",
+     "value": "Conus Marie-France. Une entreprise face à la gestion de « risques majeurs » : la compagnie des mines de Courrières (1852-1944). In: Histoire, économie et société, 2006, 25ᵉ année, n°4. pp. 61-78. [En ligne] Disponible sur : https://www.persee.fr/doc/hes_0752-5702_2006_num_25_4_2619"
+    },
+    "nom": {
+     "type": "literal",
+     "value": "Conus"
+    },
+    "prenom": {
+     "type": "literal",
+     "value": "Marie-France"
+    }
+   }
+  ]
+ }
+}

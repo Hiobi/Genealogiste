@@ -267,14 +267,15 @@ l'analyseur précise notice par notice.
 |---|---|---|---|---|---|---|---|
 | `HAL` | HAL (archive ouverte, API de recherche) | solr | aucune | secondaire_savante | FR | actif par défaut | 2026-11-21 : 200 JSON ; 2026-11-23 : 200 |
 | `ISIDORE` | Isidore (Huma-Num) | rest | aucune | index | FR | actif par défaut | 2026-11-21 : 200 JSON ; 2026-11-23 : 200 |
-| `PERSEE` | Persée (OAI-PMH) | oai-pmh | aucune | secondaire_savante | FR | actif par défaut | 2026-11-21 : OAI 200, SPARQL sans réponse (45 s, non déclaré) ; 2026-11-23 : 200 |
-| `OPENEDITION` | OpenEdition (OAI-PMH) | oai-pmh | aucune | secondaire_savante | FR | actif par défaut | 2026-11-21 : 200 ; 2026-11-23 : 200 ; API de recherche à qualifier |
+| `PERSEE` | Persée (OAI-PMH) | oai-pmh | aucune | secondaire_savante | FR | actif par défaut ; pas de recherche (notice d'identifiant connu) | 2026-11-21 : OAI 200 ; 2026-11-23 : 200 ; 2026-12-07 : `robots.txt` de `www.persee.fr` : `User-agent: * Disallow: /`, la recherche du site n'est pas interrogée ; recherche par `PERSEE-SPARQL` |
+| `PERSEE-SPARQL` | Persée (données liées, SPARQL) | sparql | aucune | secondaire_savante | FR | actif par défaut | 2026-11-21 : sans réponse (45 s) ; 2026-12-07 : 200 JSON en moins d'une seconde, recherche dans les titres (`bif:contains`) |
+| `OPENEDITION` | OpenEdition (OAI-PMH) | oai-pmh | aucune | secondaire_savante | FR | actif par défaut ; pas de recherche, pas de gabarit (couvert par Isidore) | 2026-11-21 : 200 ; 2026-11-23 : 200 ; 2026-12-07 : `search.openedition.org` 200, application JavaScript sans résultat dans le HTML, aucune API de recherche documentée relevée |
 | `SUDOC` | Sudoc (SRU) | sru | aucune | index | FR | actif par défaut | 2026-11-21 : 200 XML ; 2026-11-23 : 200 |
-| `IDREF` | IdRef (Solr) | solr | aucune | index | FR | actif par défaut | 2026-11-21 : 200 JSON ; 2026-11-23 : 200 |
+| `IDREF` | IdRef (Solr) | solr | aucune | index | FR | actif par défaut ; interrogé sur demande seulement par `contexte_bibliographie` | 2026-11-21 : 200 JSON ; 2026-11-23 : 200 ; 2026-12-07 : 200 JSON (personnes et collectivités) |
 | `THESES-FR` | theses.fr (API) | rest | aucune | secondaire_savante | FR | actif par défaut | 2026-11-21 : 200 JSON ; 2026-11-23 : 200 |
 | `BNF-CATALOGUE` | Catalogue général de la BnF (SRU) | sru | aucune | index | FR | actif par défaut | 2026-11-21 : 200 XML ; 2026-11-23 : 200 (6,8 s) |
 | `DATA-BNF` | data.bnf.fr (SPARQL) | sparql | aucune | index | FR | actif par défaut | 2026-11-21 : 200 JSON ; 2026-11-23 : 302 sans paramètre |
-| `OPENALEX` | OpenAlex (API works) | rest | facultative | index | INT | actif par défaut | 2026-11-21 : 200 JSON (sans clé : budget quotidien partagé par adresse IP) ; 2026-11-23 : 200 |
+| `OPENALEX` | OpenAlex (API works) | rest | facultative | index | INT | actif par défaut | 2026-11-21 : 200 JSON ; 2026-11-23 : 200 ; 2026-12-07 : 200 JSON, sans clé : budget de 0,10 $ par jour partagé par adresse IP, 0,001 $ par recherche (en-têtes `x-ratelimit-*`) |
 | `CROSSREF` | Crossref (API works) | rest | aucune (`mailto` facultatif) | index | INT | actif par défaut | 2026-11-21 : 200 JSON ; 2026-11-23 : 200 |
 | `EUROPEANA` | Europeana (Search API) | rest | requise | primaire | EU | clé requise, à activer | 2026-11-21 : 200 avec la clé de démonstration (non embarquée) ; 2026-11-23 : 400 sans clé ; 2026-11-24 : la documentation d'Europeana ne publie plus de clé de démonstration, elle n'est pas utilisée ; 2026-11-24 : 200 JSON avec une [clé personnelle](#clé-personnelle-europeana) en en-tête `X-Api-Key` (analyseur de `presse_recherche`, #343) |
 | `NAKALA` | Nakala (Huma-Num) | rest | aucune | index | FR | actif par défaut | 2026-11-21 : 200 JSON ; 2026-11-23 : 200 |
@@ -291,6 +292,24 @@ l'analyseur précise notice par notice.
 | `CASSINI-EHESS` | Des villages de Cassini aux communes d'aujourd'hui (EHESS) | aucun | aucune | secondaire_savante | FR, 1793-1999 | lien seulement | sans réponse (30 s) les deux fois ; accès machine à qualifier (#322) |
 | `RETRONEWS` | Retronews | aucun | aucune | primaire | FR | lien seulement ; import manuel d'une URL collée par [`presse_importer`](#presse_importer), sans requête | 2026-11-21 et 2026-11-23 : 200 ; pas d'API publique connue ; 2026-12-07 : `robots.txt` interdit le site aux robots d'IA |
 
+**Sondage du 2026-12-07 (#344)**, depuis le serveur, agent utilisateur du script d'enregistrement, sans clé, une
+requête à la fois (2 à 3 s d'intervalle), aucune relance :
+
+| Service | Adresse | Code | Constat |
+|---|---|---|---|
+| OpenAlex | `https://api.openalex.org/works?search=…&filter=type:…&per-page=5&select=…` | 200 | JSON ; 466 notices annoncées pour « Courrières mines » ; avis du service : budget partagé sans clé |
+| IdRef | `https://www.idref.fr/Sru/Solr?q=all:(…)&fq=recordtype_z:(a OR b)&wt=json` | 200 | JSON Solr ; personnes et collectivités |
+| Persée (site) | `https://www.persee.fr/robots.txt` | 200 | `User-agent: * Disallow: /` : la recherche du site est exclue, elle n'a pas été interrogée |
+| Persée (SPARQL) | `https://data.persee.fr/sparql?query=…` | 200 | `ASK` en 0,1 s ; description d'un article, d'un fascicule et d'une autorité ; recherche `bif:contains` dans les titres : 200 JSON |
+| OpenEdition | `https://search.openedition.org/?q=Courrières+mines` | 200 | application JavaScript (973 octets, aucun résultat dans le HTML) ; `/robots.txt` rend la même page |
+
+Conclusions : OpenAlex et IdRef ont un gabarit ; Persée a une voie de recherche, le point SPARQL de ses données
+liées, déclaré sous le code `PERSEE-SPARQL` (il était muet le 2026-11-21 : en cas de silence, échec structuré) ;
+OpenEdition n'a aucune voie de recherche qualifiée (OAI-PMH sans recherche, API interne de son application non
+documentée et non interrogée) : pas de gabarit, couvert par Isidore qui l'agrège, recherche manuelle sur
+`https://search.openedition.org/`. Réponses enregistrées le même jour : cinq (`openalex`, `idref`,
+`persee-sparql`).
+
 Restent à relever avant les analyseurs (#286 à #289, réponses enregistrées #323) : conditions d'utilisation,
 quotas et documentation de chaque service. Un service passe de `lien_seulement` à `api` seulement avec une réponse
 réelle enregistrée.
@@ -302,7 +321,7 @@ Dans `<données>/.env` (par défaut `~/.local/share/genealogiste/.env`, hors du 
 | Variable | Effet |
 |---|---|
 | `GENEALOGISTE_CONTEXTE_SERVICES` | services activés, codes séparés par des virgules. Absente ou vide : services `api` sans clé requise ni protection ; `aucun` : aucun ; `defaut` ajoute les services par défaut (`defaut,EUROPEANA`). Code inconnu : refus au démarrage. |
-| `GENEALOGISTE_CLE_EUROPEANA`, `GENEALOGISTE_CLE_OPENALEX`, `GENEALOGISTE_CLE_NARA`, `GENEALOGISTE_CLE_APE` | clés d'API personnelles. Europeana exige la sienne ([comment l'obtenir](#clé-personnelle-europeana) ; aucune clé de démonstration n'est embarquée ni utilisée) ; OpenAlex fonctionne sans ; NARA et APE restent en lien seulement tant que leur API n'est pas qualifiée. |
+| `GENEALOGISTE_CLE_EUROPEANA`, `GENEALOGISTE_CLE_OPENALEX`, `GENEALOGISTE_CLE_NARA`, `GENEALOGISTE_CLE_APE` | clés d'API personnelles. Europeana exige la sienne ([comment l'obtenir](#clé-personnelle-europeana) ; aucune clé de démonstration n'est embarquée ni utilisée) ; OpenAlex fonctionne sans (budget quotidien partagé par adresse IP ; la clé, si elle est définie, part en paramètre `api_key`, masquée dans le journal, les sorties et les messages, et la réponse est épurée avant le cache) ; NARA et APE restent en lien seulement tant que leur API n'est pas qualifiée. |
 | `GENEALOGISTE_CROSSREF_MAILTO` | **vide par défaut**. Une adresse courriel est une donnée personnelle : elle n'est envoyée à Crossref que si l'utilisateur la renseigne. |
 
 Plafond journalier et intervalle par hôte : `GENEALOGISTE_PLAFONDS_JOUR` et `GENEALOGISTE_DEBITS` (hôte=valeur),
@@ -524,7 +543,7 @@ restreinte aux journaux par `theme=newspaper` : aucun résultat, forme d'une ré
 journaux d'Europeana ; l'analyseur ne l'utilise pas.
 
 **Recette de contrat** (`tests/test_contexte_live.py`, `make test-contexte`). Une à deux requêtes par service qui a
-un analyseur : les six gabarits de `contexte_bibliographie`, l'OAI-PMH de Persée, les cinq services de
+un analyseur : les neuf gabarits de `contexte_bibliographie` (IdRef compris), l'OAI-PMH de Persée, les cinq services de
 `lieu_historique` (COG INSEE, API Géo, Wikidata, Melodi, Géoplateforme, par un seul appel de l'outil), Gallica et
 Europeana par `presse_recherche`. Europeana n'est interrogé qu'avec la clé personnelle de l'utilisateur, lue par le
 chargement de configuration du plugin (environnement ou `<données>/.env`) et jamais affichée ; sans clé, AVERT
@@ -718,7 +737,7 @@ contexte_bibliographie(sujet="", lieu="", periode="", echelle="commune", service
 | `lieu` | commune, département ou région, tel qu'envoyé aux services |
 | `periode` | `AAAA` ou `AAAA-AAAA` : sert au **classement**, jamais de filtre sur la date de publication |
 | `echelle` | `commune`, `departement`, `region`, `pays` (région naturelle), `nation` : choisit les lieux d'une personne |
-| `services` | codes du référentiel ; défaut : services bibliographiques actifs |
+| `services` | codes du référentiel ; défaut : services bibliographiques actifs, hors services sur demande (`IDREF`) |
 | `personne` | id de l'arbre : garde des vivants, puis lieux (trois au plus), période de vie et premier métier lus dans ses faits **sourcés** (`requete.depuis_personne`) complètent les arguments absents |
 | `limite` | notices demandées par service (25 au plus) |
 
@@ -733,11 +752,40 @@ enregistrée sous `mcp/tests/fixtures/contexte/reponses/<service>/` avec son `MA
 | `BNF-CATALOGUE` | SRU (Dublin Core) | `bib.anywhere all` | ARK ; documents non textuels écartés |
 | `THESES-FR` | REST | lieu principal et sujet | DOI ; thèse sans DOI ou non soutenue écartée (motif et lien theses.fr) |
 | `CROSSREF` | REST | `query.bibliographic`, types article, chapitre, livre, thèse | DOI ; `mailto` envoyé seulement s'il est renseigné |
+| `OPENALEX` | REST | `search` (titre, résumé, texte), types article, chapitre, livre, thèse | DOI ; notice sans DOI écartée (motif et lien OpenAlex) ; auteurs tels que donnés ; clé `api_key` envoyée seulement si elle est définie, jamais de `mailto` |
+| `PERSEE-SPARQL` | SPARQL | titres d'articles : `('lieu' OR …) AND 'mot' AND …` (`bif:contains`) | DOI ; auteurs dans l'ordre de la citation de la notice ; revue, année, pages ; tome et numéro lus dans le titre du fascicule ; savante |
+| `IDREF` (sur demande) | Solr | `all:(("lieu" OR …) AND (mots du sujet))`, personnes et collectivités | PPN ; notice d'autorité, nature `index` ; bloc `autorite` (type, variantes, identifiants externes, lien IdRef) |
 
-Non livrés : `OPENALEX`, `IDREF`, `NAKALA`, `CULTURE-DATA` (pas de gabarit bibliographique) ; `PERSEE` et
-`OPENEDITION` (OAI-PMH : pas de recherche, l'analyseur `protocoles/oai.py` lit une notice dont l'identifiant est
-connu) ; `WIKIPEDIA` (jamais source de cet outil) ; services en lien seulement ou protégés. Demandés, ils sont
-listés dans `services_ecartes` avec leur motif, sans requête.
+<!-- #344 -->
+
+**OpenAlex.** Sans clé, le service répond sur un budget quotidien partagé par adresse IP (relevé du 2026-12-07 :
+0,10 $ par jour, 0,001 $ par recherche) ; une clé personnelle gratuite (`GENEALOGISTE_CLE_OPENALEX`) est
+facultative et n'est jamais embarquée. La réponse est réduite au décompte et aux notices avant le cache et le
+registre (`gabarits.epurer_openalex`) : l'avis du service et la requête telle qu'il l'a reçue n'y entrent pas. Le
+parcours avec clé est testé sur réponse simulée seulement : aucune clé n'était disponible au relevé.
+
+**Persée.** La recherche porte sur les **titres** des articles (index plein texte du point SPARQL), pas sur le
+texte ni les résumés : elle est étroite, et une réponse vide ne dit rien du contenu des articles. Les termes sont
+réduits aux lettres, chiffres, espaces et traits d'union avant d'entrer dans la requête ; une recherche sans terme
+cherchable écarte le service sans requête (`services_ecartes`). Le service était muet le 2026-11-21 : un silence
+rend un échec structuré (`services_en_echec`), les autres services répondent.
+
+**IdRef, sur demande.** `services=["IDREF"]` rend des notices d'autorité (personnes, collectivités) qui servent à
+**désambiguïser** un nom d'auteur ou de collectivité (formes rejetées, identifiants BnF et VIAF) ; ce ne sont pas
+des références de littérature, IdRef n'est donc jamais interrogé par défaut. Elles suivent le format commun (PPN,
+nature `index`, `lu: notice_seule`) et sont inscrites au registre comme les autres. `sujet` peut alors contenir un
+nom d'auteur : la garde des vivants s'applique comme pour tout `sujet` (un nom de personne vivante de l'arbre est
+refusé avant toute requête) et, avec `personne`, aucun élément de son identité ne part.
+
+`contexte_local` garde les six services de #286 (`local.SERVICES_BIBLIO`) : OpenAlex, la recherche de Persée et
+IdRef ne sont interrogés que par `contexte_bibliographie`, tant qu'ils ne sont pas qualifiés sur les cas témoins
+(une recherche par échelle et par pays pèserait sur le budget partagé d'OpenAlex).
+
+Non livrés : `NAKALA`, `CULTURE-DATA` (pas de gabarit bibliographique) ; `PERSEE` et `OPENEDITION` (OAI-PMH : pas
+de recherche, l'analyseur `protocoles/oai.py` lit une notice dont l'identifiant est connu ; Persée se cherche par
+`PERSEE-SPARQL`, OpenEdition n'a pas de voie de recherche qualifiée et reste couvert par Isidore) ; `WIKIPEDIA`
+(jamais source de cet outil) ; services en lien seulement ou protégés. Demandés, ils sont listés dans
+`services_ecartes` avec leur motif (et la note du référentiel), sans requête.
 
 **Traitement.** Pour chaque service : `services.refus` (inconnu, lien seulement, protection, désactivé, clé
 absente, hors ligne) puis contrôle de l'hôte (`url_autorisee`) ; avec `personne`, une URL qui contiendrait un
@@ -780,8 +828,11 @@ URL masquée (clé et `mailto` remplacés par `***`, y compris sous leur forme e
 Limites : la période n'est pas envoyée (les services ne distinguent pas période étudiée et date de publication) ;
 les services REST reçoivent le seul lieu principal (pas de syntaxe booléenne documentée) ; la pertinence est lue sur
 le titre, les sujets et les mots-clés, pas sur le texte ; la nature « savante » n'est attribuée que sur une
-indication de la notice (thèse, évaluation par les pairs déclarée) ; `personne` est hors de l'identité « déjà
-fait » (deux demandes sans lieu ni sujet pour deux personnes différentes sont signalées comme la même).
+indication de la notice (thèse, évaluation par les pairs déclarée, article de Persée) ; `personne` est hors de
+l'identité « déjà fait » (deux demandes sans lieu ni sujet pour deux personnes différentes sont signalées comme la
+même). Limites voulues (#344) : une notice sans identifiant résolvable (thèse de theses.fr ou notice OpenAlex sans
+DOI) est écartée avec son motif et un lien de consultation, jamais renvoyée ; OpenAlex cherche aussi dans le texte,
+mais une notice dont ni le lieu ni le sujet ne figurent dans le titre ou la revue reste écartée.
 
 ### lieu_historique
 

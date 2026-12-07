@@ -1,0 +1,96 @@
+{
+ "responseHeader": {
+  "status": 0,
+  "QTime": 1,
+  "params": {
+   "fl": "id,ppn_z,recordtype_z,affcourt_z,affcourt_r,idsext_s",
+   "q": "all:(\"Courrières\")",
+   "wt": "json",
+   "fq": "recordtype_z:(a OR b)",
+   "rows": "5"
+  }
+ },
+ "response": {
+  "numFound": 8,
+  "start": 0,
+  "docs": [
+   {
+    "id": "3258226",
+    "ppn_z": "186049382",
+    "recordtype_z": "a",
+    "affcourt_z": "Barbou, Gabriel (1761-1827)",
+    "affcourt_r": [
+     "Barbou, Gabriel (1761-1827)",
+     "Barbou (Général)",
+     "Barbou des Courrières (Général)",
+     "Barbou des Courrières, Gabriel",
+     "Barbou des Courrières, Gabriel (Général)"
+    ],
+    "idsext_s": [
+     "0000000115216101",
+     "http://viaf.org/viaf/168004516",
+     "https://fr.wikipedia.org/wiki/Gabriel_Barbou_des_Courières"
+    ]
+   },
+   {
+    "id": "126041",
+    "ppn_z": "028285352",
+    "recordtype_z": "b",
+    "affcourt_z": "Compagnie des mines de houille de Courrières (France)",
+    "affcourt_r": [
+     "Compagnie des mines de houille de Courrières (France)",
+     "Courrières (Pas-de-Calais) -- Compagnie des mines de houille"
+    ],
+    "idsext_s": [
+     "http://catalogue.bnf.fr/ark:/12148/cb12015242b",
+     "frBN002637501",
+     "FRBNF120152422",
+     "FRBNF12015242",
+     "http://viaf.org/viaf/121802405"
+    ]
+   },
+   {
+    "id": "661223",
+    "ppn_z": "057479682",
+    "recordtype_z": "b",
+    "affcourt_z": "Union commerciale, artisanale et industrielle (Courrières, Pas-de-Calais)",
+    "affcourt_r": [
+     "Union commerciale, artisanale et industrielle (Courrières, Pas-de-Calais)"
+    ],
+    "idsext_s": [
+     "frBN013327436",
+     "http://viaf.org/viaf/206958385"
+    ]
+   },
+   {
+    "id": "792421",
+    "ppn_z": "067077390",
+    "recordtype_z": "b",
+    "affcourt_z": "Club d'histoire locale (Courrières, Pas-de-Calais)",
+    "affcourt_r": [
+     "Club d'histoire locale (Courrières, Pas-de-Calais)"
+    ],
+    "idsext_s": [
+     "frBN015081296",
+     "http://viaf.org/viaf/203859315"
+    ]
+   },
+   {
+    "id": "460872",
+    "ppn_z": "034566732",
+    "recordtype_z": "b",
+    "affcourt_z": "Courrières (Pas-de-Calais)",
+    "affcourt_r": [
+     "Courrières (Pas-de-Calais)"
+    ],
+    "idsext_s": [
+     "http://catalogue.bnf.fr/ark:/12148/cb12530986z",
+     "frBN01277376X",
+     "FRBNF125309863",
+     "FRBNF12530986",
+     "http://viaf.org/viaf/147708813"
+    ]
+   }
+  ]
+ }
+}

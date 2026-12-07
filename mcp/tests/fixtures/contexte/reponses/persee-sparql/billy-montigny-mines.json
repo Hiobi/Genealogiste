@@ -1,0 +1,23 @@
+{
+ "head": {
+  "link": [],
+  "vars": [
+   "doc",
+   "titre",
+   "doi",
+   "annee",
+   "debut",
+   "fin",
+   "numero",
+   "revue",
+   "citation",
+   "nom",
+   "prenom"
+  ]
+ },
+ "results": {
+  "distinct": false,
+  "ordered": true,
+  "bindings": []
+ }
+}
