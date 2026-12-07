@@ -1,0 +1,79 @@
+{
+  "service": "GALLICA-OAI",
+  "objet": "Réponses réelles de l'entrepôt OAI-PMH de la BnF (OAI-NUM, notices Dublin Core des documents numérisés de Gallica), enregistrées pour l'analyseur de notice de sources/gallica.py et le repli de gallica_notice (#430) ; rejouées par respx, aucun test n'accède au réseau.",
+  "enregistre_par": "#430 (repli OAI-PMH de gallica_notice)",
+  "documentation": "https://www.bnf.fr/fr/recuperer-des-notices-descriptives-de-documents-numerises-en-dublin-core-oai-num",
+  "etat": "réponses réelles, enregistrées le 2026-12-07 depuis le serveur de développement : lecture seule, une requête par URL, 3 s entre deux requêtes, six requêtes en tout (cinq GetRecord conservés, un ListIdentifiers non conservé). HTTP en clair : l'entrepôt ne répond pas en HTTPS à cette date (délai dépassé) et déclare lui-même cette adresse (Identify, baseURL). Corps conservés tels quels.",
+  "reponses": [
+    {
+      "fichier": "getrecord-bpt6k9417751z.xml",
+      "url": "http://oai.bnf.fr/oai2/OAIHandler?verb=GetRecord&metadataPrefix=oai_dc&identifier=oai:bnf.fr:gallica/ark:/12148/bpt6k9417751z",
+      "methode": "GET",
+      "date": "2026-12-07T20:59:53Z",
+      "statut": 200,
+      "type": "text/xml;charset=UTF-8",
+      "octets_origine": 2511,
+      "reduction": "aucune",
+      "empreinte": "sha256:92da0ad43dc8823ca025dccd5bef36ddf3d879194efe48094d3c62794168d7a1",
+      "client": "curl, User-Agent « Genealogiste/0.35.0 (+https://github.com/Hiobi/Genealogiste) », sans clé ni cookie",
+      "resultat": "réponse réelle",
+      "note": "fascicule de presse (set gallica:typedoc:periodiques:fascicules) conservé par une bibliothèque partenaire : dc:source « Bibliothèque nationale et universitaire de Strasbourg, D12107 », dc:publisher « [s.n.] », numéro dans dc:description « 1918/03/20 (N142). », notice de titre du périodique dans une dc:relation « …/cb43614725c/date » (pas de « Notice d'ensemble »), dc:format « Nombre total de vues :  674 », un dc:description vide"
+    },
+    {
+      "fichier": "getrecord-bpt6k5619759j.xml",
+      "url": "http://oai.bnf.fr/oai2/OAIHandler?verb=GetRecord&metadataPrefix=oai_dc&identifier=oai:bnf.fr:gallica/ark:/12148/bpt6k5619759j",
+      "methode": "GET",
+      "date": "2026-12-07T20:59:56Z",
+      "statut": 200,
+      "type": "text/xml;charset=UTF-8",
+      "octets_origine": 2517,
+      "reduction": "aucune",
+      "empreinte": "sha256:fea13fc2ed50fcafb07ba14294f3873c9a4a12077f5809fa98b2c7f45e3232ae",
+      "client": "curl, User-Agent « Genealogiste/0.35.0 (+https://github.com/Hiobi/Genealogiste) », sans clé ni cookie",
+      "resultat": "réponse réelle",
+      "note": "monographie en plusieurs volumes (set gallica:typedoc:monographies) : dc:relation « Notice d'ensemble : …/cb401421367 » (l'ensemble des volumes, pas un périodique), dc:publisher « Garnier frères (Paris) », dc:source « Bibliothèque nationale de France, département Littérature et art, YF-3270 »"
+    },
+    {
+      "fichier": "getrecord-bpt6k9134816r.xml",
+      "url": "http://oai.bnf.fr/oai2/OAIHandler?verb=GetRecord&metadataPrefix=oai_dc&identifier=oai:bnf.fr:gallica/ark:/12148/bpt6k9134816r",
+      "methode": "GET",
+      "date": "2026-12-07T21:00:41Z",
+      "statut": 200,
+      "type": "text/xml;charset=UTF-8",
+      "octets_origine": 2230,
+      "reduction": "aucune",
+      "empreinte": "sha256:ebe4b7a623b14844e2a22c9f9f7c1d1602d854a8ebc94f9d4f8435f940389d4b",
+      "client": "curl, User-Agent « Genealogiste/0.35.0 (+https://github.com/Hiobi/Genealogiste) », sans clé ni cookie",
+      "resultat": "réponse réelle",
+      "note": "fascicule d'almanach français pris dans la première page de ListIdentifiers (set gallica:typedoc:periodiques:fascicules, from=2026-11-01 ; cette liste n'est pas conservée) : dc:description « 1811 (A1812). » sans mention N (numéro inconnu), deux dc:publisher avec lieu « (A Niort) », dc:source sans cote"
+    },
+    {
+      "fichier": "getrecord-bpt6k97328652.xml",
+      "url": "http://oai.bnf.fr/oai2/OAIHandler?verb=GetRecord&metadataPrefix=oai_dc&identifier=oai:bnf.fr:gallica/ark:/12148/bpt6k97328652",
+      "methode": "GET",
+      "date": "2026-12-07T21:00:44Z",
+      "statut": 200,
+      "type": "text/xml;charset=UTF-8",
+      "octets_origine": 2320,
+      "reduction": "aucune",
+      "empreinte": "sha256:37bc591f2c5b8ef74cb1f36ec4d63002727a935e15ed3aa6e8924bc2f5b930b1",
+      "client": "curl, User-Agent « Genealogiste/0.35.0 (+https://github.com/Hiobi/Genealogiste) », sans clé ni cookie",
+      "resultat": "réponse réelle",
+      "note": "fascicule de presse française pris dans la même page de ListIdentifiers : dc:description « 1922/01/01 (A2,N13)-1922/01/31. » (année 2, numéro 13), dc:publisher « [s.n.] (Paris) », dc:source « CIRAD, 2016-120610 » (institution partenaire)"
+    },
+    {
+      "fichier": "getrecord-inconnu.xml",
+      "url": "http://oai.bnf.fr/oai2/OAIHandler?verb=GetRecord&metadataPrefix=oai_dc&identifier=oai:bnf.fr:gallica/ark:/12148/bpt6k0000000x",
+      "methode": "GET",
+      "date": "2026-12-07T20:59:59Z",
+      "statut": 200,
+      "type": "text/xml;charset=UTF-8",
+      "octets_origine": 585,
+      "reduction": "aucune",
+      "empreinte": "sha256:538e3fa22702e5d80065a8a4ac20307dbf0164facda3cdf0e35a23e3363e6eb8",
+      "client": "curl, User-Agent « Genealogiste/0.35.0 (+https://github.com/Hiobi/Genealogiste) », sans clé ni cookie",
+      "resultat": "réponse réelle : erreur OAI idDoesNotExist (HTTP 200)",
+      "note": "identifiant volontairement inexistant (bpt6k0000000x) pour enregistrer l'erreur OAI-PMH réelle d'une notice inconnue"
+    }
+  ]
+}

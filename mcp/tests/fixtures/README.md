@@ -39,3 +39,9 @@ publiques relevés le 27 novembre 2026 (napoléonien : Estaires, Marly, Lille, F
 valeur de commune inexistante ; consulaire : Marly, Saint-Remy-Mal-Bati, négatif obtenu de même), réduits au
 formulaire ou aux balises lues. Titres, cotes et ARK de lots de plans réels, non nominatifs ; aucune liste
 relevée n'a de page 2. Sans aucune vue ni contenu : ni script, ni cookie, ni personne.
+
+`gallica-oai/` (#430) : cinq réponses réelles, non modifiées, de l'entrepôt OAI-PMH de la BnF
+(`http://oai.bnf.fr/oai2/OAIHandler`, `GetRecord`, relevé du 7 décembre 2026 ; `MANIFESTE.json` : URL, date,
+code HTTP, empreinte). Notices bibliographiques publiques (Licence Ouverte) de trois fascicules de
+périodiques, d'une monographie de 1867 et d'un identifiant inexistant ; les seuls noms sont ceux d'auteurs
+et de contributeurs d'imprimés parus de 1811 à 1922, portés par les notices. Aucune personne vivante.

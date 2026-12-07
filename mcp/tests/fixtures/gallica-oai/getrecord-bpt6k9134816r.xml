@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?><OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/ http://www.openarchives.org/OAI/2.0/OAI-PMH.xsd"><responseDate>2026-12-07T21:00:41Z</responseDate><request verb="GetRecord" metadataPrefix="oai_dc" identifier="oai:bnf.fr:gallica/ark:/12148/bpt6k9134816r">http://oai.bnf.fr/oai2/OAIHandler</request><GetRecord><record><header><identifier>oai:bnf.fr:gallica/ark:/12148/bpt6k9134816r</identifier><datestamp>2026-11-04</datestamp><setSpec>gallica:typedoc:periodiques:fascicules</setSpec></header><metadata><oai_dc:dc xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/oai_dc/ http://www.openarchives.org/OAI/2.0/oai_dc.xsd">
+<dc:identifier>http://gallica.bnf.fr/ark:/12148/bpt6k9134816r</dc:identifier>
+<dc:date>1811</dc:date>
+<dc:description>  1811</dc:description>
+<dc:description>1811 (A1812).</dc:description>
+<dc:description/>
+<dc:title>Almanach pour l'an neuf de la République (1800 et 1801) [-pour l'an de grâce 1815]</dc:title>
+<dc:publisher>chez Élies, libraire, et imprimeur de la Préfecture, rue de l'Université (A Niort)</dc:publisher>
+<dc:publisher>chez Élies, imp., place de la Comédie. Et chez mad. Élies-Orillat, libraire, rue Bonapartechez Élies, imp., place de la Comédie. Et chez mad. Élies-Orillat, libraire, rue Bonaparte (A Niort)</dc:publisher>
+<dc:type xml:lang="fre">texte</dc:type>
+<dc:type xml:lang="eng">text</dc:type>
+<dc:type xml:lang="fre">publication en série imprimée</dc:type>
+<dc:type xml:lang="eng">printed serial</dc:type>
+<dc:language>fre</dc:language>
+<dc:relation>Notice du catalogue : http://catalogue.bnf.fr/ark:/12148/cb32689977k</dc:relation>
+<dc:source>Médiathèque Jacques-Chirac, Troyes Champagne Métropole</dc:source>
+<dc:rights xml:lang="fre">domaine public</dc:rights>
+<dc:rights xml:lang="eng">public domain</dc:rights>
+<dc:relation>http://gallica.bnf.fr/ark:/12148/cb32689977k/date</dc:relation>
+</oai_dc:dc>
+</metadata></record></GetRecord></OAI-PMH>

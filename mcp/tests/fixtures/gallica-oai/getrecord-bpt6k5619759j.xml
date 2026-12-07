@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?><OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/ http://www.openarchives.org/OAI/2.0/OAI-PMH.xsd"><responseDate>2026-12-07T20:59:56Z</responseDate><request verb="GetRecord" metadataPrefix="oai_dc" identifier="oai:bnf.fr:gallica/ark:/12148/bpt6k5619759j">http://oai.bnf.fr/oai2/OAIHandler</request><GetRecord><record><header><identifier>oai:bnf.fr:gallica/ark:/12148/bpt6k5619759j</identifier><datestamp>2021-09-29</datestamp><setSpec>gallica:theme:8:84</setSpec><setSpec>gallica:typedoc:monographies</setSpec></header><metadata><oai_dc:dc xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/oai_dc/ http://www.openarchives.org/OAI/2.0/oai_dc.xsd">
+<dc:identifier>http://gallica.bnf.fr/ark:/12148/bpt6k5619759j</dc:identifier>
+<dc:title>Oeuvres complètes de Molière : accompagnées de notes tirées de tous les commentateurs avec des remarques nouvelles. Monsieur de Pourceaugnac / par M. Félix Lemaistre</dc:title>
+<dc:relation>Notice d'ensemble : http://catalogue.bnf.fr/ark:/12148/cb401421367</dc:relation>
+<dc:creator>Molière (1622-1673). Auteur du texte</dc:creator>
+<dc:creator>Voltaire (1694-1778). Auteur du texte</dc:creator>
+<dc:creator>La Harpe, Jean François de (1739-1803). Auteur du texte</dc:creator>
+<dc:creator>Auger, Louis-Simon (1772-1829). Auteur du texte</dc:creator>
+<dc:contributor>Lemaistre, Félix (18..-19.. ; philologue classique). Éditeur scientifique</dc:contributor>
+<dc:publisher>Garnier frères (Paris)</dc:publisher>
+<dc:date>1867</dc:date>
+<dc:description>Comprend : Vie de Molière ; Molière et la comédie ; Extraits du Discours sur la comédie</dc:description>
+<dc:format>3 vol. (XXXVI-496, 557, 502 p.) ; 19 cm</dc:format>
+<dc:language>fre</dc:language>
+<dc:relation>Notice du catalogue : http://catalogue.bnf.fr/ark:/12148/cb401421367</dc:relation>
+<dc:type xml:lang="eng">text</dc:type>
+<dc:type xml:lang="fre">monographie imprimée</dc:type>
+<dc:type xml:lang="eng">printed monograph</dc:type>
+<dc:source>Bibliothèque nationale de France, département Littérature et art, YF-3270</dc:source>
+<dc:rights xml:lang="fre">domaine public</dc:rights>
+<dc:rights xml:lang="eng">public domain</dc:rights>
+</oai_dc:dc>
+</metadata></record></GetRecord></OAI-PMH>
