@@ -24,7 +24,10 @@ nom=…, prenom=…, commune=…, type_acte="N"|"M"|"D", annee=…, annee_fin=�
 ailleurs (Guadeloupe, Martinique, Réunion, Sénégal, Inde…) et après 1904 : commune, type et année, une ligne par
 registre. Chaque résultat donne l'ARK (61561) et un manifeste IIIF à passer à `archives_naviguer`,
 `archive_image` ou `piece_archiver`. Un résultat d'index est une source dérivée : lire l'image de l'acte. Les
-anciennes URL `caomec2` (osd.php) sont mortes : citer l'ARK (docs/acces-machine-archives.md).
+anciennes URL `caomec2` (osd.php) sont mortes : citer l'ARK (docs/acces-machine-archives.md). Les outils les
+refusent sans requête (`statut: hors_service`) ; `anom_migrer_urls()` les inventorie dans l'arbre : image
+`collection/…` convertie (proposition, accord), URL par critères rendue en recherche `anom_recherche`
+pré-remplie, `?acte=` et `?registre=` sans équivalent (retrouver l'acte par la recherche, jamais d'URL devinée).
 Pour AD59 et les services Mnesys du référentiel (AD14, AD19, AD25, AD27, AD37, AD39, AD51, AD55, AD58, AD69, AD80, AD90, AD91, AD972), `archives_registres(service=…, commune=…, annee=…, type_acte="N"|"M"|"D", personne=id)`
 localise les registres depuis le résultat officiel. Une page par appel ; poursuivre explicitement avec
 `page_suivante`. `NMD` ou le type vide ne filtre pas le type ; `type_acte="TD"` donne les tables décennales
