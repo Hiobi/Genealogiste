@@ -365,7 +365,16 @@ correspondance du mode direct ; l'arbre obtenu suit ensuite exactement le chemin
   relocalisé (`import.medias.fichiers`). Rien n'est rangé dans le vault ni déplacé. Une fois l'import appliqué,
   les ranger selon la convention : `pieces_proposer(dossier=<zone_attente>, suivre_medias=true)` (plan), puis,
   après accord, `pieces_appliquer` et la proposition `modifier_media` qui suit ([pièces](pieces.md)). Un
-  import refusé ne laisse aucune zone ; une proposition abandonnée laisse la sienne, à supprimer à la main.
+  import refusé ne laisse aucune zone. Chaque zone est suivie par un fichier voisin `<zone>.jeton` (le jeton de
+  sa proposition) :
+  - proposition **appliquée** : la zone appartient à l'arbre (ses médias y pointent), seul le suivi est retiré ;
+  - proposition **annulée** par `arbre_annuler_proposition` : la zone et son suivi sont supprimés
+    (`zone_attente_retiree`), sauf si l'arbre courant ou une entrée de la file de propositions cite encore son
+    chemin, ou si la vérification échoue : la zone est alors gardée (`zone_attente_conservee`, `motif`). Un lien
+    symbolique ou un dossier hors de `<données>/imports/gramps/` n'est jamais supprimé ;
+  - proposition **expirée** sans être appliquée : la zone n'est jamais supprimée d'office ; l'import Gramps
+    suivant la signale (`import.zones_abandonnees`, avertissement), à retirer à la main si l'import n'est plus
+    voulu (le paquet d'origine n'est jamais touché : un nouvel import la recrée).
   Limite : un paquet dont un membre porte un nom non portable (chemin absolu Windows `C:\…`, antislash) est
   refusé en entier, comme un nom dangereux ; ranger les médias sous le dossier des médias de Gramps (chemins
   relatifs) avant d'exporter.
@@ -378,7 +387,31 @@ perdu en silence : `import.non_repris` compte les valeurs en moins **par chemin 
 le fichier lu à ce que l'arbre importé redonnerait (`Person.address_list[]: 1`, `Note.text.tags[]: 38`,
 `Place.alt_names[]: 8`, `Métadonnées.signets: 4`…), et la proposition porte un avertissement. C'est un
 compteur, pas un diff : une valeur gardée sous une autre forme (hiérarchie de lieux aplatie en titre
-« Commune, Département, Pays ») est comptée sous son ancien chemin. Sur l'arbre d'exemple de Gramps, par exemple :
+« Commune, Département, Pays ») est comptée sous son ancien chemin. Un marqueur géré est compté sous son nom
+logique (`Sosa-UID` relu puis réécrit `Genealogiste-UID` n'est pas une perte), et une note générée
+(`Genealogiste:auto`, `Sosa:auto`), régénérée par Genealogiste, n'est comptée ni comme note ni comme référence.
+
+`import.non_repris_detail` désigne, pour chaque chemin compté (hors `Métadonnées.*`), les **objets du fichier**
+concernés par leur identifiant Gramps (`I0044`, `F0017`, `N0009`, nom d'une étiquette ; identifiant réattribué
+s'il figure dans `import.identifiants_reattribues`), pour les retrouver dans Gramps Desktop avant ou après
+l'import. Jamais de nom ni de valeur :
+
+```json
+{"champ": "Person.address_list[]", "perdues": 1, "exact": true, "objets": ["I00044"]}
+```
+
+- `exact: true` : les objets listés perdent effectivement la valeur. Personnes, familles, sources, dépôts,
+  médias et étiquettes gardent leur identifiant dans l'arbre et sont comparés objet par objet ; pour les autres
+  classes, le chemin est perdu en entier ;
+- `exact: false` : événements, lieux, citations et notes reçoivent un identifiant neuf dans l'arbre ; quand une
+  partie seulement des valeurs d'un chemin est perdue (titres de lieux aplatis, citations regroupées), la liste
+  donne les objets qui **portent** ce champ, parmi lesquels se trouvent ceux qui le perdent ;
+- au plus 20 identifiants par chemin dans la réponse (`objets_en_plus` : le reste) ; si la liste est tronquée,
+  la liste complète est écrite dans `<données>/imports/gramps/<nom>-<AAAAMMJJ-HHMMSS>-non-repris.json`
+  (identifiants et chemins seulement, nom neuf, jamais d'écrasement), chemin donné par
+  `import.non_repris_detail_complet` et l'avertissement.
+
+Sur l'arbre d'exemple de Gramps, par exemple :
 étiquettes des lieux, noms alternatifs et noms datés des lieux, hiérarchie et types de lieux, adresses, URL,
 texte stylé, ordonnances LDS, attributs utilisateur (âge, profession…), suffixe, titre et nom d'usage,
 patronymes multiples, rectangles des références de médias, notes privées, plusieurs dépôts d'une source, et

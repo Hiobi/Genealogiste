@@ -61,7 +61,9 @@ Opération interne : `remplacer_arbre` (`mode` `ajouter` ou `remplacer`, `gedcom
 `/genealogiste:import`, qui présente le bilan et le diff avant l'accord.
 
 Une proposition qu'on ne veut pas appliquer s'abandonne avec `arbre_annuler_proposition(jeton)` : son jeton
-est invalidé et rien n'est écrit. Sans cela, le jeton expire au bout d'une heure.
+est invalidé et rien n'est écrit. Sans cela, le jeton expire au bout d'une heure. Pour un import de paquet
+`.gpkg`, la zone d'attente de ses médias est retirée avec la proposition annulée
+([Gramps Desktop](gramps.md#médias)).
 
 ### Étiquettes (#262)
 
@@ -273,7 +275,8 @@ Les défauts déjà présents ne bloquent pas : `arbre_coherence` les signale (`
 notes partagées renumérotés, y compris les références imbriquées (citations des médias, médias des citations,
 renvois `@N…@`) ; UID en collision réattribués. Même règle pour un fichier de Gramps Desktop (Gramps XML
 `.gramps` ou paquet `.gpkg`, reconnus au contenu) : ses `gramps_id` servent d'identifiants avant
-renumérotation ; ce que l'arbre ne représente pas est compté dans `import.non_repris` et les médias d'un
+renumérotation ; ce que l'arbre ne représente pas est compté dans `import.non_repris` (objets concernés :
+`import.non_repris_detail`) et les médias d'un
 paquet attendent dans `<données>/imports/gramps/` ([Gramps Desktop](gramps.md#import-depuis-gramps-desktop)).
 
 **Fusion** (`fusionner_personnes`), champ par champ :
