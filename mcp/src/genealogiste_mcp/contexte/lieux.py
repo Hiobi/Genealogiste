@@ -30,6 +30,7 @@ import xml.etree.ElementTree as ET
 from datetime import date as Date
 from urllib.parse import urlencode
 
+from ..http import SourceError
 from ..normalize.dates import parse_date
 from ..normalize.pays import pays_du_lieu, pays_resume
 from ..normalize.places import normalize_place
@@ -57,7 +58,10 @@ NIVEAU_TUILE = "14"  # niveau de tuile préféré (sinon le plus fin disponible 
 # dictionnaire, distinct des constantes de points d'accès relevées par test_politique_acces).
 LIENS = {"fiche_cassini": "http://cassini.ehess.fr/cassini/fr/html/fiche.php?select_resultat={}",  # format P8422
          "nakala_cassini": "https://doi.org/10.34847/nkl.e0556oog",
-         "nakala_districts": "https://doi.org/10.34847/nkl.54ff05lv"}
+         "nakala_districts": "https://doi.org/10.34847/nkl.54ff05lv",
+         # suite manuelle quand INSEE Melodi n'est pas lu (#346) ; pages relevées en 200 le 2026-12-07
+         "insee_dossier_commune": "https://www.insee.fr/fr/statistiques/2011101?geo=COM-{}",
+         "insee_jeu_population": f"https://catalogue-donnees.insee.fr/fr/catalogue/recherche/{JEU_POPULATION}"}
 
 NS = {"w": "http://www.opengis.net/wmts/1.0", "ows": "http://www.opengis.net/ows/1.1",
       "xlink": "http://www.w3.org/1999/xlink", "gml": "http://www.opengis.net/gml/3.2"}
@@ -320,12 +324,14 @@ def _consultation(cassini: dict, installee: bool = False) -> list[dict]:
 # ---------------------------------------------------------------------------- population (Melodi)
 
 def _population(ctx: SourceContext, code: str, d0: str, d1: str, requetes: dict, consultation: list[dict]) -> dict:
+    y1 = int(d1[:4])
     if refus := services.refus("INSEE-MELODI", ctx.config):
         requetes["melodi"] = "non interrogé : " + refus["erreur"]
-        return _inconnu("population", refus["erreur"], consultation)
+        return _population_non_lue("non_interroge", refus["erreur"], refus["erreur"], code, y1, consultation)
     url_cat, url_data = f"{MELODI}/catalog/{JEU_POPULATION}", f"{MELODI}/data/{JEU_POPULATION}"
     if not (services.url_autorisee("INSEE-MELODI", url_cat) and services.url_autorisee("INSEE-MELODI", url_data)):
-        return _inconnu("population", "point d'accès Melodi hors référentiel", consultation)
+        motif = "point d'accès Melodi hors référentiel"
+        return _population_non_lue("hors_referentiel", motif, motif, code, y1, consultation)
     params = {"jeu": JEU_POPULATION, "code_insee": code}
     try:
         cat, _ = ctx.http.get(url_cat, ttl=30 * DAY, source="melodi")
@@ -338,7 +344,12 @@ def _population(ctx: SourceContext, code: str, d0: str, d1: str, requetes: dict,
     except Exception as exc:  # noqa: BLE001
         e = error_envelope(ctx, "melodi", "population", params, exc)
         requetes["melodi"] = "erreur : " + e["erreur"]
-        return _inconnu("population", f"INSEE Melodi : {e['erreur']}", consultation)
+        statut = ("bloque_antirobot" if e.get("statut") == "bloque_antirobot" else
+                  "service_indisponible" if isinstance(exc, SourceError) and "réponse non JSON" not in str(exc) else
+                  "reponse_illisible")
+        suivi = {k: e[k] for k in ("journal", "reessayer_apres", "echec_memorise", "coupe_circuit") if k in e}
+        return _population_non_lue(statut, f"INSEE Melodi : {e['erreur']}", e["erreur"], code, y1, consultation,
+                                   **suivi)
     titres = cat.get("title") if isinstance(cat.get("title"), list) else []
     titre = next((t.get("content", "") for t in titres if isinstance(t, dict) and t.get("lang") == "fr"), "")
     temporal = cat.get("temporal") or {}
@@ -349,7 +360,7 @@ def _population(ctx: SourceContext, code: str, d0: str, d1: str, requetes: dict,
     if not obs:
         return _inconnu("population", f"aucune observation Melodi pour {geo_code} (commune absente de la géographie "
                                       f"au {geographie})", consultation)
-    y0, y1 = int(d0[:4]), int(d1[:4])
+    y0 = int(d0[:4])
     avant = [o for o in obs if o[0] <= y1]
     if not avant:
         return _inconnu("population", f"date antérieure à la première année du jeu Melodi ({premiere or obs[0][0]}) : "
@@ -365,6 +376,41 @@ def _population(ctx: SourceContext, code: str, d0: str, d1: str, requetes: dict,
         out["ecart_annees"] = y0 - annee
     out["annees_disponibles"] = [o[0] for o in obs]
     return out
+
+
+CONSIGNES_POPULATION = {
+    "non_interroge": "Aucune requête n'a été émise vers INSEE Melodi (voir le motif) : la population n'a pas été "
+                     "cherchée, ce qui ne dit rien de son existence dans les sources.",
+    "hors_referentiel": "Aucune requête n'a été émise : le point d'accès n'est pas celui du référentiel des services "
+                        "de contexte.",
+    "service_indisponible": "INSEE Melodi n'a pas répondu : la population n'a pas pu être lue, ce qui ne dit rien de "
+                            "son existence dans les sources. Réessayer plus tard (pas en boucle) ou la relever à la "
+                            "main sur les pages indiquées, puis la citer avec sa source.",
+    "bloque_antirobot": "INSEE Melodi a opposé une protection : aucun contournement. Relever la population à la main "
+                        "sur les pages indiquées, puis la citer avec sa source.",
+    "reponse_illisible": "INSEE Melodi a répondu, mais la réponse n'a pas la forme attendue par le plugin (format "
+                         "changé ?) : relever la population à la main sur les pages indiquées et signaler le défaut.",
+}
+
+
+def _population_non_lue(statut: str, motif: str, detail: str, code: str, y1: int, consultation: list[dict],
+                        **suivi) -> dict:
+    """Niveau « inconnu » dont la cause est le service (non interrogé, muet, protégé, illisible) et non l'absence
+    de donnée (#346) : statut structuré, motif, dernier relevé du référentiel et suite manuelle avec liens."""
+    s = services.par_code("INSEE-MELODI") or {}
+    debut = ((s.get("couverture") or {}).get("periode") or {}).get("de")
+    etat = {"service": "INSEE-MELODI", "statut": statut, "motif": detail, **suivi,
+            "dernier_releve": {"site_repond_le": s.get("site_repond_le", ""), "releve": s.get("releve", "")},
+            "consigne": CONSIGNES_POPULATION[statut],
+            "suite_manuelle": [
+                {"titre": f"INSEE, dossier complet de la commune {code} (population depuis 1968)",
+                 "url": LIENS["insee_dossier_commune"].format(code)},
+                {"titre": f"Catalogue des données de l'INSEE, jeu {JEU_POPULATION}",
+                 "url": LIENS["insee_jeu_population"]}]}
+    if isinstance(debut, int) and y1 < debut:
+        etat["hors_couverture"] = (f"le jeu commence en {debut} : même joignable, INSEE Melodi ne donne pas de "
+                                   f"population pour {y1} ; sources antérieures : voir « consultation »")
+    return {**_inconnu("population", motif, consultation), "indisponibilite": etat}
 
 
 def _observations(data, geo_code: str) -> list[tuple[int, str, int]]:

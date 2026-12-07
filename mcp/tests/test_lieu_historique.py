@@ -201,3 +201,58 @@ def test_commune_absente_du_cog(app, routes):
     assert res["commune"] is None and _niveau(res, "commune")["valeur"] == "inconnu"
     assert res["population"]["valeur"] == "inconnu"
     assert all(c["lien"] is None for c in res["cartes"]["retenues"])  # pas de coordonnées : pas de lien
+
+
+# ------------------------------------------------- #346 : Melodi non lu, la réponse dit pourquoi et quoi faire
+
+def _melodi_coupe(routes) -> None:
+    """Coupure relevée le 2026-11-23 (docs/releves-contexte-2026-11-23.md) : connexion fermée sans réponse."""
+    routes.get(f"{lieux.MELODI}/catalog/{lieux.JEU_POPULATION}").mock(
+        side_effect=httpx.RemoteProtocolError("Server disconnected without sending a response."))
+
+
+def test_melodi_connexion_coupee_statut_motif_et_suite_manuelle(app, routes):
+    _melodi_coupe(routes)
+    res = server.lieu_historique(CODE, "1975")
+    pop = res["population"]
+    assert pop["valeur"] == "inconnu" and pop["source"] is None and pop["motif"].startswith("INSEE Melodi : ")
+    etat = pop["indisponibilite"]
+    assert (etat["service"], etat["statut"]) == ("INSEE-MELODI", "service_indisponible")
+    assert "RemoteProtocolError" in etat["motif"] and "api.insee.fr" in etat["motif"]
+    assert "n'a pas répondu" in etat["consigne"] and "hors_couverture" not in etat
+    assert [s["url"] for s in etat["suite_manuelle"]] == [
+        f"https://www.insee.fr/fr/statistiques/2011101?geo=COM-{CODE}",
+        "https://catalogue-donnees.insee.fr/fr/catalogue/recherche/DS_POPULATIONS_HISTORIQUES"]
+    assert etat["dernier_releve"]["site_repond_le"] and etat["dernier_releve"]["releve"]
+    assert etat["journal"]  # entrée de journal de la requête en erreur
+    assert res["requetes"]["melodi"].startswith("erreur : ")
+    # le reste de la réponse n'est pas affecté par la panne d'un service
+    assert _niveau(res, "nom")["valeur"] == "Billy-Montigny" and res["cartes"]["retenues"]
+
+
+def test_melodi_coupe_avant_1968_dit_que_le_jeu_ne_couvre_pas_la_date(app, routes):
+    _melodi_coupe(routes)
+    etat = server.lieu_historique(CODE, "1906")["population"]["indisponibilite"]
+    assert etat["statut"] == "service_indisponible"
+    assert "1968" in etat["hors_couverture"] and "1906" in etat["hors_couverture"]
+
+
+def test_melodi_reponse_illisible_distinguee_de_la_panne(app, routes):
+    routes.get(f"{lieux.MELODI}/catalog/{lieux.JEU_POPULATION}").respond(200, json={"identifier": "X"})
+    etat = server.lieu_historique(CODE, "1975")["population"]["indisponibilite"]
+    assert etat["statut"] == "reponse_illisible" and "spatialTemporal" in etat["motif"]
+    assert "forme attendue" in etat["consigne"] and etat["suite_manuelle"]
+
+
+def test_melodi_non_interroge_statut_sans_requete(app, routes):
+    app.config.contexte_services = ()
+    etat = server.lieu_historique(CODE, "1975")["population"]["indisponibilite"]
+    assert etat["statut"] == "non_interroge" and "désactivé" in etat["motif"] and "journal" not in etat
+    assert "Aucune requête" in etat["consigne"] and etat["suite_manuelle"][0]["url"].endswith(f"COM-{CODE}")
+    assert not any(urlsplit(str(c.request.url)).hostname == "api.insee.fr" for c in routes.calls)
+
+
+def test_population_inconnue_par_absence_de_donnee_sans_indisponibilite(app, routes):
+    """Service joignable, date avant 1968 : « inconnu » tient à la couverture du jeu, pas à une panne."""
+    pop = server.lieu_historique(CODE, "1906")["population"]
+    assert pop["valeur"] == "inconnu" and "indisponibilite" not in pop
