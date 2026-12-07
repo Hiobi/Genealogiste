@@ -126,6 +126,7 @@ Notice bibliographique **récupérée** par le plugin, jamais reconstituée de m
 | `titre`, `publication`, `annee`, `pages` | `publication` : revue, éditeur, université ou titre du journal selon `type_document` |
 | `type_document` | `article`, `chapitre`, `monographie`, `these`, `presse`, `autre` (défaut) |
 | `volume`, `numero`, `lieu_edition`, `date` | compléments de citation ; `date` : date ISO d'un numéro de presse |
+| `vue`, `institution` | presse (#430), facultatifs : `vue` = numéro de vue de la visionneuse (Gallica `fN`, entier à partir de 1), distinct de la page imprimée portée par `pages` ; `institution` = institution de conservation donnée par la notice ou par l'utilisateur. Pour la presse, `titre` est le titre de l'article. Une entrée de registre antérieure, sans ces champs, reste lisible |
 | `evaluation_par_les_pairs` | `oui`, `non`, `inconnu` (défaut) |
 | `acces` | `libre`, `restreint`, ou vide (non renseigné par le service) |
 | `lu` | `oui` (texte lu) ou `notice_seule` (défaut : signalé « non lu ») |
@@ -159,6 +160,13 @@ et `consulte_le` ; sinon rien n'est inscrit. `est_consultee(identifiant)` et `li
 identifiant, sa clé ou une forme libre (`10.…`, `https://doi.org/…`, `hal-…`). Un élément de contexte dont la
 source n'est pas au registre est écarté.
 
+Exception nommée (#430) : l'**import manuel** de [`presse_importer`](#presse_importer). La page a été consultée par
+l'utilisateur dans son navigateur et décrite par lui ; le plugin n'émet aucune requête, donc il n'y a aucune
+réponse à contrôler. `enregistrer_import_manuel(reference)` exige `service`, `consulte_le` et une `requete` égale
+à `registre.IMPORT_MANUEL` (« import manuel : référence fournie par l'utilisateur, aucune requête émise par le
+plugin ») ; l'entrée porte `origine: import_manuel` et aucun statut HTTP. Rien ne fait passer cette référence pour
+une notice récupérée par le plugin : sa trace de consultation dit qui l'a lue.
+
 Stockage : `<données>/references-consultees.jsonl` (une ligne par consultation, la dernière l'emporte), hors du
 cache SQLite : `cache_purger` ne le vide jamais. Accessible dans le serveur par `App.registre_references`.
 
@@ -171,11 +179,32 @@ ISO 690 par défaut, *Evidence Explained* en option, choisi par `GENEALOGISTE_CO
   p. 45-67. [Consulté le 23 novembre 2026]. DOI 10.3406/rnord.1975.3360.`
 - thèse : `MARTIN, Paul. Les houillères du Nord, 1880-1914. Thèse de doctorat. Lille : Université de Lille, 1998.
   [Consulté le 23 novembre 2026]. HAL tel-01234567.`
-- numéro de presse : `Le Grand Écho du Nord de la France. 12 mars 1906, n° 71, p. 2. [Consulté le 23 novembre
-  2026]. ark:/12148/bpt6k4659837. [Notice seule, non lu.]`
+- article de presse (Gallica) : `La catastrophe de Courrières. Le Grand Écho du Nord de la France. 12 mars 1906,
+  n° 71, p. 2, vue 4. Bibliothèque nationale de France. [Consulté le 7 décembre 2026]. ark:/12148/bpt6k4659837.
+  Source gallica.bnf.fr / BnF.`
 
 Une référence incomplète est citée avec ses champs connus, suivis de `[Non renseigné : auteur, année.]` : aucun
 champ n'est complété de mémoire ni remplacé par « s. d. » ou « s. n. ».
+
+**Presse** (#430). La citation d'un numéro de presse comprend sept éléments, dans les deux styles :
+
+| Élément | Champ | Absent |
+|---|---|---|
+| titre du journal | `publication` | `titre du journal` |
+| date de publication du fascicule | `date` (à défaut `annee`) | `date` |
+| page **imprimée** | `pages` (« p. 2 ») ; la vue de la visionneuse est citée à part (« vue 4 », champ `vue`) et n'est jamais prise pour la page | `page imprimée` |
+| titre de l'article | `titre` | `titre de l'article` |
+| URL pérenne | `identifiant` : ARK, sinon URL (`Disponible à l'adresse : …`) | (obligatoire : une référence sans identifiant est refusée) |
+| date de consultation | `consulte_le` | `date de consultation` |
+| institution de conservation | `institution` | `institution de conservation` |
+
+Un élément absent est nommé dans `[Non renseigné : …]`, jamais déduit ni complété : la référence d'un fascicule
+entier rendue par `presse_recherche` porte donc `[Non renseigné : page imprimée, titre de l'article.]` tant que la
+page n'a pas été lue. Une référence obtenue de Gallica (`service: GALLICA`) porte la mention exigée par les
+[conditions d'utilisation des contenus de Gallica](https://gallica.bnf.fr/edit/und/conditions-dutilisation-des-contenus-de-gallica) :
+`Source gallica.bnf.fr / BnF`. *Evidence Explained* : `« La catastrophe de Courrières », Le Grand Écho du Nord de
+la France, 12 mars 1906, n° 71, p. 2, vue 4 ; Bibliothèque nationale de France ; ark:/12148/bpt6k4659837 ; Source
+gallica.bnf.fr / BnF ; consulté le 7 décembre 2026.`
 
 ### Contrôles de portée (`portee`)
 
@@ -258,7 +287,7 @@ l'analyseur précise notice par notice.
 | `APE` | Archives Portal Europe | aucun | requise | primaire | EU | lien seulement | 2026-11-21 : point d'accès en 404, à qualifier ; 2026-11-23 : 403 sur la page d'accueil (serveur Cloudflare) |
 | `FRANCEARCHIVES` | FranceArchives | aucun | aucune | index | FR | lien seulement | 2026-11-21 : redirection JavaScript, pas d'API qualifiée ; 2026-11-23 : 200 |
 | `CASSINI-EHESS` | Des villages de Cassini aux communes d'aujourd'hui (EHESS) | aucun | aucune | secondaire_savante | FR, 1793-1999 | lien seulement | sans réponse (30 s) les deux fois ; accès machine à qualifier (#322) |
-| `RETRONEWS` | Retronews | aucun | aucune | primaire | FR | lien seulement | 2026-11-21 et 2026-11-23 : 200 ; pas d'API publique connue |
+| `RETRONEWS` | Retronews | aucun | aucune | primaire | FR | lien seulement ; import manuel d'une URL collée par [`presse_importer`](#presse_importer), sans requête | 2026-11-21 et 2026-11-23 : 200 ; pas d'API publique connue ; 2026-12-07 : `robots.txt` interdit le site aux robots d'IA |
 
 Restent à relever avant les analyseurs (#286 à #289, réponses enregistrées #323) : conditions d'utilisation,
 quotas et documentation de chaque service. Un service passe de `lien_seulement` à `api` seulement avec une réponse
@@ -617,7 +646,11 @@ Limites : la fenêtre ne voit que l'arbre ; elle ne déduit aucune date d'un con
   `citation`), plus `url`, `vue` (numéro de vue Gallica `fN`, pas forcément la page imprimée), `page_imprimee`
   (foliotation rendue par le service Pagination de Gallica, #430 ; `null` si elle n'a pas été relevée ou si la
   vue n'est pas paginée, jamais déduite de la vue), `ocr`, `extrait`
-  et, si un extrait OCR est donné, `mention: « lecture OCR non vérifiée »`, `au_registre`, `suite`. Chaque
+  et, si un extrait OCR est donné, `mention: « lecture OCR non vérifiée »`, `au_registre`, `suite`. Citation
+  (#430) : la référence porte ce que les réponses donnent et rien d'autre : `vue` (ContentSearch), `pages` =
+  `page_imprimee` quand Pagination la rend, `institution` (`dc:source` de la notice SRU, tel quel : institution,
+  département et cote), `consulte_le`, et la mention `Source gallica.bnf.fr / BnF` ; ce qui manque est cité
+  `[Non renseigné : …]`. Chaque
   référence est inscrite au registre des références consultées (réponse 2xx contenant l'ARK) ; `lu` reste
   `notice_seule` : relire l'image (`gallica_iiif`), l'archiver (`piece_archiver`), puis citer numéro et page lus.
 - **Résultats d'Europeana** (#343) : une `Reference` par notice (`nature: primaire`, `type_document: autre`,
@@ -631,8 +664,8 @@ Limites : la fenêtre ne voit que l'arbre ; elle ne déduit aucune date d'un con
 - **Sans résultat** : `statut: tache_manuelle` (ou `bloque_antirobot` si Gallica oppose un défi, avec `consigne`,
   `suite` sans navigateur et, avec `enquete`, une tâche manuelle dans l'enquête), `recherche_negative` et
   `tache_manuelle` : motif par service, liens de consultation, ce qu'il faut relever (titre, date, numéro, page,
-  extrait lu sur l'image), reprise par `source_collee`, `piece_archiver` ou `media_enregistrer`. Jamais de
-  résultat inventé.
+  extrait lu sur l'image), reprise par `presse_importer` (page de presse lue par l'utilisateur : référence et
+  citation), `source_collee`, `piece_archiver` ou `media_enregistrer`. Jamais de résultat inventé.
 - **Journal** : recherche Gallica (`gallica`/`sru`, positive, négative ou bloquée), recherche Europeana
   (`europeana`/`search`, URL sans clé) et synthèse
   `presse`/`presse_recherche` (motifs par service ; statut `positif`, `negatif`, `bloque_antirobot` ou `manuel`).
@@ -642,7 +675,7 @@ Limites : la fenêtre ne voit que l'arbre ; elle ne déduit aucune date d'un con
 | Gallica | client existant (`sources/gallica.py` : SRU sur les fascicules, puis `ContentSearch` pour la vue et l'extrait OCR des 3 premiers documents, et `Pagination` pour la page imprimée de ces vues : une requête par document qui a une occurrence, #430) ; coupe-circuit et plafonds du client commun | page d'accueil (recherche en 403 Cloudflare le 2026-11-23, forme non vérifiée) |
 | Europeana | `services.refus` (activation, `GENEALOGISTE_CLE_EUROPEANA` : sans [clé personnelle](#clé-personnelle-europeana), écarté avec le motif, aucune requête). Avec la clé (#343) : Search API du référentiel, une requête (`query` = mots sans syntaxe de recherche, `qf=YEAR:[début TO fin]` si une période est donnée, `rows`), clé dans l'en-tête `X-Api-Key`, réponse épurée de la clé avant le cache ; recherche sur les notices, pas sur le texte des journaux (réponses réelles du 2026-11-24) | recherche du site public (`/fr/search?query=`, vérifiée, HTTP 200) |
 | Chronicling America | lien seulement (403 Cloudflare, une tentative le 2026-11-23) | page de la collection |
-| Retronews | lien seulement (pas d'API publique) | recherche avancée pré-remplie (`/search?…&q=` : base64 du JSON encodé, forme relevée sur le site) ; période à régler dans le site |
+| Retronews | lien seulement (pas d'API publique ; `robots.txt` du 2026-12-07 : site interdit aux robots d'IA) ; page lue par l'utilisateur : [`presse_importer`](#presse_importer) | recherche avancée pré-remplie (`/search?…&q=` : base64 du JSON encodé, forme relevée sur le site) ; période à régler dans le site |
 
 Gallica figure en `lien_seulement` dans le référentiel de contexte (SRU en 403) : c'est le mode des services de
 contexte (`contexte_bibliographie`, `lieu_historique`), pour lesquels `services.refus` répond « lien seulement ».
@@ -655,6 +688,77 @@ nommée `services.INTERROGE_HORS_REFERENTIEL`) ; les autres services en lien seu
 le plugin ». Réponses réelles réduites et manifestes :
 `mcp/tests/fixtures/contexte/reponses/<code>/MANIFESTE.json` (forme unifiée, voir « Recette et réponses
 enregistrées »).
+
+### presse_importer
+
+<!-- #430 -->
+
+`presse_importer(url, titre_journal="", date="", page="", titre_article="", extrait="", institution="",
+personne="", vue=0, numero="")` (classe collecte, effet journal : aucune requête, écriture additive au journal et
+au registre des références consultées) importe une page de presse **que l'utilisateur a lue lui-même** : il colle
+l'adresse et ce qu'il a relevé. Code : `contexte/import_presse.py`, qui ne reçoit aucun client HTTP.
+
+- **Aucune requête réseau**, vers aucun hôte : ni la page, ni ses métadonnées, ni une API. L'adresse est analysée
+  comme une chaîne de caractères (`analyse_url`). Vérifié par les tests sous un routeur `respx` sans route.
+- **RetroNews** : la forme des adresses de pages de journaux **n'a pas été relevée sur le site** (aucune requête,
+  voir « Contraintes juridiques »). L'analyse est donc tolérante et ne reprend que ce que l'adresse écrit en
+  clair : une date dans un segment du chemin (`11-mars-1906`, `1906-03-11`) devient `date`, signalée dans
+  `champs_deduits_url` et `a_verifier`. Le segment qui suit `journal` est rendu comme indice
+  (`indices.libelle_adresse` : libellé d'adresse sans accents ni majuscules, **pas** un titre) ; les segments
+  numériques sont rendus tels quels (`indices.segments_numeriques`), sans interprétation : identifiant, page ou
+  vue, rien n'est établi. Paramètres et ancre de l'adresse (termes cherchés, navigation) sont retirés de
+  l'identifiant cité. Une adresse de recherche (`/search`) ou la page d'accueil est refusée.
+- **Gallica** : ARK du fascicule (identifiant) et vue `fN` lus dans l'adresse par `ark.parse`, hors réseau ; une
+  adresse sans ARK (recherche, session) est refusée. **Autre site** : ARK s'il y en a un, sinon l'URL.
+- **Complément libre** : `titre_journal`, `date` (`1906-03-11`, `11 mars 1906`, `11/03/1906` ou `1906` ; elle
+  prime sur l'adresse), `page` (page imprimée), `titre_article`, `extrait`, `institution`, `numero`, `vue`. Ce que
+  l'utilisateur ne donne pas reste `[Non renseigné : …]` dans la citation.
+- **Résultat** : `reference` (`Reference`, `nature: primaire`, `type_document: presse`, `lu: oui` avec un
+  extrait, `requete` = marque d'import manuel), `citations` (`iso690` et `evidence_explained`), `au_registre`,
+  `journal` (source `retronews`, `gallica` ou l'hôte ; opération `import_presse` ; statut `manuel`, comme
+  `source_collee` ; extrait en résumé ; `personne` si donnée), `requetes_emises: 0`, `conditions` du service et,
+  avec un extrait, `mention: « transcription utilisateur, non vérifiée »`.
+- **Renvoi vers Gallica** (`renvoi_gallica`, hors Gallica) : le fascicule peut exister sur Gallica, source
+  conservée librement consultable ; rien n'est affirmé ni vérifié. Lien construit localement : recherche des
+  fascicules du titre pour l'année (`dc.title`, `dc.type all "fascicule"`, `gallicapublication_date`, index de
+  l'API SRU ; forme non vérifiée par une requête) quand le titre et l'année sont connus, sinon page d'accueil et
+  ce qu'il faut saisir. Si le fascicule y est, réimporter son adresse `…/ark:/12148/…/fN` : la citation portera
+  l'ARK.
+- **Capture** : l'image que l'utilisateur a faite lui-même s'enregistre avec `media_enregistrer` (fichier local,
+  accord demandé) ; une vue Gallica s'archive avec `piece_archiver`.
+- **Vivants** : rien ne part vers l'extérieur, donc pas de garde réseau (`GARDE_VIVANTS` concerne les outils
+  réseau). Un fascicule sans date ou de moins de 100 ans rend `avertissement_vivants` : l'article peut nommer des
+  personnes vivantes (`arbre_vivant`, `communicabilite`, skill `droit-communicabilite`) avant toute publication.
+
+#### Presse ancienne : contraintes juridiques
+
+Relevé du 2026-12-07 ; rien n'est conclu au-delà des textes cités.
+
+- **RetroNews, API** : pas d'API publique connue (bilan de #288). L'existence d'un programme partenaire ou
+  de recherche (BnF Partenariats) n'a pas été examinée ici, faute de pouvoir lire le site : à demander à
+  l'éditeur. Le service reste en lien seulement, complété par l'import manuel.
+- **RetroNews, `robots.txt`** (`https://www.retronews.fr/robots.txt`, 2026-12-07) : pour tous les robots,
+  `Disallow` sur `/embed-journal/`, `/user/`, `/api/`, `/search?` et `/node/` ; pour les robots d'IA (ClaudeBot,
+  anthropic-ai, ChatGPT-User, GPTBot, CCBot, PerplexityBot…), `Disallow: /`, le site entier. **Le plugin n'émet
+  donc aucune requête vers `retronews.fr`** : ni page, ni API, ni métadonnées. Le lien de recherche pré-rempli est
+  ouvert par l'utilisateur dans son navigateur.
+- **RetroNews, CGU et CGV** : service commercial sur abonnement (BnF / RetroNews). Les conditions n'ont pas été
+  lues par le plugin (aucune requête) : **à consulter par l'utilisateur sur le site** avant toute réutilisation
+  ou redistribution d'un texte ou d'une image, en particulier d'un contenu réservé aux abonnés ou enrichi par
+  RetroNews. Aucune extraction automatisée, aucune réutilisation d'identifiants ou de session de l'utilisateur.
+- **Gallica** ([conditions d'utilisation des contenus](https://gallica.bnf.fr/edit/und/conditions-dutilisation-des-contenus-de-gallica)) :
+  réutilisation non commerciale libre et gratuite avec la mention de source `Source gallica.bnf.fr / BnF` (portée
+  par la citation) ; réutilisation commerciale soumise à licence ; documents encore protégés par le droit
+  d'auteur exclus ou en accès restreint. Le plugin cite et archive pour un usage personnel de recherche ; une
+  publication (récit, billet) doit garder la mention et respecter ces conditions.
+- **Fouille de textes et de données** (Code de la propriété intellectuelle, art. L122-5-3) : **point ouvert**.
+  Ni l'applicabilité de l'exception à cet usage, ni l'existence d'une réserve (opt-out) exprimée par chaque
+  service n'ont été établies sur texte ; le `robots.txt` de RetroNews est relevé ci-dessus sans être qualifié
+  juridiquement. Rien n'est conclu, et le plugin ne s'appuie pas sur cette exception.
+- **Données personnelles** : la presse nomme des personnes ; un article récent peut concerner des vivants (règle
+  « vivants », `communicabilite`, skill `droit-communicabilite`).
+- **Aucun contournement** : pas d'imitation de navigateur, pas de résolution de défi, pas de contournement d'une
+  mesure technique de protection (#150).
 
 ### contexte_bibliographie
 
