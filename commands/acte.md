@@ -1,10 +1,10 @@
 ---
-description: Trouver le registre d'un acte (naissance, mariage, décès ; recherche automatisée AD59, guidée ailleurs), y repérer la vue, transcrire et archiver ; --autonome pour une recherche sans question déposée dans la file de propositions
+description: Trouver le registre d'un acte (naissance, mariage, décès ; recherche automatisée AD59 et services Mnesys référencés, guidée ailleurs), y repérer la vue, transcrire et archiver ; --autonome pour une recherche sans question déposée dans la file de propositions
 argument-hint: <id|nom> [naissance|mariage|deces] [--autonome] [budget images=… requetes=…]
 ---
 Recherche d'acte : **$ARGUMENTS**
 
-La recherche du registre n'est automatisée que pour AD59 ; ailleurs, l'utilisateur relève la cote ou l'ARK
+La recherche du registre est automatisée pour AD59 et les services Mnesys du référentiel ; ailleurs, l'utilisateur relève la cote ou l'ARK
 sur le site du service. La vue de l'acte se repère en parcourant le registre (aucun index nominatif). Le
 téléchargement dépend du service (IIIF, visionneuse qualifiée) ; sinon, partir d'une capture fournie.
 
