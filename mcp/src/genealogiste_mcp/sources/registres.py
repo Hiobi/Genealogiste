@@ -17,7 +17,7 @@ from datetime import date
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
-from .. import archives, ark, couverture_3e, couverture_recensements
+from .. import archives, ark, couverture_3e, couverture_recensements, mnesys_fonds
 from ..normalize.names import strip_accents
 from . import agatha, mnesys
 from .base import DAY, SourceContext, SourceError, envelope, error_envelope
@@ -85,6 +85,20 @@ NON_VERIFIE_HYP = ("La page du service relevée ne dit rien d'un délai de commu
                    "la règle rendue est celle du type « hypotheques » de communicabilite, indicative et non vérifiée "
                    "auprès du service. Un compte de propriétaire peut citer des personnes encore vivantes (contenu "
                    "non lu).")
+# Hypothèques des autres services Mnesys (#392, relevé du 7 décembre 2026 : AD91) : les trois mêmes étapes, un
+# formulaire chacune, déclarées au référentiel (recherche_registres.formulaires.hypotheques_*).
+METHODE_HYP_MNESYS = ("D'après les intitulés des formulaires du service : étape 1, registre indicateur ; étape 2, "
+                      "tables alphabétiques ; étape 3, répertoires de formalités (le service propose aussi une étape "
+                      "4, les transcriptions, que le plugin n'interroge pas). La recherche se fait par nom de "
+                      "propriétaire, jamais envoyé : comparer localement son initiale à plage_alphabetique.")
+LECTURE_HYP_MNESYS = ("Titre « Volume n : premier nom à dernier nom » tel qu'affiché : plage_alphabetique en est tirée "
+                      "(texte, debut, fin), sans rien lire des vues ; bureau et période viennent du contexte et de la "
+                      "date affichés (bornes). La plage n'est qu'indicative (volumes de « nouveaux noms », séries "
+                      "parallèles) ; les répertoires n'ont pas de plage (classement par numéro de case).")
+NON_VERIFIE_HYP_MNESYS = ("Aucune page du service relevée ne dit le délai de communicabilité de ces registres ; la "
+                          "règle rendue est celle du type « hypotheques » de communicabilite, indicative et non "
+                          "vérifiée auprès du service. Un compte de propriétaire peut citer des personnes encore "
+                          "vivantes (contenu non lu).")
 # Cadastre (relevé du 27 novembre 2026, #379) : deux formulaires de plans dont le seul champ est la commune (aucune
 # date), chacun avec son vocabulaire. Ordre des cotes : P 30 (plans dits du Consulat), P 31 (plans dits napoléoniens).
 FORMULAIRES_CAD = {"consulaire": "fff966ed-72a2-47ea-8564-ab533e334daa",
@@ -467,6 +481,25 @@ def titre_hypotheques(titre: str) -> dict:
     return out
 
 
+def titre_volume_hypotheques(titre: str) -> dict:
+    """Lecture d'un titre de volume des hypothèques d'un service Mnesys autre qu'AD59 (#392), tel qu'affiché :
+    « Volume 2 : Caldero à Deslandes. » (AD91). Mêmes clés que titre_hypotheques : bureau_titre et periode_titre
+    à None (le titre n'en porte pas) ; plage_alphabetique {texte, debut, fin} quand le titre porte « nom à nom »
+    (debut et fin à None si une borne n'est pas un nom seul : « Nouveaux noms de A à Z »), None sinon."""
+    out = {"bureau_titre": None, "periode_titre": None, "plage_alphabetique": None}
+    m = re.fullmatch(r"[^:]*\S\s*:\s*(.+?)[\s.]*", titre or "")
+    if not m:
+        return out
+    texte = " ".join(m[1].split())
+    bornes = re.split(r"\s+à\s+", texte)
+    if len(bornes) != 2:
+        return out
+    plage = all(" " not in b and _cle_nom(b) for b in bornes)
+    out["plage_alphabetique"] = {"texte": texte, "debut": _cle_nom(bornes[0]) if plage else None,
+                                 "fin": _cle_nom(bornes[1]) if plage else None}
+    return out
+
+
 def plage_couvre(plage: dict | None, prefixe: str) -> bool | None:
     """Une plage alphabétique lue dans un titre peut-elle contenir un nom commençant par ``prefixe`` (initiale ou
     début de nom) ? Comparaison locale, capitales sans accents, bornes comprises et tronquées à la longueur du
@@ -485,23 +518,47 @@ def volumes_couvrant(resultats: list[dict], prefixe: str) -> list[dict]:
     return [r for r in resultats if plage_couvre(r.get("plage_alphabetique"), prefixe)]
 
 
-def _hypotheques_ad59(http, type_acte: str, bureau: str, periode: list[int], page: int,
-                      aujourdhui: date) -> tuple[list[dict], int, int | None, bool, dict]:
-    """Hypothèques des AD59, sous-série 4 Q (#378) : indicateurs, tables alphabétiques et répertoires des
-    formalités, un formulaire chacun, dont le seul champ est le bureau des hypothèques (obligatoire).
+HYP_AD59 = {"service": "AD59", "host": HOST, "naan": "33518", "formulaires": FORMULAIRES_HYP,
+            "releve_le": RELEVE_HYP, "reference": PAGE_HYP, "periode_annoncee": PERIODE_HYP, "methode": METHODE_HYP,
+            "lecture": LECTURE_HYP, "non_verifie": NON_VERIFIE_HYP, "titre": titre_hypotheques, "bornes": False}
+
+
+def hyp_mnesys(svc: dict) -> dict | None:
+    """Configuration des hypothèques d'un service Mnesys qui déclare les trois formulaires (#392), sinon None."""
+    rr = svc.get("recherche_registres") or {}
+    formulaires, releves = rr.get("formulaires") or {}, rr.get("releves") or {}
+    cles = mnesys_fonds.FORMULAIRES_HYP
+    if not all(c in formulaires for c in cles.values()):
+        return None
+    host = svc["site"].rstrip("/")
+    return {"service": svc["code"], "host": host, "naan": svc.get("ark_naan", ""),
+            "formulaires": {cat: formulaires[cle] for cat, cle in cles.items()},
+            "releve_le": max(releves.get(cle) or rr["releve_le"] for cle in cles.values()),
+            "reference": f"{host}/search/form/{formulaires[cles['indicateur']]}", "periode_annoncee": None,
+            "methode": METHODE_HYP_MNESYS, "lecture": LECTURE_HYP_MNESYS, "non_verifie": NON_VERIFIE_HYP_MNESYS,
+            "titre": titre_volume_hypotheques, "bornes": True}
+
+
+def _hypotheques(http, type_acte: str, bureau: str, periode: list[int], page: int, aujourdhui: date,
+                 cfg: dict = HYP_AD59) -> tuple[list[dict], int, int | None, bool, dict]:
+    """Hypothèques, sous-série 4 Q : indicateurs, tables alphabétiques et répertoires des formalités, un
+    formulaire chacun, dont le lieu est le bureau des hypothèques (obligatoire). AD59 (#378) par défaut ; un
+    service Mnesys qui déclare les trois formulaires (#392) passe sa configuration (``hyp_mnesys``).
 
     Règle : HYP interroge les trois catégories, une page chacune ; HYPI, HYPT ou HYPR une seule (pour feuilleter
-    sans requête inutile). Aucune date n'existe dans ces formulaires ni dans les résultats : la période demandée
-    n'est pas envoyée ; seuls les volumes dont le titre porte une période (« avant 1900 », « 1901-1955 ») sont
-    filtrés localement. Les résultats portent ``categorie``, ``contexte`` et la lecture de leur titre."""
+    sans requête inutile). La période demandée n'est jamais envoyée. AD59 : aucune date dans ces formulaires ni
+    dans les résultats, seuls les volumes dont le titre porte une période (« avant 1900 », « 1901-1955 ») sont
+    filtrés localement ; ailleurs, la date affichée du volume (bornes) tient lieu de période. Les résultats portent
+    ``categorie``, ``contexte`` et la lecture de leur titre."""
     from ..fr_sources import communicability  # import tardif : fr_sources ne dépend pas des sources réseau
     etats: dict[str, dict] = {}
     requetes: dict[str, dict] = {}
+    code, host = cfg["service"], cfg["host"]
     for categorie in TYPES_HYP[type_acte]:  # formulaires et bureau contrôlés avant toute recherche
-        uuid = FORMULAIRES_HYP[categorie]
-        f = _formulaire(http, HOST, uuid)
+        uuid = cfg["formulaires"][categorie]
+        f = _formulaire(http, host, uuid)
         if not f["commune"]:
-            raise mnesys.FormulaireError(f"Formulaire des hypothèques AD59 ({categorie}) non reconnu (bureau "
+            raise mnesys.FormulaireError(f"Formulaire des hypothèques {code} ({categorie}) non reconnu (bureau "
                                          "absent) : consulter la recherche manuellement.")
         etat = etats[categorie] = {"formulaire": uuid, "interroge": False, "bureau": None, "autres_bureaux": [],
                                    "total": None, "page_suivante": None, "bureaux": f["communes"]}
@@ -522,17 +579,18 @@ def _hypotheques_ad59(http, type_acte: str, bureau: str, periode: list[int], pag
     if not requetes:
         connus = sorted({b for e in etats.values() for b in e["bureaux"]})
         raise ValueError(f"{next(iter(etats.values()))['message']} Bureaux des hypothèques proposés par le "
-                         f"formulaire : {', '.join(connus)}. Un libellé de titre (« Lille 2 (1901-1955) », « Lille "
-                         "(avant 1900) ») n'est pas une valeur de bureau : interroger le bureau et lire bureau_titre.")
+                         f"formulaire : {', '.join(connus)}." + (
+                             " Un libellé de titre (« Lille 2 (1901-1955) », « Lille (avant 1900) ») n'est pas une "
+                             "valeur de bureau : interroger le bureau et lire bureau_titre." if code == "AD59" else ""))
     resultats: list[dict] = []
     total, suivante, cached, lues, refus, hors = 0, None, True, 0, None, 0
     for categorie, requete in requetes.items():
         etat = etats[categorie]
-        html, cache = http.get(URL, params=requete, parse="text", ttl=DAY, source="archives")
+        html, cache = http.get(host + "/search/results", params=requete, parse="text", ttl=DAY, source="archives")
         etat["interroge"] = True
         cached = cached and cache
         try:
-            lus, etat["total"], etat["page_suivante"] = _lire(html, page, contexte=True)
+            lus, etat["total"], etat["page_suivante"] = _lire(html, page, host, cfg["naan"], contexte=True)
         except FormatRegistresError as exc:
             if page == 1:
                 raise
@@ -549,8 +607,8 @@ def _hypotheques_ad59(http, type_acte: str, bureau: str, periode: list[int], pag
         if etat["page_suivante"]:
             suivante = etat["page_suivante"]
         for r in lus:
-            r.update(categorie=categorie, **titre_hypotheques(r["titre"]))
-            p = r["periode_titre"]
+            r.update(categorie=categorie, **cfg["titre"](r["titre"]))
+            p = r["periode_titre"] or (r["bornes"] if cfg["bornes"] else None)
             r["couvre_periode"] = None if p is None else p[1] >= periode[0] and (p[0] is None or p[0] <= periode[1])
             if r["couvre_periode"] is False:
                 hors += 1
@@ -566,12 +624,13 @@ def _hypotheques_ad59(http, type_acte: str, bureau: str, periode: list[int], pag
     bureaux = {e["bureau"] for e in etats.values() if e["bureau"]}
     extra = {"commune_service": next(iter(bureaux)) if len(bureaux) == 1 else None,
              "registres_hors_periode": hors,
-             "hypotheques": {"releve_le": RELEVE_HYP, "reference": PAGE_HYP, "periode_annoncee": PERIODE_HYP,
-                             "methode": METHODE_HYP, "lecture": LECTURE_HYP,
+             "hypotheques": {"releve_le": cfg["releve_le"], "reference": cfg["reference"],
+                             "periode_annoncee": cfg["periode_annoncee"], "methode": cfg["methode"],
+                             "lecture": cfg["lecture"],
                              "bureaux_titres": sorted({r["bureau_titre"] for r in resultats if r["bureau_titre"]}),
                              "communicabilite": {"type_document": "hypotheques", "regle": regle["regle"],
-                                                 "delai_annees": regle["delai_annees"], "source": PAGE_HYP,
-                                                 "releve_le": RELEVE_HYP, "non_verifie": NON_VERIFIE_HYP,
+                                                 "delai_annees": regle["delai_annees"], "source": cfg["reference"],
+                                                 "releve_le": cfg["releve_le"], "non_verifie": cfg["non_verifie"],
                                                  "volumes_non_communicables": len(non_echus)},
                              **etats}}
     if non_echus:
@@ -722,7 +781,8 @@ def _requete_mnesys(http, svc: dict, commune: str, periode: list[int], type_acte
                                   if cfg.get(mnesys.TYPES_FONDS.get(k, "tables_decennales"))))
         raise ValueError(f"Aucun formulaire « {cle_form} » relevé pour {svc['code']} : chercher dans l'inventaire "
                          "du service (archives_service, lien)" + (f" ; types disponibles : {autres}." if autres
-                                                                     else "."))
+                                                                     else ".")
+                         + mnesys_fonds.motif_refus(svc, type_acte))
     uuid = cfg[cle_form]
     noeuds = _noeuds_formulaire(http, host, uuid)
     f = mnesys.lire_formulaire(noeuds)
@@ -739,7 +799,9 @@ def _requete_mnesys(http, svc: dict, commune: str, periode: list[int], type_acte
     requete = {"formUuid": uuid, "sort": "date_asc", "mode": "list", "facet_media": "image"}
     valeur = None
     if commune and f["commune"]:
-        valeur = mnesys.choisir_commune(f["communes"], commune)
+        # matricules : la classe départage des bureaux de même nom datés (AD37, relevé du 7 décembre 2026)
+        valeur = mnesys.choisir_commune(f["communes"], commune,
+                                        periode[0] if type_acte == "RM" and periode[0] == periode[1] else None)
         requete[f["commune"] + "[]"] = valeur
     elif type_acte != "RM" or not f["commune"] and commune:  # matricules : le bureau est facultatif
         raise mnesys.FormulaireError("Formulaire sans liste de lieux : recherche par commune ou bureau impossible.")
@@ -821,13 +883,19 @@ def rechercher(ctx: SourceContext, service: str, commune: str, annee: int, type_
             raise ValueError("annee_fin : 0 (année seule) ou fin d'intervalle, de annee à 9999.")
         if type(page) is not int or page < 1:
             raise ValueError("page : entier à partir de 1.")
-        if svc and type_acte in ("FD", *TYPES_HYP):
-            quoi = {"FD": "FD (fiches décès de l'enregistrement)"}.get(type_acte,
-                                                                     f"{type_acte} (hypothèques, sous-série 4 Q)")
-            raise ValueError(f"type_acte {quoi} : disponible pour AD59 seulement ; le "
+        hyp_svc = hyp_mnesys(svc) if svc and type_acte in TYPES_HYP else None
+        if svc and type_acte == "FD":
+            raise ValueError(f"type_acte FD (fiches décès de l'enregistrement) : disponible pour AD59 seulement ; le "
                              f"formulaire dédié de {service} n'est pas relevé : chercher dans l'inventaire du "
-                             "service (archives_service, lien).")
-        if type_acte not in {"", "NMD", "TD", *TYPES} | (set(mnesys.TYPES_FONDS) if svc
+                             "service (archives_service, lien)." + mnesys_fonds.motif_refus(svc, type_acte))
+        if svc and type_acte in TYPES_HYP and not hyp_svc:
+            declarent = ", ".join(s["code"] for s in archives.services() if s.get("recherche_registres")
+                                  and hyp_mnesys(s))
+            raise ValueError(f"type_acte {type_acte} (hypothèques, sous-série 4 Q) : disponible pour AD59 et les "
+                             f"services Mnesys qui le déclarent ({declarent}) ; le formulaire dédié de {service} "
+                             "n'est pas relevé : chercher dans l'inventaire du service (archives_service, lien)."
+                             + mnesys_fonds.motif_refus(svc, type_acte))
+        if type_acte not in {"", "NMD", "TD", *TYPES} | ({*mnesys.TYPES_FONDS, *TYPES_HYP} if svc
                                                          else {"REC", "RM", "CAD", *FORMULAIRES_ENREGISTREMENT,
                                                                *TYPES_HYP}):
             raise ValueError("type_acte : N, M, D, NMD, TD (tables décennales) ou vide ; REC (recensements de "
@@ -835,23 +903,24 @@ def rechercher(ctx: SourceContext, service: str, commune: str, annee: int, type_
                              "qui le déclarent ; SUCC (tables des successions et absences) pour AD59 et les "
                              "services Mnesys qui le déclarent ; FD (fiches décès de l'enregistrement) pour AD59 ; HYP "
                              "(hypothèques, sous-série 4 Q : indicateurs, tables et répertoires ; HYPI, HYPT ou HYPR "
-                             "pour une seule catégorie) pour AD59 ; CAD (plans du cadastre du Consulat et "
-                             "napoléonien) pour AD59, plans du cadastre pour les services Mnesys qui le déclarent.")
+                             "pour une seule catégorie) pour AD59 et les services Mnesys qui le déclarent ; CAD (plans "
+                             "du cadastre du Consulat et napoléonien) pour AD59, plans du cadastre pour les services "
+                             "Mnesys qui le déclarent.")
         periode = [annee, annee_fin or annee]
         # Copie du wrapper seulement : cache, client, politique et verrou de débit restent partagés.
         # La limite locale n'altère pas les reprises des autres sources ou appels simultanés.
         http = copy(ctx.http)
         http.max_retries = 1
         matricules_ad59 = svc is None and type_acte == "RM"
-        hypotheques_ad59 = svc is None and type_acte in TYPES_HYP
+        hypotheques = type_acte in TYPES_HYP  # AD59 ou service Mnesys qui déclare les trois formulaires (#392)
         cadastre_ad59 = svc is None and type_acte == "CAD"
         if matricules_ad59:
             resultats, total, suivante, cached, extra = _matricules_ad59(http, commune, periode, page)
         elif cadastre_ad59:
             resultats, total, suivante, cached, extra = _cadastre_ad59(http, commune, periode, page, date.today())
-        elif hypotheques_ad59:
-            resultats, total, suivante, cached, extra = _hypotheques_ad59(http, type_acte, commune, periode, page,
-                                                                          date.today())
+        elif hypotheques:
+            resultats, total, suivante, cached, extra = _hypotheques(http, type_acte, commune, periode, page,
+                                                                     date.today(), hyp_svc or HYP_AD59)
         elif svc:
             requete, extra["commune_service"], filtre_local, annees = _requete_mnesys(http, svc, commune, periode,
                                                                                       type_acte, page)
@@ -896,7 +965,7 @@ def rechercher(ctx: SourceContext, service: str, commune: str, annee: int, type_
                 requete["facet_typology"] = TYPES[type_acte]
             host, naan, url = HOST, "33518", URL
             filtre_local = type_acte in ("TD", "REC")
-        if not matricules_ad59 and not hypotheques_ad59 and not cadastre_ad59:
+        if not matricules_ad59 and not hypotheques and not cadastre_ad59:
             html, cached = http.get(url, params=requete, parse="text", ttl=DAY, source="archives")
             resultats, total, suivante = _lire(html, page, host, naan, contexte)
     except (SourceError, ValueError) as exc:
@@ -925,13 +994,16 @@ def rechercher(ctx: SourceContext, service: str, commune: str, annee: int, type_
                    service=service, page=page, page_suivante=suivante, fin=suivante is None, periode=periode,
                    avertissement="Un registre candidat ne prouve pas la présence d'un acte : consulter ses vues.",
                    **extra)
-    if not resultats and hypotheques_ad59:
+    if not resultats and hypotheques:
+        h = extra["hypotheques"]
         out["recherche_negative"] = (
-            (f"Aucun volume de cette page ne couvre {periode[0]}-{periode[1]} d'après la période portée par son titre "
-             f"({extra[hors]} hors période) ; voir page_suivante s'il y en a une." if extra.get(hors)
+            (f"Aucun volume de cette page ne couvre {periode[0]}-{periode[1]} d'après la période portée par son "
+             + ("titre" if svc is None else "titre ou sa date affichée")
+             + f" ({extra[hors]} hors période) ; voir page_suivante s'il y en a une." if extra.get(hors)
              else "Aucun volume des hypothèques renvoyé pour ce bureau et cette page.")
-            + " Cela ne prouve ni l'absence du registre ni celle d'une formalité. Le service annonce : "
-            f"{PERIODE_HYP} (relevé du {RELEVE_HYP}). Vérifier le bureau des hypothèques (celui de l'arrondissement "
+            + " Cela ne prouve ni l'absence du registre ni celle d'une formalité."
+            + (f" Le service annonce : {h['periode_annoncee']}" if h["periode_annoncee"] else "")
+            + f" (relevé du {h['releve_le']}). Vérifier le bureau des hypothèques (celui de l'arrondissement "
             "du bien) et l'état de chaque catégorie (hypotheques).")
     elif not resultats and cadastre_ad59:
         out["recherche_negative"] = (  # aucun plan n'est écarté sur sa date (#391) : rien n'a été renvoyé

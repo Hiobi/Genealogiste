@@ -22,7 +22,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import acces_archives, ark, capacites_archives, couverture_archives
+from . import acces_archives, ark, capacites_archives, couverture_archives, mnesys_fonds
 from .normalize.pays import pays_du_lieu
 from .normalize.places import DEPARTEMENTS, normalize_place
 from .types_documents import DOCUMENTS, normaliser
@@ -179,11 +179,16 @@ def validate() -> list[str]:
             formulaires = rr.get("formulaires") if isinstance(rr, dict) else None
             uuid = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
             types_form = {"etat_civil", "tables_decennales", "matricules", "successions", "recensements",
-                          "cadastre"}
+                          "cadastre", *mnesys_fonds.FORMULAIRES_HYP.values()}
             if (not isinstance(formulaires, dict) or not formulaires or set(formulaires) - types_form
                     or not all(isinstance(v, str) and uuid.fullmatch(v) for v in formulaires.values())):
                 errs.append(f"{c} : recherche_registres.formulaires = {{etat_civil?, tables_decennales?, matricules?, "
-                            "successions?, recensements?, cadastre?}} en UUID, au moins un")
+                            "successions?, recensements?, cadastre?, hypotheques_indicateur?, hypotheques_tables?, "
+                            "hypotheques_repertoires?}} en UUID, au moins un")
+            hyp = set(formulaires or {}) & set(mnesys_fonds.FORMULAIRES_HYP.values()) if isinstance(formulaires, dict) else set()
+            if hyp and hyp != set(mnesys_fonds.FORMULAIRES_HYP.values()):  # les trois étapes de la méthode, ou aucune
+                errs.append(f"{c} : recherche_registres.formulaires : hypotheques_indicateur, hypotheques_tables et "
+                            "hypotheques_repertoires se déclarent ensemble")
             releves = rr.get("releves", {}) if isinstance(rr, dict) else {}  # date de relevé propre à un formulaire
             if (not isinstance(releves, dict) or not isinstance(formulaires, dict) or set(releves) - set(formulaires)
                     or not all(isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) for v in releves.values())):
@@ -229,6 +234,7 @@ def validate() -> list[str]:
             errs.append(f"{s.get('code')} : pays réservé aux référentiels étrangers")
     for s in services_etrangers():
         errs.extend(_valider_etranger(s))
+    errs.extend(mnesys_fonds.valider(services()))  # fonds dédiés non ouverts des services Mnesys (#392)
     return errs
 
 

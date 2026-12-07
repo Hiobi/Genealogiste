@@ -1,0 +1,323 @@
+{
+ "_description": "État des fonds dédiés non ouverts des services Mnesys Expo hors AD59 (#392). Un fonds ouvert est déclaré dans archives_fr.json (recherche_registres.formulaires, date dans releves) et n'apparaît pas ici. Statuts et lecture : mnesys_fonds.py ; docs/archives.md.",
+ "non_ouverts": {
+  "AD14": {
+   "successions": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux tables des successions et absences sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.calvados.fr/page/genealogie"
+   },
+   "hypotheques": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux hypothèques sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.calvados.fr/page/genealogie"
+   },
+   "fiches_deces": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux fiches décès de l'enregistrement sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.calvados.fr/page/genealogie"
+   },
+   "matricules": {
+    "statut": "nominatif",
+    "releve_le": "2026-11-28",
+    "motif": "Formulaire « Registres matricules » indexé par fiche individuelle au nom du soldat (1 268 fiches pour Caen, classe 1880) : sans nom envoyé, la recherche ne ferait que feuilleter des centaines de fiches. Non ouvert par décision du mainteneur (2026-11-28).",
+    "reference": "https://archives.calvados.fr/search/form/db0ba0d8-97a0-4791-9433-3acdea2fecf0"
+   }
+  },
+  "AD19": {
+   "successions": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux tables des successions et absences sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://www.archives.correze.fr/"
+   },
+   "hypotheques": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux hypothèques sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://www.archives.correze.fr/"
+   },
+   "fiches_deces": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux fiches décès de l'enregistrement sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://www.archives.correze.fr/"
+   }
+  },
+  "AD25": {
+   "hypotheques": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux hypothèques sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.doubs.fr/page/formulaires-de-recherche"
+   },
+   "fiches_deces": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux fiches décès de l'enregistrement sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.doubs.fr/page/formulaires-de-recherche"
+   }
+  },
+  "AD27": {
+   "fiches_deces": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux fiches décès de l'enregistrement sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.eure.fr/page/etat-civil-et-autres-documents-en-ligne"
+   },
+   "hypotheques": {
+    "statut": "non_etabli",
+    "releve_le": "2026-12-07",
+    "motif": "Formulaire « Hypothèques (Inventaires) » (bureaux Bernay, Évreux, Louviers, Pont-Audemer, Verneuil) : 3 670 notices pour Évreux, toutes « Visuel non disponible » malgré le filtre d'images ; inventaire sans registre consultable en ligne.",
+    "reference": "https://archives.eure.fr/search/form/c325e621-cbda-40ff-9657-2907676a0481"
+   },
+   "cadastre": {
+    "statut": "non_etabli",
+    "releve_le": "2026-11-28",
+    "motif": "Formulaire « Plans cadastraux » relevé (44 plans pour Bernay), mais aucun marqué comme image (filtre d'images : 0 résultat) ; type de média à étudier.",
+    "reference": "https://archives.eure.fr/search/form/ae6d81b1-7393-4518-b81a-25ba8c678750"
+   }
+  },
+  "AD37": {
+   "hypotheques": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux hypothèques sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.touraine.fr/page/des-personnes-et-des-familles"
+   },
+   "cadastre": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux plans du cadastre sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.touraine.fr/page/des-personnes-et-des-familles"
+   },
+   "fiches_deces": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux fiches décès de l'enregistrement sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.touraine.fr/page/des-personnes-et-des-familles"
+   }
+  },
+  "AD39": {
+   "successions": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux tables des successions et absences sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives39.fr/page/acces-aux-documents-numerises"
+   },
+   "hypotheques": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux hypothèques sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives39.fr/page/acces-aux-documents-numerises"
+   },
+   "fiches_deces": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux fiches décès de l'enregistrement sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives39.fr/page/acces-aux-documents-numerises"
+   }
+  },
+  "AD51": {
+   "successions": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux tables des successions et absences sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.marne.fr/page/archives-numerisees"
+   },
+   "hypotheques": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux hypothèques sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.marne.fr/page/archives-numerisees"
+   },
+   "fiches_deces": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux fiches décès de l'enregistrement sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.marne.fr/page/archives-numerisees"
+   },
+   "matricules": {
+    "statut": "nominatif",
+    "releve_le": "2026-12-07",
+    "motif": "Matricules militaires (classes 1878-1925) : seule une recherche nominative (nom obligatoire, prénom) est proposée ; aucun nom n'est envoyé, comme pour AD14.",
+    "reference": "https://archives.marne.fr/page/matricules-militaires-classes-1878-1925"
+   }
+  },
+  "AD55": {
+   "successions": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux tables des successions et absences sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.meuse.fr/page/archives-en-ligne"
+   },
+   "hypotheques": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux hypothèques sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.meuse.fr/page/archives-en-ligne"
+   },
+   "fiches_deces": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux fiches décès de l'enregistrement sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.meuse.fr/page/archives-en-ligne"
+   }
+  },
+  "AD58": {
+   "hypotheques": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux hypothèques sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.nievre.fr/page/archives-en-ligne"
+   },
+   "fiches_deces": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux fiches décès de l'enregistrement sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.nievre.fr/page/archives-en-ligne"
+   }
+  },
+  "AD69": {
+   "hypotheques": {
+    "statut": "non_etabli",
+    "releve_le": "2026-12-07",
+    "motif": "Formulaire unique « Hypothèques » relevé : bureau (Lyon bureau unique 1800-1900, Lyon 1er et 2e bureaux 1901-1955, Villefranche-sur-Saône 1790-1955) et typologie (registres indicateurs, tables alphabétiques, répertoires des formalités) ; Villefranche : 136 tables et 460 répertoires en ligne, indicateurs sans réponse (délai dépassé). Une étape par typologie d'un même formulaire et titres « Volume n : nom-nom » : lecture à ajouter avant ouverture.",
+    "reference": "https://archives.rhone.fr/search/form/4ae27743-ccab-46d6-8643-b099e595c8e9"
+   },
+   "fiches_deces": {
+    "statut": "absent",
+    "releve_le": "2026-11-28",
+    "motif": "Aucun formulaire dédié aux fiches décès de l'enregistrement sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.rhone.fr/page/archives-consultables-en-ligne"
+   }
+  },
+  "AD73": {
+   "recensements": {
+    "statut": "bloque",
+    "releve_le": "2026-12-07",
+    "motif": "Portail de recherche distinct (Mnesys, portail v1) dont le robots.txt interdit les recherches (« Disallow: /?*action=search ») : aucune requête de recherche, consultation manuelle sur le site du service.",
+    "reference": "https://recherche-archives.savoie.fr/robots.txt"
+   },
+   "matricules": {
+    "statut": "bloque",
+    "releve_le": "2026-12-07",
+    "motif": "Portail de recherche distinct (Mnesys, portail v1) dont le robots.txt interdit les recherches (« Disallow: /?*action=search ») : aucune requête de recherche, consultation manuelle sur le site du service.",
+    "reference": "https://recherche-archives.savoie.fr/robots.txt"
+   },
+   "successions": {
+    "statut": "bloque",
+    "releve_le": "2026-12-07",
+    "motif": "Portail de recherche distinct (Mnesys, portail v1) dont le robots.txt interdit les recherches (« Disallow: /?*action=search ») : aucune requête de recherche, consultation manuelle sur le site du service.",
+    "reference": "https://recherche-archives.savoie.fr/robots.txt"
+   },
+   "hypotheques": {
+    "statut": "bloque",
+    "releve_le": "2026-12-07",
+    "motif": "Portail de recherche distinct (Mnesys, portail v1) dont le robots.txt interdit les recherches (« Disallow: /?*action=search ») : aucune requête de recherche, consultation manuelle sur le site du service.",
+    "reference": "https://recherche-archives.savoie.fr/robots.txt"
+   },
+   "cadastre": {
+    "statut": "bloque",
+    "releve_le": "2026-12-07",
+    "motif": "Portail de recherche distinct (Mnesys, portail v1) dont le robots.txt interdit les recherches (« Disallow: /?*action=search ») : aucune requête de recherche, consultation manuelle sur le site du service.",
+    "reference": "https://recherche-archives.savoie.fr/robots.txt"
+   },
+   "fiches_deces": {
+    "statut": "bloque",
+    "releve_le": "2026-12-07",
+    "motif": "Portail de recherche distinct (Mnesys, portail v1) dont le robots.txt interdit les recherches (« Disallow: /?*action=search ») : aucune requête de recherche, consultation manuelle sur le site du service.",
+    "reference": "https://recherche-archives.savoie.fr/robots.txt"
+   }
+  },
+  "AD80": {
+   "successions": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux tables des successions et absences sur la page des fonds en ligne relevée et sur celles des recensements et des militaires : chercher dans l'inventaire du service.",
+    "reference": "https://archives.somme.fr/page/archives-en-ligne-1"
+   },
+   "hypotheques": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux hypothèques sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.somme.fr/page/archives-en-ligne-1"
+   },
+   "cadastre": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux plans du cadastre sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.somme.fr/page/archives-en-ligne-1"
+   },
+   "fiches_deces": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux fiches décès de l'enregistrement sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.somme.fr/page/archives-en-ligne-1"
+   }
+  },
+  "AD90": {
+   "fiches_deces": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux fiches décès de l'enregistrement sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.territoiredebelfort.fr/page/acceder-aux-fonds-numerises"
+   },
+   "hypotheques": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux hypothèques sur la page des fonds en ligne relevée (« Recherche foncière » ne propose que plans de finage, plans cadastraux et états de section) : chercher dans l'inventaire du service.",
+    "reference": "https://archives.territoiredebelfort.fr/page/acceder-aux-fonds-numerises"
+   }
+  },
+  "AD91": {
+   "matricules": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux registres matricules sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.essonne.fr/page/par-thematique"
+   },
+   "fiches_deces": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux fiches décès de l'enregistrement sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://archives.essonne.fr/page/par-thematique"
+   }
+  },
+  "AD972": {
+   "successions": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux tables des successions et absences sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://www.patrimoines-martinique.org/"
+   },
+   "hypotheques": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux hypothèques sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://www.patrimoines-martinique.org/"
+   },
+   "cadastre": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux plans du cadastre sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://www.patrimoines-martinique.org/"
+   },
+   "fiches_deces": {
+    "statut": "absent",
+    "releve_le": "2026-12-07",
+    "motif": "Aucun formulaire dédié aux fiches décès de l'enregistrement sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://www.patrimoines-martinique.org/"
+   },
+   "recensements": {
+    "statut": "absent",
+    "releve_le": "2026-11-28",
+    "motif": "Aucun formulaire dédié aux recensements de population sur la page des fonds en ligne relevée : chercher dans l'inventaire du service.",
+    "reference": "https://www.patrimoines-martinique.org/"
+   }
+  }
+ }
+}

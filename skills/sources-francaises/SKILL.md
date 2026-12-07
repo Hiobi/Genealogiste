@@ -68,8 +68,12 @@ cherché** : comparer soi-même son initiale ou son début (capitales sans accen
 et `.fin` de chaque volume, bornes comprises ; retenir tous les volumes qui le couvrent (classement
 phonétique, plages qui se chevauchent, séries parallèles : `bureau_titre`), puis lire les vues. La recherche se
 fait par nom de propriétaire, jamais par adresse (`cotes_a_consulter` rappelle l'appel : `hypotheques_ad59`).
+Essonne (AD91) : `type_acte="HYP"` interroge aussi les étapes 1 à 3 du service (bureaux d'Étampes et de
+Corbeil-Essonnes ; titres « Volume n : nom à nom », période d'après la date affichée ; étape 4, transcriptions, non
+interrogée). Ailleurs, un fonds non ouvert (hypothèques, fiches décès, matricules par nom…) est refusé avec son état
+relevé et la page consultée : chercher dans l'inventaire du service.
 Plans du cadastre du Nord (situer un lieu-dit, une section, une parcelle ; plans seulement, non nominatifs) :
-Hors du Nord, `type_acte="CAD"` vaut aussi pour AD14, AD19, AD25, AD39, AD55, AD58, AD69, AD90 et AD91 (plans seulement ; matrices et états
+Hors du Nord, `type_acte="CAD"` vaut aussi pour AD14, AD19, AD25, AD39, AD51, AD55, AD58, AD69, AD90 et AD91 (plans seulement ; matrices et états
 de section listés dans `cadastre.autres_documents`, non interrogés).
 `archives_registres(service="AD59", commune, annee, annee_fin, type_acte="CAD")` rend les lots de plans du
 cadastre du Consulat (`consulaire`, cotes P 30, sans date) et du cadastre napoléonien (`napoleonien`, cotes

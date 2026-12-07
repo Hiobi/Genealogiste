@@ -155,6 +155,30 @@ Hors des niveaux ci-dessus : `archives_registres(type_acte="CAD")` interroge pou
 
 Hors des niveaux ci-dessus : `make veille-ad59` (étape réseau explicite, aucun outil MCP) relit les 12 formulaires de recherche AD59 connus du plugin et signale leur dérive par rapport au contrat relevé le 2026-11-27 (`ad59_formulaires.json`), consigne au journal les fils du forum des ajouts du service (titre, date, lien : annonces à vérifier) et signale un classeur 3 E d'un autre millésime, sans le télécharger. `diagnostic` (contrôle `referentiels_ad59`) signale, sans réseau, un référentiel embarqué relevé depuis plus de 365 jours. Un formulaire conforme ne prouve pas que ses résultats sont inchangés. Voir `docs/veille-ad59.md`.
 
+## Fonds dédiés des services Mnesys (#392)
+
+Hors des niveaux ci-dessus : état, service par service, des fonds dédiés que `archives_registres` interroge pour AD59 (`type_acte` entre parenthèses). `ouvert` : formulaire dédié déclaré au référentiel après relevé sur réponse réelle (date du relevé) ; sinon l'état consigné dans `mnesys_fonds.json`, avec sa date : `absent` (aucun formulaire dédié sur les pages des fonds relevées, ce qui ne prouve pas que le fonds n'existe pas), `nominatif` (formulaire par nom de personne : aucun nom envoyé), `non_etabli` (formulaire relevé mais non exploitable en l'état), `bloque` (robots.txt ou protection : aucun contournement). Un refus d'`archives_registres` cite cet état. Motifs et pages consultées : `mnesys_fonds.json` ; détail : `docs/archives.md`.
+
+| Service | recensements (REC) | matricules (RM) | successions (SUCC) | hypotheques (HYP) | cadastre (CAD) | fiches_deces (FD) |
+|---|---|---|---|---|---|---|
+| AD14 | ouvert (2026-11-28) | nominatif (2026-11-28) | absent (2026-12-07) | absent (2026-12-07) | ouvert (2026-11-28) | absent (2026-12-07) |
+| AD19 | ouvert (2026-11-28) | ouvert (2026-11-18) | absent (2026-12-07) | absent (2026-12-07) | ouvert (2026-11-28) | absent (2026-12-07) |
+| AD25 | ouvert (2026-11-28) | ouvert (2026-11-18) | ouvert (2026-11-18) | absent (2026-12-07) | ouvert (2026-11-28) | absent (2026-12-07) |
+| AD27 | ouvert (2026-11-28) | ouvert (2026-11-18) | ouvert (2026-11-18) | non_etabli (2026-12-07) | non_etabli (2026-11-28) | absent (2026-12-07) |
+| AD37 | ouvert (2026-11-28) | ouvert (2026-12-07) | ouvert (2026-11-18) | absent (2026-12-07) | absent (2026-12-07) | absent (2026-12-07) |
+| AD39 | ouvert (2026-11-28) | ouvert (2026-11-18) | absent (2026-12-07) | absent (2026-12-07) | ouvert (2026-11-28) | absent (2026-12-07) |
+| AD51 | ouvert (2026-11-28) | nominatif (2026-12-07) | absent (2026-12-07) | absent (2026-12-07) | ouvert (2026-12-07) | absent (2026-12-07) |
+| AD55 | ouvert (2026-11-28) | ouvert (2026-11-18) | absent (2026-12-07) | absent (2026-12-07) | ouvert (2026-11-28) | absent (2026-12-07) |
+| AD58 | ouvert (2026-11-28) | ouvert (2026-11-18) | ouvert (2026-11-18) | absent (2026-12-07) | ouvert (2026-11-28) | absent (2026-12-07) |
+| AD69 | ouvert (2026-11-28) | ouvert (2026-11-18) | ouvert (2026-11-18) | non_etabli (2026-12-07) | ouvert (2026-11-28) | absent (2026-11-28) |
+| AD73 | bloque (2026-12-07) | bloque (2026-12-07) | bloque (2026-12-07) | bloque (2026-12-07) | bloque (2026-12-07) | bloque (2026-12-07) |
+| AD80 | ouvert (2026-11-28) | ouvert (2026-12-07) | absent (2026-12-07) | absent (2026-12-07) | absent (2026-12-07) | absent (2026-12-07) |
+| AD90 | ouvert (2026-11-28) | ouvert (2026-11-18) | ouvert (2026-11-18) | absent (2026-12-07) | ouvert (2026-11-28) | absent (2026-12-07) |
+| AD91 | ouvert (2026-11-28) | absent (2026-12-07) | ouvert (2026-11-18) | ouvert (2026-12-07) | ouvert (2026-11-28) | absent (2026-12-07) |
+| AD972 | absent (2026-11-28) | ouvert (2026-11-18) | absent (2026-12-07) | absent (2026-12-07) | absent (2026-12-07) | absent (2026-12-07) |
+
+`make veille-mnesys` (étape réseau explicite, aucun outil MCP) compare les formulaires déclarés à leur contrat relevé le 2026-12-07 (`mnesys_formulaires.json`), par passages bornés en requêtes. Voir `docs/veille-ad59.md`.
+
 ## Niveaux par type de document
 
 Chaque cellule reprend le niveau de `archives_service(document=...)`. Une recette dont le fonds n'est pas renseigné ne qualifie aucune de ces colonnes. Les niveaux 0–4 sont des capacités implémentées, toujours à éprouver sur le fonds demandé.

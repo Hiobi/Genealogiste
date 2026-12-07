@@ -1,0 +1,91 @@
+{
+ "releve_le": "2026-12-07",
+ "services": {
+  "AD14": {"releve_le": "2026-12-07", "formulaires": {
+   "cadastre": {"uuid": "dfc4e27b-4f7e-431e-b413-655e793be3b7", "titre": "Cadastre", "champs": ["controlledAccessGeographicName", "controlledAccessPhysicalCharacteristic", "date", "period_begin", "period_end"]},
+   "etat_civil": {"uuid": "ecf01748-923d-463a-8d80-bd4142582bcd", "titre": "État civil", "champs": ["controlledAccessGeographicName", "controlledAccessCorporateName", "date", "period_begin", "period_end", "controlledAccessPhysicalCharacteristic"]},
+   "recensements": {"uuid": "2e070c6d-522f-405c-a983-a2d80dbdbb1a", "titre": "Recensements de population", "champs": ["controlledAccessGeographicName", "date", "period_begin", "period_end"]}
+  }},
+  "AD19": {"releve_le": "2026-12-07", "formulaires": {
+   "cadastre": {"uuid": "6ecd29c1-a660-4965-bfd5-9a4553c30cdf", "titre": "Cadastre", "champs": ["0-controlledAccessGeographicName", "1-controlledAccessPhysicalCharacteristic", "2-date", "3-date_begin", "3-date_end"]},
+   "etat_civil": {"uuid": "3b1ba8cc-6c08-47cd-a90e-f9b231fdc30f", "titre": "État civil", "champs": ["0-controlledAccessGeographicName", "1-controlledAccessPhysicalCharacteristic", "2-date", "3-date_begin", "3-date_end"]},
+   "matricules": {"uuid": "85c4d2cc-6374-489a-8be0-e79d0e0755b6", "titre": "Recrutement militaire", "champs": ["0-controlledAccessGeographicName", "1-date", "2-date_begin", "2-date_end", "3-controlledAccessPhysicalCharacteristic"]},
+   "recensements": {"uuid": "9cf7b6bb-c745-4ec6-b686-37bda523a292", "titre": "Recensements de population", "champs": ["0-controlledAccessGeographicName", "3-date", "4-date_begin", "4-date_end"]}
+  }},
+  "AD25": {"releve_le": "2026-12-07", "formulaires": {
+   "cadastre": {"uuid": "e8978457-7836-44a9-882e-a7fd3d1df7c2", "titre": "Plans du cadastre napoléonien", "champs": ["0-controlledAccessGeographicName", "1-referenceCode"]},
+   "matricules": {"uuid": "a42e155a-ff98-482c-8d6d-a4bc0b1adc43", "titre": "Matricules militaires", "champs": ["0-title"]},
+   "recensements": {"uuid": "1b439ba9-86e3-4caa-844b-8053f527dca4", "titre": "Recensements de population", "champs": ["0-controlledAccessGeographicName", "1-date"]},
+   "successions": {"uuid": "34159447-4567-4f9b-a44b-4dc5894ad2f4", "titre": "Tables des successions et absences", "champs": ["0-controlledAccessGeographicName", "1-date_begin", "1-date_end"]},
+   "tables_decennales": {"uuid": "9d7e6f78-5c07-424f-ad1a-ef371e694670", "titre": "Tables décennales", "champs": ["0-controlledAccessGeographicName", "1-date_begin", "1-date_end"]}
+  }},
+  "AD27": {"releve_le": "2026-12-07", "formulaires": {
+   "etat_civil": {"uuid": "a3b9883f-0939-449a-bcbf-9de4c2d49b89", "titre": "Recherche ciblée", "champs": ["0-controlledAccessGeographicName", "1-date", "2-date_begin", "2-date_end", "3-controlledAccessSubject", "4-controlledAccessPhysicalCharacteristic"]},
+   "matricules": {"uuid": "8acdc0de-687d-4f6b-b2b7-19ad1e7a8af8", "titre": "Recherche ciblée", "champs": ["0-controlledAccessGeographicName", "1-date_begin", "1-date_end", "2-date", "3-controlledAccessPhysicalCharacteristic"]},
+   "recensements": {"uuid": "6d94f35e-6f45-4f3b-8985-0f504d958266", "titre": "Recherche ciblée", "champs": ["0-controlledAccessGeographicName", "1-date_begin", "1-date_end", "2-date"]},
+   "successions": {"uuid": "baa4d286-1e76-450a-a4c9-fe29a49c1a43", "titre": "Recherche ciblée", "champs": ["0-controlledAccessGeographicName", "1-date_begin", "1-date_end", "2-date"]}
+  }},
+  "AD37": {"releve_le": "2026-12-07", "formulaires": {
+   "etat_civil": {"uuid": "e9414896-40cc-4ec3-936c-8acdfdb11770", "titre": "État civil", "champs": ["0-controlledAccessGeographicName", "1-controlledAccessGeographicName", "2-controlledAccessPhysicalCharacteristic", "3-date_begin", "3-date_end", "4-date"]},
+   "matricules": {"uuid": "c1e3ff9e-0e88-4855-90f2-e744749ef1eb", "titre": "Matricules militaires (classes 1867 à 1925)", "champs": ["0-title", "1-date", "2-date_begin", "2-date_end", "3-controlledAccessPhysicalCharacteristic"]},
+   "recensements": {"uuid": "6721c30a-6ad3-4696-93ff-df373cc81d98", "titre": "Recensements de population", "champs": ["0-controlledAccessGeographicName", "1-scopeAndContent", "2-date", "3-date_begin", "3-date_end"]},
+   "successions": {"uuid": "f311e3b2-110c-43a5-a051-4585d7499fb9", "titre": "Tables des successions", "champs": ["0-controlledAccessGeographicName", "1-date", "2-date_begin", "2-date_end", "4-controlledAccessPhysicalCharacteristic"]}
+  }},
+  "AD39": {"releve_le": "2026-12-07", "formulaires": {
+   "cadastre": {"uuid": "0a4fae72-ee28-4663-ac8f-e4a4e89ebc68", "titre": "Recherche ciblée", "champs": ["0-controlledAccessGeographicName", "1-controlledAccessPhysicalCharacteristic", "2-referenceCode"]},
+   "etat_civil": {"uuid": "1eb1f0a3-b7ba-4c8a-bdae-395b322800e4", "titre": "Recherche ciblée", "champs": ["0-controlledAccessGeographicName", "1-controlledAccessPhysicalCharacteristic", "2-controlledAccessSubject", "3-controlledAccessCorporateProducer", "4-date_begin", "4-date_end", "5-referenceCode"]},
+   "matricules": {"uuid": "e9d5f8fe-3bed-4634-b4ed-be1c714f0c98", "titre": "Recherche ciblée", "champs": ["0-controlledAccessCorporateProducer", "1-controlledAccessPhysicalCharacteristic", "2-date_begin", "2-date_end", "3-date"]},
+   "recensements": {"uuid": "0400d188-e8a7-4e0e-931f-9023104d59a0", "titre": "Recherche ciblée", "champs": ["0-controlledAccessGeographicName", "1-controlledAccessPhysicalCharacteristic", "2-controlledAccessSubject", "3-date_begin", "3-date_end", "4-date"]}
+  }},
+  "AD51": {"releve_le": "2026-12-07", "formulaires": {
+   "cadastre": {"uuid": "f3530583-c23e-4b18-9497-6fd477446b28", "titre": "Cadastre napoléonien (début 19e siècle)", "champs": ["0-controlledAccessGeographicName", "1-controlledAccessGeographicName"]},
+   "etat_civil": {"uuid": "6977c5eb-072c-470c-8dfa-6d6488a2d71e", "titre": "Etat civil", "champs": ["0-controlledAccessGeographicName", "1-controlledAccessGeographicName", "2-date_begin", "2-date_end", "3-date", "4-controlledAccessPhysicalCharacteristic"]},
+   "recensements": {"uuid": "8a424970-6f86-42fb-9b5c-29f14e120f18", "titre": "Recensements de population 1836-1946", "champs": ["0-controlledAccessGeographicName", "1-date", "2-date_begin", "2-date_end"]}
+  }},
+  "AD55": {"releve_le": "2026-12-07", "formulaires": {
+   "cadastre": {"uuid": "29b0a425-a109-42d9-afa0-39f3a745d7b4", "titre": "Cadastre", "champs": ["0-controlledAccessGeographicName"]},
+   "etat_civil": {"uuid": "32239fba-c3ac-416c-b0f7-889cfa87214a", "titre": "Etat civil", "champs": ["0-controlledAccessGeographicName", "1-controlledAccessSubject", "2-date_begin", "2-date_end"]},
+   "matricules": {"uuid": "45ac35ac-87a1-4825-b96e-829338d77ae7", "titre": "Registres matricules militaires", "champs": ["0-date", "1-controlledAccessPhysicalCharacteristic"]},
+   "recensements": {"uuid": "126b4831-bb54-4bf5-af0e-ba0f672e0bf8", "titre": "Recensements de population", "champs": ["0-controlledAccessGeographicName"]}
+  }},
+  "AD58": {"releve_le": "2026-12-07", "formulaires": {
+   "cadastre": {"uuid": "5dea445a-5b66-4d4d-a1ea-6cffb70ec9cf", "titre": "Plans cadastraux", "champs": ["0-controlledAccessGeographicName"]},
+   "etat_civil": {"uuid": "9430efb3-399f-4de3-a3e7-004e232d8601", "titre": "État civil", "champs": ["0-controlledAccessGeographicName", "1-date_begin", "1-date_end", "2-date"]},
+   "matricules": {"uuid": "f5f87d87-671c-4977-92bd-947b2a1c110b", "titre": "Recrutement militaire", "champs": ["0-date"]},
+   "recensements": {"uuid": "de037d8b-5b38-47a7-a565-d63aef296061", "titre": "Recensements de population", "champs": ["0-controlledAccessGeographicName", "1-controlledAccessGeographicName", "2-date", "3-date_begin", "3-date_end"]},
+   "successions": {"uuid": "e3e37b84-2953-47f1-a6af-d590b7c568e3", "titre": "Tables des successions", "champs": ["0-controlledAccessGeographicName", "1-date_begin", "1-date_end", "2-date"]}
+  }},
+  "AD69": {"releve_le": "2026-12-07", "formulaires": {
+   "cadastre": {"uuid": "d3d734fa-1bb7-4a4b-9e7a-7df32550f3f5", "titre": "Cadastre", "champs": ["0-controlledAccessCorporateName", "1-controlledAccessTitle", "2-controlledAccessPhysicalCharacteristic"]},
+   "etat_civil": {"uuid": "dde23a8f-cc71-4300-9805-bda67eec1ac0", "titre": "État civil", "champs": ["0-controlledAccessGeographicName", "1-date", "2-date_begin", "2-date_end", "3-controlledAccessPhysicalCharacteristic"]},
+   "matricules": {"uuid": "f125efe6-0734-4542-9ee0-176ee4b3b464", "titre": "Recrutement militaire", "champs": ["0-date", "1-controlledAccessTitle", "2-controlledAccessPhysicalCharacteristic"]},
+   "recensements": {"uuid": "e47668b4-15f2-4292-9287-9741bdf15f04", "titre": "Recensements de population", "champs": ["0-controlledAccessGeographicName", "1-title", "2-date", "3-date_begin", "3-date_end"]},
+   "successions": {"uuid": "13ebf113-b0f8-4522-b3cf-af00e0367822", "titre": "Contrôle et Enregistrement", "champs": ["0-controlledAccessCorporateName", "1-controlledAccessPhysicalCharacteristic", "2-date", "3-date_begin", "3-date_end"]}
+  }},
+  "AD80": {"releve_le": "2026-12-07", "formulaires": {
+   "etat_civil": {"uuid": "cebd4a00-25b1-4b1c-a31e-8ea66d58efa2", "titre": "Registres paroissiaux et de l'état civil", "champs": ["0-all", "1-controlledAccessGeographicName", "2-controlledAccessPhysicalCharacteristic", "3-date_begin", "3-date_end", "4-date"]},
+   "matricules": {"uuid": "41bd9a7a-0c7d-4ace-896b-0994849154df", "titre": "Tables alphabétiques (1867-1940)", "champs": ["0-controlledAccessGeographicName", "1-date_begin", "1-date_end", "2-date"]},
+   "recensements": {"uuid": "d788af02-a746-4294-adc8-8bb938915f88", "titre": "Recensements de la population", "champs": ["0-controlledAccessGeographicName", "1-date_begin", "1-date_end", "2-date"]}
+  }},
+  "AD90": {"releve_le": "2026-12-07", "formulaires": {
+   "cadastre": {"uuid": "a4ac06cb-f05c-4c27-9a8e-6ce15ce29a32", "titre": "Recherche foncière", "champs": ["0-controlledAccessGeographicName", "1-controlledAccessPhysicalCharacteristic", "2-referenceCode"]},
+   "etat_civil": {"uuid": "ce8c3b7f-77f9-493b-81dd-d09d11bdc431", "titre": "Etat civil", "champs": ["0-controlledAccessGeographicName", "1-controlledAccessPhysicalCharacteristic", "2-controlledAccessPhysicalCharacteristic", "3-date_begin", "3-date_end", "4-date", "5-referenceCode"]},
+   "matricules": {"uuid": "39496876-4244-4910-b393-7fae645b7d51", "titre": "Registres matricules (1867-1940)", "champs": ["0-title", "1-controlledAccessPhysicalCharacteristic", "2-referenceCode"]},
+   "recensements": {"uuid": "cc4398e1-3e4e-49b0-a079-39e1603271b9", "titre": "Recensements", "champs": ["0-controlledAccessGeographicName", "1-date", "2-referenceCode"]},
+   "successions": {"uuid": "4a39b8c2-efbf-4502-a0a4-8f10350fa0a8", "titre": "Enregistrement (1791-1945)", "champs": ["0-title", "1-controlledAccessPhysicalCharacteristic", "2-date_begin", "2-date_end", "3-date", "4-referenceCode"]}
+  }},
+  "AD91": {"releve_le": "2026-12-07", "formulaires": {
+   "cadastre": {"uuid": "a94f4fea-30c7-4d17-aaf9-d5e5924e934d", "titre": "Plans cadastraux", "champs": ["0-all", "1-controlledAccessGeographicName"]},
+   "etat_civil": {"uuid": "f282515f-9106-4c17-a633-95f49fe7da66", "titre": "Etat civil et registres paroissiaux", "champs": ["0-all", "1-controlledAccessGeographicName", "2-date", "3-date_begin", "3-date_end"]},
+   "hypotheques_indicateur": {"uuid": "76d35c11-33df-4b60-bfa6-3528d7858e48", "titre": "Étape 1 : registre indicateur", "champs": ["1-controlledAccessGeographicName", "2-referenceCode"]},
+   "hypotheques_repertoires": {"uuid": "13777902-4747-4b46-be16-a508c6e4000e", "titre": "Étape 3 : répertoires de formalités", "champs": ["0-controlledAccessGeographicName", "1-title", "2-referenceCode"]},
+   "hypotheques_tables": {"uuid": "86093cfa-d254-4991-8a9c-71065195842a", "titre": "Étape 2 : tables alphabétiques", "champs": ["0-controlledAccessGeographicName", "1-title", "2-referenceCode"]},
+   "recensements": {"uuid": "53ea4d85-0b7f-4caf-a0a3-88f6b605b671", "titre": "Listes nominatives des recensements de population", "champs": ["0-all", "1-controlledAccessGeographicName", "2-date"]},
+   "successions": {"uuid": "3316d90f-bf0d-4609-a552-75d7a3587710", "titre": "Étape 1 : Tables de succession", "champs": ["0-controlledAccessGeographicName", "1-date", "2-date_begin", "2-date_end", "4-referenceCode"]}
+  }},
+  "AD972": {"releve_le": "2026-12-07", "formulaires": {
+   "etat_civil": {"uuid": "8ea80f22-2f9c-456b-94a0-adbd50d31e1c", "titre": "État civil", "champs": ["0-controlledAccessGeographicName", "1-date", "2-date_begin", "2-date_end"]},
+   "matricules": {"uuid": "f358b8e4-2d5b-4823-97a4-567939cc21f7", "titre": "Registres matricules", "champs": ["0-date", "1-controlledAccessPhysicalCharacteristic"]}
+  }}
+ }
+}

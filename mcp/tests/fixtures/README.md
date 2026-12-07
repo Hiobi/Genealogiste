@@ -40,6 +40,18 @@ valeur de commune inexistante ; consulaire : Marly, Saint-Remy-Mal-Bati, négati
 formulaire ou aux balises lues. Titres, cotes et ARK de lots de plans réels, non nominatifs ; aucune liste
 relevée n'a de page 2. Sans aucune vue ni contenu : ni script, ni cookie, ni personne.
 
+Fonds dédiés des autres services Mnesys, relevé du 7 décembre 2026 (#392) : `ad91-hypotheques-*.html` (les trois
+formulaires des hypothèques d'AD91, étapes 1 à 3, et leurs pages de résultats pour le bureau d'Étampes :
+indicateur 5 volumes, tables page 1 sur 4, répertoires page 1 sur 14), `ad51-cadastre-*.html` (formulaire du
+cadastre napoléonien d'AD51, 802 communes, et les 19 plans d'Épernay), `ad37-matricules-*.html` (formulaire des
+matricules d'AD37 et les quatre registres de la classe 1890, subdivision de Tours) et `ad80-matricules-*.html`
+(formulaire des tables alphabétiques d'AD80 et la table de la classe 1890, bureau d'Amiens). Pages publiques
+obtenues par le client du plugin (requête construite par `_requete_mnesys` ou identique à celle de l'outil),
+réduites des scripts, styles, SVG, commentaires et pieds de page ; réduction contrôlée : même lecture du
+formulaire et des résultats que la page complète. Titres, cotes et ARK réels ; les bornes des titres des
+hypothèques (« Abadie à Calard ») sont des intitulés de volumes, pas des personnes recherchées. Ni vue, ni
+notice, ni personne.
+
 `gallica-oai/` (#430) : cinq réponses réelles, non modifiées, de l'entrepôt OAI-PMH de la BnF
 (`http://oai.bnf.fr/oai2/OAIHandler`, `GetRecord`, relevé du 7 décembre 2026 ; `MANIFESTE.json` : URL, date,
 code HTTP, empreinte). Notices bibliographiques publiques (Licence Ouverte) de trois fascicules de

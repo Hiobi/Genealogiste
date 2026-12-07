@@ -31,8 +31,9 @@ se cherchent de la même façon :
 > Cherche les tables des successions du bureau de Nevers entre 1876 et 1882.
 
 - **Registres matricules** (`type_acte="RM"`) : l'année est la **classe** (naissance + 20) ; la commune est le
-  bureau de recrutement, facultatif. Corrèze, Doubs, Eure, Jura, Meuse, Nièvre, Rhône, Territoire de Belfort, Martinique ;
-  Nord (AD59) avec ses deux formulaires dédiés.
+  bureau de recrutement, facultatif. Corrèze, Doubs, Eure, Indre-et-Loire, Jura, Meuse, Nièvre, Rhône, Somme (tables
+  alphabétiques seulement), Territoire de Belfort, Martinique ; Nord (AD59) avec ses deux formulaires dédiés. Calvados et
+  Marne ne proposent qu'une recherche par nom de soldat : non ouverts, aucun nom n'est envoyé.
 - **Tables des successions** (`type_acte="SUCC"`, série 3 Q) : la commune est le **bureau de l'enregistrement**
   dont dépendait le défunt, l'année ou l'intervalle la période du décès. Doubs, Eure, Indre-et-Loire, Nièvre, Rhône, Territoire de Belfort, Essonne ;
   Nord (AD59) avec son formulaire dédié.
@@ -97,8 +98,14 @@ nombre de vues), une page par appel : le plugin localise ces documents, il ne le
   suivent sa levée. Matrices cadastrales et états de
   sections ne sont pas couverts.
 
-`FD` et `HYP` sont propres à l'AD59 : pour un autre service, l'outil refuse la demande. `CAD` vaut aussi
-pour neuf services Mnesys (AD14, AD19, AD25, AD39, AD55, AD58, AD69, AD90 et AD91) : « Cherche les plans du cadastre de Dole (Jura). » Mêmes règles
+`FD` est propre à l'AD59 : pour un autre service, l'outil refuse la demande. `HYP` vaut aussi pour
+l'Essonne (AD91), dont les trois premières étapes (indicateur, tables, répertoires) sont en ligne : « Cherche
+les tables des hypothèques du bureau d'Étampes. » Le nom cherché n'est jamais envoyé : comparer son initiale à
+la plage du titre (« Volume 3 : Brault à Chartier »). Un fonds non ouvert est refusé avec son état relevé (aucun
+formulaire, recherche par nom seulement, formulaire inexploitable, robots.txt), sa date et la page consultée ;
+tableau complet dans [couverture des archives](../docs/couverture-archives.md#fonds-dédiés-des-services-mnesys-392).
+`CAD` vaut aussi
+pour dix services Mnesys (AD14, AD19, AD25, AD39, AD51, AD55, AD58, AD69, AD90 et AD91) : « Cherche les plans du cadastre de Dole (Jura). » Mêmes règles
 (aucun plan écarté sur sa date) ; les matrices et états de section que propose le formulaire sont signalés,
 non interrogés ([détail](../docs/archives.md#cadastre-des-autres-services-mnesys-392)). `REC` vaut
 aussi pour treize services Mnesys (AD14, AD19, AD25, AD27, AD37, AD39, AD51, AD55, AD58, AD69, AD80, AD90,

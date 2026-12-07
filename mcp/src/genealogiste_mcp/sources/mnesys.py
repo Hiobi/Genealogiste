@@ -63,8 +63,9 @@ def _base(option: str) -> tuple[str, str]:
 
 
 def _sans_bureau(texte: str) -> str:
-    """« BUREAU DE DELLE » -> « DELLE » (bureaux de l'enregistrement, AD69 et AD90)."""
-    return re.sub(r"^BUREAU (D |DE |DU |DES )?", "", texte)
+    """« BUREAU DE DELLE » -> « DELLE » (bureaux de l'enregistrement, AD69 et AD90) ; « BUREAU DE RECRUTEMENT
+    D AMIENS » -> « AMIENS » (AD80), « SUBDIVISION DE TOURS » -> « TOURS » (AD37 ; matricules, #392)."""
+    return re.sub(r"^(?:BUREAU|SUBDIVISION) (?:DE RECRUTEMENT )?(D |DE |DU |DES )?", "", texte)
 
 
 def _champ(nom: str) -> str:
@@ -180,10 +181,18 @@ def options_typologie(formulaire: dict, type_acte: str) -> tuple[str | None, lis
     return None, []
 
 
-def choisir_commune(options: list[str], commune: str) -> str:
+def choisir_commune(options: list[str], commune: str, annee: int | None = None) -> str:
     """Valeur exacte du vocabulaire du site pour une commune. Une valeur identique à une option est reprise telle
     quelle ; sinon comparaison sans accents ni casse, article inversé compris. Plusieurs candidates : la forme
-    actuelle l'emporte sur une commune ancienne ; une ambiguïté restante est une erreur qui liste les valeurs."""
+    actuelle l'emporte sur une commune ancienne ; une ambiguïté restante est une erreur qui liste les valeurs.
+    ``annee`` (classe des matricules) départage des bureaux de même nom datés en qualificatif : « Subdivision de
+    Tours (1867-1901) » et « (1902-1929) » à AD37 (#392)."""
+    if annee is not None and commune not in options:
+        cible = _sans_bureau(cle(commune))
+        datees = [o for o in options if _sans_bureau(cle(_base(o)[0])) == cible
+                  and (m := re.fullmatch(r"(\d{4})\s*-\s*(\d{4})", _base(o)[1])) and int(m[1]) <= annee <= int(m[2])]
+        if len(datees) == 1:
+            return datees[0]
     if commune in options:
         return commune
     cible = _sans_bureau(cle(commune))

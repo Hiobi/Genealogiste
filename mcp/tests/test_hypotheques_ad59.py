@@ -391,9 +391,11 @@ def test_formulaire_change_ou_recherche_en_panne(app, fixtures):
 
 @respx.mock
 def test_hyp_refuse_pour_un_autre_service_sans_requete(app):
-    for service, type_acte in (("AD58", "HYP"), ("AD91", "HYPT"), ("AD25", "HYPI"), ("AD69", "HYPR")):
+    # AD91 déclare ses hypothèques depuis #392 (relevé du 7 décembre 2026) : AD27 (inventaire sans image) le remplace
+    for service, type_acte in (("AD58", "HYP"), ("AD27", "HYPT"), ("AD25", "HYPI"), ("AD69", "HYPR")):
         res = server.archives_registres(service, "Nevers", 1850, type_acte)
-        assert f"{type_acte} (hypothèques, sous-série 4 Q) : disponible pour AD59 seulement" in res["erreur"]
+        assert f"{type_acte} (hypothèques, sous-série 4 Q) : disponible pour AD59 et les services Mnesys" in res[
+            "erreur"]
         assert "n'est pas relevé" in res["erreur"]
     res = server.archives_registres("AD99", "Nevers", 1850, "HYP")  # service sans recherche de registres
     assert "non disponible pour AD99" in res["erreur"]
@@ -494,7 +496,9 @@ def test_autre_service_mnesys_inchange(app, fixtures, monkeypatch):
     reel = archives.by_code
     monkeypatch.setattr(archives, "by_code", lambda c: svc if (c or "").upper() == "AD99" else reel(c))
     res = registres.rechercher(app.sctx, "AD99", "Ville-Fictive", 1876, "HYP")
-    assert "disponible pour AD59 seulement" in res["erreur"] and len(respx.calls) == 0
+    # #392 : refus inchangé pour un service sans les trois formulaires ; libellé ouvert aux services qui les déclarent
+    assert "disponible pour AD59 et les services Mnesys qui le déclarent" in res["erreur"]
+    assert "AD99 n'est pas relevé" in res["erreur"] and len(respx.calls) == 0
 
 
 def test_documentation_de_l_outil():

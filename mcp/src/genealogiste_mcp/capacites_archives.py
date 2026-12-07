@@ -1,9 +1,9 @@
 """Couverture technique constatée, distincte de la disponibilité déclarée des fonds (#145)."""
 from __future__ import annotations
 
-from . import couverture_3e, couverture_recensements
+from . import couverture_3e, couverture_recensements, mnesys_fonds
 from .acces_archives import ecarte_adaptateur_service
-from .sources import registres, veille_ad59
+from .sources import registres, veille_ad59, veille_mnesys
 
 CAPACITES = ("resolution_ark", "navigation", "telechargement", "recherche", "archivage")
 
@@ -129,6 +129,21 @@ def tableau(services: list | tuple, recettes: dict, documents: tuple = ()) -> st
                    "(titre, date, lien : annonces à vérifier) et signale un classeur 3 E d'un autre millésime, sans le télécharger. "
                    f"`diagnostic` (contrôle `referentiels_ad59`) signale, sans réseau, un référentiel embarqué relevé depuis plus de {veille_ad59.SEUIL_JOURS} jours. "
                    "Un formulaire conforme ne prouve pas que ses résultats sont inchangés. Voir `docs/veille-ad59.md`.", ""])
+    lignes.extend(["## Fonds dédiés des services Mnesys (#392)", "",
+                   "Hors des niveaux ci-dessus : état, service par service, des fonds dédiés que `archives_registres` interroge "
+                   "pour AD59 (`type_acte` entre parenthèses). `ouvert` : formulaire dédié déclaré au référentiel après relevé sur réponse "
+                   "réelle (date du relevé) ; sinon l'état consigné dans `mnesys_fonds.json`, avec sa date : `absent` (aucun formulaire "
+                   "dédié sur les pages des fonds relevées, ce qui ne prouve pas que le fonds n'existe pas), `nominatif` (formulaire par "
+                   "nom de personne : aucun nom envoyé), `non_etabli` (formulaire relevé mais non exploitable en l'état), `bloque` "
+                   "(robots.txt ou protection : aucun contournement). Un refus d'`archives_registres` cite cet état. Motifs et pages "
+                   "consultées : `mnesys_fonds.json` ; détail : `docs/archives.md`.", "",
+                   *mnesys_fonds.tableau(services), ""])
+    try:
+        releve = veille_mnesys.contrat()["releve_le"]
+        lignes.extend([f"`make veille-mnesys` (étape réseau explicite, aucun outil MCP) compare les formulaires déclarés à leur contrat "
+                       f"relevé le {releve} (`mnesys_formulaires.json`), par passages bornés en requêtes. Voir `docs/veille-ad59.md`.", ""])
+    except (OSError, ValueError, KeyError):
+        pass
     if documents:
         lignes.extend(["## Niveaux par type de document", "",
                        "Chaque cellule reprend le niveau de `archives_service(document=...)`. Une recette dont le fonds n'est pas renseigné ne qualifie aucune de ces colonnes. Les niveaux 0–4 sont des capacités implémentées, toujours à éprouver sur le fonds demandé.", "",
