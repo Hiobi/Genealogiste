@@ -201,8 +201,10 @@ class Reference:
     ``annee``, ``pages``, ``identifiant``, ``nature``, ``evaluation_par_les_pairs``, ``acces``, ``lu``, ``service``,
     ``requete`` (URL ou requête émise, sans nom de personne), ``consulte_le`` (date ISO). Compléments pour la
     citation : ``type_document``, ``volume``, ``numero``, ``lieu_edition``, ``date`` (date ISO d'un numéro de
-    presse). Un champ inconnu de la notice reste vide : il n'est jamais complété de mémoire. La citation normée
-    n'est pas stockée : ``to_dict`` la calcule (``contexte.citation.citer``)."""
+    presse). Presse (#430) : ``titre`` est le titre de l'article, ``pages`` la page **imprimée**, ``vue`` le numéro
+    de vue de la visionneuse (Gallica ``fN``), distinct de la page, ``institution`` l'institution de conservation
+    donnée par la notice ou par l'utilisateur. Un champ inconnu de la notice reste vide : il n'est jamais complété
+    de mémoire. La citation normée n'est pas stockée : ``to_dict`` la calcule (``contexte.citation.citer``)."""
 
     identifiant: Identifiant
     nature: str
@@ -222,6 +224,8 @@ class Reference:
     service: str = ""
     requete: str = ""
     consulte_le: str = ""
+    vue: int | None = None
+    institution: str = ""
 
     def __post_init__(self):
         if self.identifiant is None or self.identifiant == {}:
@@ -237,8 +241,10 @@ class Reference:
             raise ReferenceInvalide("auteurs : liste de textes attendue")
         self.auteurs = [a.strip() for a in self.auteurs if a.strip()]
         for champ in ("titre", "publication", "pages", "volume", "numero", "lieu_edition", "date", "service",
-                      "requete", "consulte_le"):
+                      "requete", "consulte_le", "institution"):
             setattr(self, champ, _texte(getattr(self, champ), champ))
+        if self.vue is not None and (not isinstance(self.vue, int) or isinstance(self.vue, bool) or self.vue < 1):
+            raise ReferenceInvalide(f"vue={self.vue!r} : numéro de vue (entier à partir de 1) attendu")
         _date_iso(self.consulte_le, "consulte_le")
         _date_iso(self.date, "date")
 

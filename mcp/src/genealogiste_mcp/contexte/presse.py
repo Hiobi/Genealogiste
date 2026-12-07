@@ -18,7 +18,11 @@ consultation construits pour la requête, règle de #150), jamais un silence.
 
 Résultats : ``Reference`` (``nature: primaire``, ``type_document: presse``) inscrites au registre des références
 consultées (preuve : corps 2xx contenant l'ARK), avec l'extrait OCR éventuel (``ocr: true`` et la mention
-« lecture OCR non vérifiée »). Liens de consultation : forme vérifiée par une requête réelle (manifestes de
+« lecture OCR non vérifiée »). Citation (#430) : la référence d'un résultat Gallica porte ce que les réponses
+donnent, et rien d'autre : ``vue`` (ContentSearch), page imprimée (``page_imprimee`` rendue par le client Gallica
+quand il la connaît), institution de conservation (``dc:source`` de la notice SRU, telle quelle), date de
+consultation ; le reste est cité « [Non renseigné : …] ». L'import d'une URL collée par l'utilisateur (RetroNews,
+Gallica, autre) est dans ``import_presse.py`` : aucune requête. Liens de consultation : forme vérifiée par une requête réelle (manifestes de
 ``tests/fixtures/contexte/reponses/``), sinon page d'accueil du service.
 """
 
@@ -27,6 +31,8 @@ from __future__ import annotations
 import base64
 import json
 import re
+import xml.etree.ElementTree as ET
+from dataclasses import replace
 from datetime import date
 from urllib.parse import quote, urlencode
 
@@ -166,17 +172,65 @@ def _date_iso(valeur: str) -> tuple[str, int | None]:
     return "", annee
 
 
-def _reference_gallica(rec: dict, requete: str) -> Reference | None:
+def _institutions_sru(xml_text: str) -> dict[str, str]:
+    """Institution de conservation de chaque notice SRU : ``dc:source`` tel que la notice le donne (institution,
+    département, cote), par ARK. Notice sans ``dc:source`` : absente du résultat, rien n'est supposé."""
+    out: dict[str, str] = {}
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return out
+    for rec in root.iterfind(".//srw:record", gallica.NS):
+        dc = rec.find(".//oai_dc:dc", gallica.NS)
+        if dc is None:
+            continue
+        ident = next((e.text for e in dc.findall("dc:identifier", gallica.NS) if e.text and "ark:/12148" in e.text), "")
+        source = next((e.text.strip() for e in dc.findall("dc:source", gallica.NS) if e.text and e.text.strip()), "")
+        if not ident or not source:
+            continue
+        try:
+            out[gallica.ark_id(ident)] = source
+        except ValueError:
+            continue
+    return out
+
+
+def _page_imprimee(*sources: dict) -> str:
+    """Page imprimée rendue par le client Gallica (clé ``page_imprimee``), premier porteur qui la donne ; vide
+    sinon : la vue fN n'est jamais prise pour la page."""
+    for s in sources:
+        v = s.get("page_imprimee")
+        if v not in (None, "") and not isinstance(v, bool):
+            return str(v).strip()
+    return ""
+
+
+def _reference_gallica(rec: dict, requete: str, institution: str = "") -> Reference | None:
     if not rec.get("id_externe"):
         return None
     iso, annee = _date_iso(rec.get("date", ""))
     try:
         return Reference(identifiant=Identifiant("ark", f"ark:/12148/{rec['id_externe']}"), nature="primaire",
                          publication=rec.get("titre", ""), type_document="presse", annee=annee, date=iso,
+                         pages=_page_imprimee(rec), institution=institution or str(rec.get("institution") or ""),
                          lu="notice_seule", service="GALLICA", requete=requete,
                          consulte_le=date.today().isoformat())
     except ReferenceInvalide:
         return None
+
+
+def _avec_vue(ref: Reference, hit: dict) -> Reference:
+    """``ref`` complétée par la vue (et la page imprimée, si le client la rend) du passage trouvé."""
+    vue = hit.get("page")
+    champs: dict = {}
+    if isinstance(vue, int) and not isinstance(vue, bool) and vue >= 1:
+        champs["vue"] = vue
+    if page := _page_imprimee(hit):
+        champs["pages"] = page
+    try:
+        return replace(ref, **champs) if champs else ref
+    except ReferenceInvalide:
+        return ref
 
 
 def _gallica(ctx: SourceContext, registre: RegistreReferences, texte: str, lieu: str, debut: str, fin: str,
@@ -204,17 +258,12 @@ def _gallica(ctx: SourceContext, registre: RegistreReferences, texte: str, lieu:
             "depuis_cache": cached, "requete": requete}
     resultats: list[dict] = []
     extraits_possibles = True
+    institutions = _institutions_sru(xml_text)
     for rec in records:
-        ref = _reference_gallica(rec, requete)
+        ref = _reference_gallica(rec, requete, institutions.get(rec.get("id_externe") or "", ""))
         if ref is None:
             continue
-        try:
-            registre.enregistrer(ref, statut=200, reponse=xml_text)  # le client ne rend que les corps 2xx
-            au_registre = True
-        except (NonConsultee, ReferenceInvalide):
-            au_registre = False
-        item = {**ref.to_dict(), "ocr": False, "extrait": "", "vue": None, "page_imprimee": None,
-                "url": rec.get("url", ""), "au_registre": au_registre}
+        passage: dict = {"ocr": False, "extrait": "", "vue": None, "page_imprimee": None, "url": rec.get("url", "")}
         if extraits_possibles and len(resultats) < EXTRAITS_MAX and (texte or "").strip():
             doc = gallica.search_in_document(ctx, rec["id_externe"], texte)
             if "erreur" in doc:
@@ -223,11 +272,18 @@ def _gallica(ctx: SourceContext, registre: RegistreReferences, texte: str, lieu:
             elif doc.get("resultats"):
                 hit = doc["resultats"][0]
                 if hit.get("extrait"):
-                    item.update(ocr=True, extrait=hit["extrait"], mention=MENTION_OCR)
-                item.update(vue=hit.get("page"), page_imprimee=hit.get("page_imprimee"),
-                            url=hit.get("url") or item["url"], image=hit.get("image", ""))
+                    passage.update(ocr=True, extrait=hit["extrait"], mention=MENTION_OCR)
+                passage.update(vue=hit.get("page"), page_imprimee=hit.get("page_imprimee"),
+                               url=hit.get("url") or passage["url"], image=hit.get("image", ""))
                 if (doc.get("pagination_document") or {}).get("statut") == "indisponible":
                     etat["pagination"] = f"page imprimée non relevée : {doc['pagination_document']['motif']}"
+                ref = _avec_vue(ref, hit)  # la citation porte la vue et, si Pagination la rend, la page imprimée
+        try:
+            registre.enregistrer(ref, statut=200, reponse=xml_text)  # le client ne rend que les corps 2xx
+            au_registre = True
+        except (NonConsultee, ReferenceInvalide):
+            au_registre = False
+        item = {**ref.to_dict(), **passage, "au_registre": au_registre}
         item["suite"] = ("Lire la vue sur l'image (gallica_iiif ou gallica_texte), puis l'archiver avec piece_archiver "
                          "avant de citer le numéro et la page ; vue = numéro de vue Gallica (fN), pas forcément la "
                          "page imprimée ; page_imprimee = foliotation du service Pagination de Gallica (null : non "
@@ -432,7 +488,7 @@ def rechercher(ctx: SourceContext, registre: RegistreReferences, texte: str, lie
         "liens": liens,
         "a_relever": ("titre du périodique, date et numéro, page, extrait lu sur l'image (pas l'OCR), "
                       "identifiant ou URL de la vue"),
-        "reprise": ["source_collee", "piece_archiver", "media_enregistrer"],
+        "reprise": ["presse_importer", "source_collee", "piece_archiver", "media_enregistrer"],
     }
     if bloque:
         url = liens[SERVICES_PRESSE.index(bloque["service"])]["url"]

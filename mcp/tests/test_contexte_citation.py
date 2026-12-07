@@ -38,7 +38,8 @@ PRESSE = ref(identifiant={"type": "ark", "valeur": "ark:/12148/bpt6k4659837"}, t
     (MONOGRAPHIE, "DURAND, Louis. Histoire de Courrières. Arras : Imprimerie centrale, 1950. 320 p. "
                   "[Consulté le 23 novembre 2026]. PPN 02659968X. [Notice seule, non lu.]"),
     (PRESSE, "Le Grand Écho du Nord de la France. 12 mars 1906, n° 71, p. 2. [Consulté le 23 novembre 2026]. "
-             "ark:/12148/bpt6k4659837. [Notice seule, non lu.]"),
+             "ark:/12148/bpt6k4659837. [Non renseigné : titre de l'article, institution de conservation.] "
+             "[Notice seule, non lu.]"),  # #430 : la presse attend aussi le titre de l'article et l'institution
 ])
 def test_iso690_cas_types(reference, attendu):
     assert citer(reference) == attendu
