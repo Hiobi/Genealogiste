@@ -72,6 +72,8 @@ HOTES_OUTILS = {
     "piece_archiver": {"archivesdepartementales.lenord.fr", "gallica.bnf.fr"},
     "ark_resoudre": {"n2t.net"},
     "gallica_alto": {"gallica.bnf.fr"}, "gallica_recherche": {"gallica.bnf.fr"},
+    "gallica_fascicules": {"gallica.bnf.fr"}, "gallica_pagination": {"gallica.bnf.fr"},
+    "gallica_notice": {"gallica.bnf.fr"},
     "gallica_recherche_document": {"gallica.bnf.fr"}, "gallica_texte": {"gallica.bnf.fr"},
     "geo_commune": {"geo.api.gouv.fr"}, "geo_historique": {"www.insee.fr"},
     "lieu_historique": {"www.insee.fr", "geo.api.gouv.fr", "api.insee.fr", "data.geopf.fr", "query.wikidata.org"},

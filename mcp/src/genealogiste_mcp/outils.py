@@ -48,6 +48,9 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     "gallica_recherche_document": (RESEAU, COLLECTE),
     "gallica_texte": (RESEAU, COLLECTE),
     "gallica_alto": (RESEAU, COLLECTE),
+    "gallica_fascicules": (RESEAU, COLLECTE),  # API Document : Issues (#430)
+    "gallica_pagination": (RESEAU, COLLECTE),  # API Document : Pagination
+    "gallica_notice": (RESEAU, COLLECTE),  # API Document : OAIRecord
     "gallica_iiif": (LECTURE, LECTURE),  # construit des URL, sans requête
     "presse_recherche": (RESEAU, COLLECTE),  # Gallica, Europeana (clé en en-tête) ; registre des références consultées
     "ark_resoudre": (RESEAU, COLLECTE),  # requête HEAD, cache
@@ -305,7 +308,7 @@ _NOM_GARDE = {"personne": "personne", "nom": "nom", "prenom": "prenom", "ne_vers
 GARDE_AVANT_BUDGET: dict[str, tuple[dict[str, str], ...]] = {
     "matchid_recherche": ({**_NOM_GARDE, "texte": "texte"},),
     "wikitree_recherche": (_NOM_GARDE,),
-    "gallica_recherche": ({"personne": "personne", "texte": "texte"},),
+    "gallica_recherche": ({"personne": "personne", "texte": "texte"}, {"texte": "lieu"}),
     "gallica_recherche_document": ({"texte": "texte"},),
     "wikidata_personne": (_NOM_GARDE,),
     "wikidata_sparql": ({"texte": "requete"},),
@@ -345,12 +348,15 @@ IDENTITE_REQUETE: dict[str, dict[str, tuple[str, object]]] = {
     "wikitree_descendants": {"cle": (EXACT, ""), "profondeur": (ENTIER, 2)},
     "gallica_recherche": {"texte": (TEXTE, ""), "type_doc": (EXACT, ""), "titre": (TEXTE, ""), "debut": (EXACT, ""),
                           "fin": (EXACT, ""), "exact": (BOOLEEN, True), "nombre": (ENTIER, 20),
-                          "depart": (ENTIER, 1)},
+                          "depart": (ENTIER, 1), "lieu": (TEXTE, "")},
     "gallica_recherche_document": {"ark": (EXACT, ""), "texte": (TEXTE, "")},
     "presse_recherche": {"texte": (TEXTE, ""), "lieu": (TEXTE, ""), "periode": (TEXTE, ""), "services": (TEXTE, ""),
                          "nombre": (ENTIER, 10)},
     "gallica_texte": {"ark": (EXACT, ""), "page": (ENTIER, 0), "max_caracteres": (ENTIER, 20000)},
     "gallica_alto": {"ark": (EXACT, ""), "page": (ENTIER, 0)},
+    "gallica_fascicules": {"ark": (EXACT, ""), "annee": (ENTIER, 0)},
+    "gallica_pagination": {"ark": (EXACT, "")},
+    "gallica_notice": {"ark": (EXACT, "")},
     "ark_resoudre": {"ark": (EXACT, ""), "verifier": (BOOLEEN, True), "titre": (EXACT, "")},
     "piece_archiver": {"source": (EXACT, ""), "page": (ENTIER, 0)},
     "wikidata_personne": {**_NOM, "limite": (ENTIER, 20)},

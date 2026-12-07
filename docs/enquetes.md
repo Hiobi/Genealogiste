@@ -216,10 +216,12 @@ bord retirés) ; entiers et booléens par valeur. La pagination fait partie de l
 | `wikitree_recherche` | texte : `nom`, `prenom`, `ne_vers`, `lieu`, `decede_vers` ; `limite` |
 | `wikitree_profil`, `wikitree_personne` | `cle` (exacte) |
 | `wikitree_ascendants`, `wikitree_descendants` | `cle` (exacte), `profondeur` |
-| `gallica_recherche` | texte : `texte`, `titre` ; exacts : `type_doc`, `debut`, `fin` ; `exact`, `nombre`, `depart` |
+| `gallica_recherche` | texte : `texte`, `titre`, `lieu` ; exacts : `type_doc`, `debut`, `fin` ; `exact`, `nombre`, `depart` |
 | `gallica_recherche_document` | `ark` (exact), `texte` (texte) |
 | `gallica_texte` | `ark`, `page`, `max_caracteres` |
 | `gallica_alto` | `ark`, `page` |
+| `gallica_fascicules` | `ark` (exact), `annee` |
+| `gallica_pagination`, `gallica_notice` | `ark` (exact) |
 | `ark_resoudre` | `ark`, `verifier`, `titre` (exact : repris dans la citation) |
 | `piece_archiver` | `source`, `page` : la même vue archivée, quels que soient le nommage et la note |
 | `wikidata_personne` | texte : `nom`, `prenom`, `ne_vers`, `lieu` ; `limite` |

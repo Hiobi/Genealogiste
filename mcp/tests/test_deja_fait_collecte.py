@@ -34,6 +34,9 @@ VARIANTES: dict[str, dict] = {
     "gallica_recherche_document": {"ark": "ark:/12148/bpt6k123456", "texte": "Durand"},
     "gallica_texte": {"ark": "ark:/12148/bpt6k123456", "page": 2},
     "gallica_alto": {"ark": "ark:/12148/bpt6k123456", "page": 2},
+    "gallica_fascicules": {"ark": "ark:/12148/cb32798952c/date", "annee": 1938},
+    "gallica_pagination": {"ark": "ark:/12148/bpt6k654321"},
+    "gallica_notice": {"ark": "ark:/12148/bpt6k654321"},
     "ark_resoudre": {"ark": "ark:/12148/bpt6k654321"},
     "piece_archiver": {"source": MANIFEST, "page": 2},
     "wikidata_personne": {"nom": "Dupont", "prenom": "Paul"},
@@ -72,6 +75,16 @@ def routes(fixtures):
             200, text="<alto><Layout><Page><TextLine HPOS='1' VPOS='2'><String CONTENT='Dupont' WC='0.9'/>"
                       "</TextLine></Page></Layout></alto>")
         router.get(url__startswith=HAL).respond(200, json=HAL_VIDE)  # contexte_bibliographie
+        # API Document de Gallica (#430) : réponses minimales à la forme documentée
+        router.get(url__regex=r"https://gallica\.bnf\.fr/services/Issues").respond(
+            200, text='<issues list_type="issue"><issue ark="bpt6k123456" dayOfYear="1">1937/01/01</issue></issues>')
+        router.get(url__regex=r"https://gallica\.bnf\.fr/services/Pagination").respond(
+            200, text="<livre><pages><page><numero>1</numero><ordre>1</ordre><pagination_type>A</pagination_type>"
+                      "</page></pages></livre>")
+        router.get(url__regex=r"https://gallica\.bnf\.fr/services/OAIRecord").respond(
+            200, text='<results><notice><record><metadata><oai_dc:dc xmlns:dc="http://purl.org/dc/elements/1.1/" '
+                      'xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/"><dc:title>Titre</dc:title>'
+                      "</oai_dc:dc></metadata></record></notice></results>")
         router.route().respond(200, json={})  # toute autre requête : réponse vide
         yield router
 

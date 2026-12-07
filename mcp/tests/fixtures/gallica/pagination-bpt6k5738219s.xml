@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<livre>
+ <structure>
+ <firstDisplayedPage>12</firstDisplayedPage>
+ <hasToc>true</hasToc>
+ <TocLocation>328</TocLocation>
+ <hasContent>true</hasContent>
+ <idUPN>NUMM-5738219</idUPN>
+ <nbVueImages>374</nbVueImages>
+ </structure>
+ <pages>
+ <page>
+ <numero>NP</numero>
+ <ordre>1</ordre>
+ <pagination_type>N</pagination_type>
+ </page>
+ <page>
+ <numero>NP</numero>
+ <ordre>2</ordre>
+ <pagination_type>N</pagination_type>
+ </page>
+ </pages>
+</livre>

@@ -100,6 +100,11 @@ dossier existant, base depuis zéro, arbre GEDCOM ou Gramps Web. Obsidian n’es
   n’est trouvé) et propose des pistes de recherche ; le contexte oriente, il ne conclut pas. Six outils :
   `contexte_local`, `pistes_contexte`, `contexte_bibliographie`, `presse_recherche`, `lieu_historique`,
   `contexte_verifier` ([parcours d’usage](docs/contexte-historique.md#parcours-dusage)).
+- **Presse ancienne (Gallica)** : `gallica_recherche` cherche un patronyme (expression exacte), un lieu et une
+  période en une requête, résultats paginés ; `gallica_recherche_document` rend la vue et la **page imprimée** ;
+  `gallica_notice` la notice du fascicule (titre, date, lieu d’édition, fonds, mention de source),
+  `gallica_fascicules` les numéros d’un périodique par année, `gallica_pagination` la correspondance vue ↔ page.
+  Un blocage anti-robot est rendu tel quel, jamais contourné ([API, accessibilité, conditions](docs/presse-ancienne.md)).
 - Base Cassini locale (facultative) : avant 1943, `lieu_historique` répond « inconnu ». Si vous le demandez,
   `cassini_preparer` présente la base Cassini de l’EHESS redéposée sur Nakala (25 Mo, licence CC BY-NC-SA 4.0 : pas
   d’usage commercial, attribution, partage dans les mêmes conditions ; licence d’origine non vérifiée), puis

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<srw:searchRetrieveResponse xmlns="https://gallica.bnf.fr/namespaces/gallica/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/" xmlns:onix="http://www.editeur.org/onix/2.1/reference/" xmlns:srw="http://www.loc.gov/zing/srw/" xmlns:onix_dc="http://bibnum.bnf.fr/NS/onix_dc/">
+ <srw:version>1.2</srw:version>
+ <srw:echoedSearchRetrieveRequest>
+ <srw:query>(dc.creator all "molière" or dc.contributor all "molière" ) and (dc.type all "monographie") and (provenance adj "bnf.fr")</srw:query>
+ <srw:version>1.2</srw:version>
+ </srw:echoedSearchRetrieveRequest>
+ <srw:numberOfRecords>257</srw:numberOfRecords>
+ <srw:records>
+ <srw:record>
+ <srw:recordSchema>http://www.openarchives.org/OAI/2.0/OAIdc.xsd</srw:recordSchema>
+ <srw:recordPacking>xml</srw:recordPacking>
+ <srw:recordData>
+<oai_dc:dc>
+ <dc:contributor>Kauffmann, P.. Illustrateur</dc:contributor>
+ <dc:creator>Haurigot, Georges. Auteur du texte</dc:creator>
+ <dc:format>1 vol. (227 p.) : ill. ; 26 cm</dc:format>
+ <dc:format>application/pdf</dc:format>
+ <dc:format>Nombre total de vues : 240</dc:format>
+ <dc:identifier>https://gallica.bnf.fr/ark:/12148/bpt6k9633077k</dc:identifier>
+ <dc:language>fre</dc:language>
+ <dc:language>français</dc:language>
+ <dc:publisher>Paris ()</dc:publisher>
+ <dc:publisher>
+ Charavay, Mantoux, Martin, Librairie d'éducation de la jeunesse ()
+ </dc:publisher>
+ <dc:relation>
+ Notice du catalogue : http://catalogue.bnf.fr/ark:/12148/cb444319122
+ </dc:relation>
+ <dc:rights>domaine public</dc:rights>
+ <dc:rights>public domain</dc:rights>
+ <dc:source>
+ Bibliothèque nationale et universitaire de Strasbourg, 2015-256233
+ </dc:source>
+ <dc:title>
+ Les malices de Gaspard (10e série) / Par Georges Haurigot ; Illustrations de P. Kauffmann
+ </dc:title>
+ <dc:type>text</dc:type>
+ <dc:type>monographie imprimée</dc:type>
+ <dc:type>printed monograph</dc:type>
+</oai_dc:dc>
+ </srw:recordData>
+ </srw:record>
+ </srw:records>
+</srw:searchRetrieveResponse>

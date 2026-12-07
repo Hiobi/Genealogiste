@@ -1,0 +1,117 @@
+{
+  "service": "GALLICA",
+  "objet": "Gallica, API de recherche (SRU) et API Document (Issues, Pagination, OAIRecord, ContentSearch) pour les analyseurs de sources/gallica.py (#430)",
+  "enregistre_par": "#430",
+  "etat": "forme documentée, non rejouée : gallica.bnf.fr répond 403 Cloudflare depuis le poste de développement (relevé du 2026-12-07, docs/presse-ancienne.md). Chaque fichier reprend un exemple de la documentation officielle de la BnF (champ documentation), sans rien y ajouter que ce que le champ exemple décrit. À remplacer par des réponses réelles avec « make capture-gallica » depuis une connexion non bloquée : le script passe alors origine à « capture réelle » et renseigne date, statut, type et empreinte.",
+  "capture": "scripts/capturer_gallica.py (make capture-gallica) : lecture seule, une tentative par URL, aucun contournement",
+  "reponses": [
+    {
+      "fichier": "issues-annees.xml",
+      "url": "https://gallica.bnf.fr/services/Issues?ark=ark:/12148/cb32798952c/date",
+      "methode": "GET",
+      "racine": "issues",
+      "origine": "forme documentée, non rejouée",
+      "documentation": "https://api.bnf.fr/fr/api-document-de-gallica",
+      "exemple": "Issues, exemple 1 (liste des années ; la documentation n'en montre que deux, pour 62 fascicules annoncés)",
+      "date": "2026-12-07",
+      "statut": null,
+      "type": "",
+      "empreinte": "sha256:045fdc7e7c934befcac285fc777413be5d534d6336c53253dee23aa624b78d84",
+      "derniere_tentative": {
+        "date": "2026-12-07T08:18:10Z",
+        "statut": 403,
+        "motif": "blocage Cloudflare (Attention Required) depuis le poste de développement"
+      }
+    },
+    {
+      "fichier": "issues-1937.xml",
+      "url": "https://gallica.bnf.fr/services/Issues?ark=ark:/12148/cb32798952c/date&date=1937",
+      "methode": "GET",
+      "racine": "issues",
+      "origine": "forme documentée, non rejouée",
+      "documentation": "https://api.bnf.fr/fr/api-document-de-gallica",
+      "exemple": "Issues, exemple 2 (fascicules de 1937), repris en entier",
+      "date": "2026-12-07",
+      "statut": null,
+      "type": "",
+      "empreinte": "sha256:21637d145bcdc118b1cb72551f8b8e9a0474231e483969e4a06dccbca53177d5",
+      "derniere_tentative": {
+        "date": "2026-12-07T08:18:10Z",
+        "statut": 403,
+        "motif": "blocage Cloudflare (Attention Required) depuis le poste de développement"
+      }
+    },
+    {
+      "fichier": "oairecord-bpt6k5738219s.xml",
+      "url": "https://gallica.bnf.fr/services/OAIRecord?ark=bpt6k5738219s",
+      "methode": "GET",
+      "racine": "results",
+      "origine": "forme documentée, non rejouée",
+      "documentation": "https://api.bnf.fr/fr/api-document-de-gallica",
+      "exemple": "OAIRecord, exemple (monographie), repris en entier",
+      "date": "2026-12-07",
+      "statut": null,
+      "type": "",
+      "empreinte": "sha256:b906ac6790c4126727b7b5d4d751298a1705b5e175ca2012ed8d497b8a7032f3",
+      "derniere_tentative": {
+        "date": "2026-12-07T08:18:10Z",
+        "statut": 403,
+        "motif": "blocage Cloudflare (Attention Required) depuis le poste de développement"
+      }
+    },
+    {
+      "fichier": "pagination-bpt6k5738219s.xml",
+      "url": "https://gallica.bnf.fr/services/Pagination?ark=bpt6k5738219s",
+      "methode": "GET",
+      "racine": "livre",
+      "origine": "forme documentée, non rejouée",
+      "documentation": "https://api.bnf.fr/fr/api-document-de-gallica",
+      "exemple": "Pagination, exemple : structure et deux premières pages (la documentation coupe ensuite ; balises fermantes ajoutées, 374 vues annoncées par nbVueImages)",
+      "date": "2026-12-07",
+      "statut": null,
+      "type": "",
+      "empreinte": "sha256:555322df5696d006edee0d99e48558c4d57a4fc567045ccf206969c08efdfcef",
+      "derniere_tentative": {
+        "date": "2026-12-07T08:18:10Z",
+        "statut": 403,
+        "motif": "blocage Cloudflare (Attention Required) depuis le poste de développement"
+      }
+    },
+    {
+      "fichier": "contentsearch-bpt6k5460422k-hugo.xml",
+      "url": "https://gallica.bnf.fr/services/ContentSearch?ark=bpt6k5460422k&query=hugo",
+      "methode": "GET",
+      "racine": "results",
+      "origine": "forme documentée, non rejouée",
+      "documentation": "https://api.bnf.fr/fr/api-document-de-gallica",
+      "exemple": "ContentSearch, exemple (quatre pages avec extrait), repris en entier",
+      "date": "2026-12-07",
+      "statut": null,
+      "type": "",
+      "empreinte": "sha256:361f214f1b720881893a31740d350f2908c12dcd3df7b6e9668528dacb66744d",
+      "derniere_tentative": {
+        "date": "2026-12-07T08:18:10Z",
+        "statut": 403,
+        "motif": "blocage Cloudflare (Attention Required) depuis le poste de développement"
+      }
+    },
+    {
+      "fichier": "sru-patronyme-lieu-periode.xml",
+      "url": "https://gallica.bnf.fr/SRU?operation=searchRetrieve&version=1.2&query=gallica%20adj%20%22Jaur%C3%A8s%22%20and%20gallica%20all%20%22Carmaux%22%20and%20dc.type%20all%20%22fascicule%22%20and%20gallicapublication_date%3E%3D%221892%22%20and%20gallicapublication_date%3C%3D%221893%22&maximumRecords=3&startRecord=1",
+      "methode": "GET",
+      "racine": "{http://www.loc.gov/zing/srw/}searchRetrieveResponse",
+      "origine": "forme documentée, non rejouée",
+      "documentation": "https://api.bnf.fr/fr/api-gallica-de-recherche",
+      "exemple": "SRU : enveloppe de l'« exemple de flux XML » (coupé à « etc... » par la documentation) et notice Dublin Core donnée par la documentation de l'API Document comme résultat du SRU ; le contenu ne correspond pas à l'URL de capture (patronyme d'une personnalité morte en 1914, lieu, période, presse), qui est la requête à rejouer",
+      "date": "2026-12-07",
+      "statut": null,
+      "type": "",
+      "empreinte": "sha256:6f03d40620ca25903612f258f985706c2d9a8b8c50e7e01f34f8f8e1ad18cd7f",
+      "derniere_tentative": {
+        "date": "2026-12-07T08:18:10Z",
+        "statut": 403,
+        "motif": "blocage Cloudflare (Attention Required) depuis le poste de développement"
+      }
+    }
+  ]
+}
