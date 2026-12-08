@@ -289,6 +289,25 @@ service, à corriger dans l'analyseur.
 premier 403 (voir le relevé ci-dessus) ; le manifeste garde `origine: « forme documentée, non rejouée »` pour
 chaque fichier et ne note que la dernière tentative. Aucun analyseur n'a été modifié.
 
+Le blocage touche aussi la connexion résidentielle du mainteneur, dès `robots.txt` : il semble viser les clients
+non navigateurs plutôt qu'une adresse. Changer de réseau n'y fait rien et ne doit pas être tenté pour le
+contourner. Deux voies restent ouvertes :
+
+1. **Demande d'accès à la BnF** (contact d'api.bnf.fr) : savoir si les API Gallica restent ouvertes à un client
+   automatisé identifié, et à quelles conditions.
+2. **Import manuel** (`--depuis`), au choix du mainteneur après lecture des conditions d'utilisation de Gallica :
+   il ouvre lui-même chaque URL de `--lister` dans son navigateur et enregistre le XML affiché sous le nom du
+   manifeste, dans un dossier à lui. Le script ne fait alors aucune requête : il refuse une page HTML ou
+   anti-robot et une racine XML inattendue, copie le reste et marque `origine: « capture manuelle »` (statut
+   200, date, empreinte). Les fichiers absents sont ignorés ; un import vide renvoie le code 2.
+
+```bash
+make capture-gallica OPTIONS="--depuis ~/gallica-enregistre"
+```
+
+Le fichier enregistré doit être la réponse XML brute (« Enregistrer sous », type « page complète » exclu) ; ne
+pas y laisser de cookie, de jeton ni de donnée personnelle.
+
 Reste après la capture : lever l'exception `GALLICA` de `tests/test_contexte_reponses.py` (« aucun analyseur
 sans réponse réelle enregistrée ») et mettre à jour le référentiel de contexte.
 

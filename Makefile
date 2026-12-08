@@ -125,5 +125,5 @@ veille-mnesys: ## Veille des formulaires Mnesys hors AD59 (réseau, au plus BUDG
 	$(UV) run python ../scripts/veiller_mnesys.py --budget $(or $(BUDGET),20) $(if $(SERVICES),--services $(SERVICES)) $(OPTIONS)
 
 # FICHIER=nom.xml pour une seule réponse ; OPTIONS="--lister" pour voir les URL sans rien interroger.
-capture-gallica: ## Réponses Gallica réelles pour les tests (réseau, 6 requêtes espacées, depuis une connexion non bloquée)
+capture-gallica: ## Réponses Gallica réelles pour les tests (réseau, 6 requêtes espacées ; OPTIONS="--depuis DOSSIER" : import manuel sans requête)
 	$(UV) run python ../scripts/capturer_gallica.py $(foreach f,$(FICHIER),--fichier $(f)) $(OPTIONS)

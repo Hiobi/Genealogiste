@@ -16,10 +16,16 @@ Règles :
 - seule une réponse 200 dont la racine XML est celle attendue (champ ``racine``) remplace un fichier ; le manifeste
   reçoit alors ``origine: capture réelle``, la date, le statut, le type et l'empreinte.
 
+Import manuel (``--depuis DOSSIER``) : si le service refuse tout client automatisé, le mainteneur ouvre lui-même
+chaque URL (``--lister``) dans son navigateur et enregistre le XML affiché sous le nom du manifeste dans DOSSIER.
+Le script ne fait alors **aucune requête** : il vérifie que chaque fichier est du XML à la racine attendue (pas une
+page anti-robot), le copie et marque ``origine: capture manuelle``. Les fichiers absents de DOSSIER sont ignorés.
+
 Après une capture : relancer ``make test`` ; un test qui échoue signale un écart entre la documentation et le
 service réel (à corriger dans l'analyseur, pas dans la réponse capturée).
 
 Usage : uv run python ../scripts/capturer_gallica.py [--lister] [--fichier NOM]... [--intervalle S] [--dossier D]
+        [--depuis DOSSIER_DES_FICHIERS_ENREGISTRES]
 Code de sortie : 0 tout est capturé (ou --lister) ; 2 blocage ou réponse inattendue ; 1 erreur d'usage.
 """
 
@@ -46,6 +52,8 @@ INTERVALLE_MIN = 1.0  # (s) plancher : limite de débit du plugin pour gallica.b
 INTERVALLE = 2.0
 DELAI = 30.0
 CAPTURE = "capture réelle"
+MANUELLE = "capture manuelle"
+REELLES = (CAPTURE, MANUELLE)
 MARQUES_ANTIROBOT = ("cf-error-details", "attention required", "just a moment", "you have been blocked",
                      "cf-chl", "captcha")
 
@@ -132,12 +140,67 @@ def capturer(dossier: Path, obtenir: Callable[[str], httpx.Response], fichiers: 
                  client="scripts/capturer_gallica.py, User-Agent du projet, sans clé ni cookie")
         e.pop("derniere_tentative", None)
         sortie(f"OK     {e['fichier']} : {len(rep.content)} octets")
-    restants = [e["fichier"] for e in manifeste["reponses"] if e.get("origine") != CAPTURE]
+    _conclure(chemin, manifeste, sortie)
+    return code
+
+
+def _conclure(chemin: Path, manifeste: dict, sortie: Callable[[str], None]) -> None:
+    restants = [e["fichier"] for e in manifeste["reponses"] if e.get("origine") not in REELLES]
     if not restants:
         manifeste["etat"] = f"capture réelle ({maintenant()[:10]}) : toutes les réponses viennent de gallica.bnf.fr"
     chemin.write_text(json.dumps(manifeste, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     sortie(f"{len(manifeste['reponses']) - len(restants)}/{len(manifeste['reponses'])} réponses réelles"
            + (f" ; restent en forme documentée : {', '.join(restants)}" if restants else ""))
+
+
+def importer(dossier: Path, depuis: Path, fichiers: list[str] | None = None,
+             sortie: Callable[[str], None] = print) -> int:
+    """Import, sans aucune requête, des réponses que le mainteneur a enregistrées lui-même dans son navigateur
+    (fichiers nommés comme au manifeste dans ``depuis``). Une page anti-robot, un HTML ou une racine inattendue
+    est refusé. Renvoie le code de sortie (0, ou 2 si un fichier est refusé ou si aucun n'est trouvé)."""
+    chemin = dossier / MANIFESTE
+    manifeste = json.loads(chemin.read_text(encoding="utf-8"))
+    entrees = [e for e in manifeste["reponses"] if not fichiers or e["fichier"] in fichiers]
+    inconnus = set(fichiers or ()) - {e["fichier"] for e in entrees}
+    if inconnus:
+        raise ValueError(f"fichier(s) absent(s) du manifeste : {', '.join(sorted(inconnus))}")
+    if not depuis.is_dir():
+        raise ValueError(f"{depuis} : dossier introuvable")
+    for e in entrees:
+        controler(e)
+    code, importes = 0, 0
+    for e in entrees:
+        source = depuis / e["fichier"]
+        if not source.is_file():
+            sortie(f"ABSENT {e['fichier']} : non trouvé dans {depuis} ; laissé tel quel")
+            continue
+        contenu = source.read_bytes()
+        texte = contenu[:4000].decode("utf-8", "replace").lower()
+        probleme = ""
+        if any(m in texte for m in MARQUES_ANTIROBOT) or "<html" in texte:
+            probleme = "page HTML ou anti-robot, pas la réponse XML"
+        else:
+            try:
+                racine = ET.fromstring(contenu).tag
+                if racine != e.get("racine", racine):
+                    probleme = f"racine <{racine}> au lieu de <{e['racine']}>"
+            except ET.ParseError as exc:
+                probleme = f"XML illisible ({exc})"
+        if probleme:
+            sortie(f"ECART  {e['fichier']} : {probleme} ; fichier laissé tel quel")
+            code = 2
+            continue
+        (dossier / e["fichier"]).write_bytes(contenu)
+        e.update(origine=MANUELLE, date=maintenant(), statut=200, type="enregistrement du navigateur (XML)",
+                 octets=len(contenu), empreinte="sha256:" + hashlib.sha256(contenu).hexdigest(),
+                 client="consultation manuelle du mainteneur dans son navigateur, fichier enregistré puis importé "
+                        "par scripts/capturer_gallica.py --depuis (aucune requête automatisée)")
+        e.pop("derniere_tentative", None)
+        importes += 1
+        sortie(f"OK     {e['fichier']} : {len(contenu)} octets (capture manuelle)")
+    _conclure(chemin, manifeste, sortie)
+    if not importes and not code:
+        code = 2
     return code
 
 
@@ -147,12 +210,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fichier", action="append", help="ne rejouer que ce fichier (répétable)")
     ap.add_argument("--intervalle", type=float, default=INTERVALLE, help=f"secondes entre deux requêtes (>= {INTERVALLE_MIN})")
     ap.add_argument("--dossier", type=Path, default=DOSSIER)
+    ap.add_argument("--depuis", type=Path, help="importe sans requête les réponses enregistrées à la main dans ce dossier")
     args = ap.parse_args(argv)
     if args.lister:
         for e in json.loads((args.dossier / MANIFESTE).read_text(encoding="utf-8"))["reponses"]:
             print(f"{e.get('origine', '?'):32} {e['fichier']}\n    {e['url']}")
         return 0
     try:
+        if args.depuis:
+            return importer(args.dossier, args.depuis, args.fichier)
         with httpx.Client(headers={"User-Agent": UA, "Accept": "application/xml, text/xml;q=0.9, */*;q=0.1"},
                           timeout=DELAI, follow_redirects=False) as client:
             return capturer(args.dossier, client.get, args.fichier, args.intervalle)
