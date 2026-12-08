@@ -31,6 +31,7 @@ OAIRECORD = "https://gallica.bnf.fr/services/OAIRecord"
 CONTENT_SEARCH = "https://gallica.bnf.fr/services/ContentSearch"
 FORME_DOCUMENTEE = "forme documentée, non rejouée"
 CAPTURE_REELLE = "capture réelle"
+CAPTURE_MANUELLE = "capture manuelle"
 
 # Pagination au format décrit par la documentation (numero, ordre, pagination_type N / A / R, legend) ; données
 # fictives pour les vues paginées, que l'exemple de la documentation (deux vues « NP ») ne montre pas.
@@ -75,7 +76,7 @@ def test_manifeste_marque_chaque_reponse_et_son_origine():
     fichiers = {p.name for p in GALLICA.iterdir()} - {"MANIFESTE.json"}
     assert {e["fichier"] for e in m["reponses"]} == fichiers
     for e in m["reponses"]:
-        assert e["origine"] in (FORME_DOCUMENTEE, CAPTURE_REELLE), e["fichier"]
+        assert e["origine"] in (FORME_DOCUMENTEE, CAPTURE_REELLE, CAPTURE_MANUELLE), e["fichier"]
         assert e["url"].startswith("https://gallica.bnf.fr/") and e["methode"] == "GET"
         assert e["documentation"].startswith("https://api.bnf.fr/fr/")
         contenu = (GALLICA / e["fichier"]).read_bytes()
@@ -437,3 +438,55 @@ def test_capture_refuse_une_url_hors_de_gallica(script, copie):
     (copie / "MANIFESTE.json").write_text(json.dumps(m), encoding="utf-8")
     with pytest.raises(ValueError, match="hors de"):
         script["capturer"](copie, lambda url: pytest.fail("aucune requête"))
+
+
+# ---------------------------------------------------------------- import manuel (--depuis), sans requête
+
+@pytest.fixture
+def enregistres(tmp_path):
+    dossier = tmp_path / "navigateur"
+    dossier.mkdir()
+    return dossier
+
+
+def test_import_manuel_copie_et_marque_sans_requete(script, copie, enregistres, monkeypatch):
+    monkeypatch.setattr(httpx.Client, "send", lambda *a, **k: pytest.fail("aucune requête attendue"))
+    e = _manifeste()["reponses"][0]
+    contenu = (GALLICA / e["fichier"]).read_bytes() + b"<!-- enregistre dans le navigateur -->"
+    (enregistres / e["fichier"]).write_bytes(contenu)
+    lignes = []
+    code = script["importer"](copie, enregistres, sortie=lignes.append)
+    assert code == 0 and (copie / e["fichier"]).read_bytes() == contenu
+    m = json.loads((copie / "MANIFESTE.json").read_text(encoding="utf-8"))
+    importe = next(x for x in m["reponses"] if x["fichier"] == e["fichier"])
+    assert importe["origine"] == CAPTURE_MANUELLE and importe["statut"] == 200
+    assert importe["empreinte"] == "sha256:" + hashlib.sha256(contenu).hexdigest()
+    assert "aucune requête" in importe["client"]
+    autres = [x for x in m["reponses"] if x["fichier"] != e["fichier"]]
+    assert all(x["origine"] == FORME_DOCUMENTEE for x in autres)
+    assert FORME_DOCUMENTEE in m["etat"]  # import partiel : l'état n'annonce pas une capture complète
+    assert sum(ligne.startswith("ABSENT") for ligne in lignes) == len(autres)
+
+
+def test_import_manuel_refuse_page_anti_robot_et_racine_inattendue(script, copie, enregistres):
+    fichiers = [e["fichier"] for e in _manifeste()["reponses"]][:2]
+    avant = {f: (copie / f).read_bytes() for f in fichiers}
+    (enregistres / fichiers[0]).write_text(_cloudflare().text, encoding="utf-8")
+    (enregistres / fichiers[1]).write_text("<autre/>", encoding="utf-8")
+    lignes = []
+    code = script["importer"](copie, enregistres, fichiers=fichiers, sortie=lignes.append)
+    assert code == 2 and {f: (copie / f).read_bytes() for f in fichiers} == avant
+    m = json.loads((copie / "MANIFESTE.json").read_text(encoding="utf-8"))
+    assert all(e["origine"] == FORME_DOCUMENTEE for e in m["reponses"])
+    assert sum(ligne.startswith("ECART") for ligne in lignes) == 2
+
+
+def test_import_manuel_complet_et_dossier_vide(script, copie, enregistres):
+    assert script["importer"](copie, enregistres, sortie=lambda s: None) == 2  # rien trouvé : pas un succès
+    for e in _manifeste()["reponses"]:
+        (enregistres / e["fichier"]).write_bytes((GALLICA / e["fichier"]).read_bytes())
+    assert script["importer"](copie, enregistres, sortie=lambda s: None) == 0
+    m = json.loads((copie / "MANIFESTE.json").read_text(encoding="utf-8"))
+    assert m["etat"].startswith(CAPTURE_REELLE)
+    with pytest.raises(ValueError, match="introuvable"):
+        script["importer"](copie, enregistres / "absent", sortie=lambda s: None)
