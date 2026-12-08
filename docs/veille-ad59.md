@@ -128,7 +128,40 @@ est signalé (`formulaires_inconnus` : fonds nouveau ou formulaire remplacé).
   `/user/`) ; aspiration des sitemaps de notices ;
 - création de compte ou connexion au forum ; lecture des messages au-delà du titre et de la date ;
 - téléchargement automatique d'un classeur ou d'un état de collection ;
-- les autres services d'archives.
+- les autres services d'archives, hormis les formulaires déclarés des services Mnesys (section suivante).
+
+## Services Mnesys (#392)
+
+Les formulaires déclarés dans `recherche_registres.formulaires` des autres services Mnesys (58 au relevé du
+7 décembre 2026, quatorze services) ont leur propre veille, sur le même principe et avec la même lecture que le
+volet 1 ci-dessus (`veille_ad59.lire_formulaire`, `veille_ad59.comparer`) :
+
+```bash
+make veille-mnesys                         # BUDGET=20 par défaut ; SERVICES=AD14,AD91 pour restreindre
+uv --directory mcp run python ../scripts/veiller_mnesys.py --services AD91 --budget 5 --sortie veille.json
+uv --directory mcp run python ../scripts/veiller_mnesys.py --enregistrer-contrat --services AD91
+```
+
+- **Contrat** : `mcp/src/genealogiste_mcp/referentiels/mnesys_formulaires.json`, par service et par clé de
+  formulaire : UUID servi, titre (intitulé de la page, avant « - Recherche ciblée » ; « Recherche ciblée » seul
+  pour les sites qui n'en donnent pas), champs visibles. Relevé du 7 décembre 2026 par
+  `--enregistrer-contrat` (59 requêtes pour 58 formulaires : `archives.rhone.fr` n'a d'abord pas répondu, délai
+  dépassé, et ses cinq formulaires ont été relevés par un second passage `--services AD69` le même jour). Un
+  formulaire sans contrat rend `non_verifie` (« aucun contrat »).
+- **Budget et rotation** : un passage émet au plus `--budget` requêtes (20 par défaut), une par formulaire ; les
+  formulaires jamais vérifiés passent d'abord, puis les plus anciennement vérifiés d'après le journal (source
+  `veille_mnesys`, `parametres.verifies`) ; les autres sont `reporte`. Trois passages couvrent l'ensemble.
+- **États** : `conforme`, `derive` (titre, champs ou UUID servi changés), `disparu` (404), `non_reconnu`,
+  `non_verifie` (réseau, protection, aucun contrat), `reporte`. Après un échec qui vaut pour l'hôte (défi,
+  coupe-circuit, 429, 5xx, réseau), aucun autre formulaire de cet hôte n'est demandé.
+- **Remède** : vérifier le formulaire sur le site, corriger le référentiel et les tests, puis réenregistrer le
+  contrat du service (`--enregistrer-contrat --services <code>`, une requête par formulaire déclaré ; un
+  formulaire illisible garde son ancien contrat).
+- Aucune recherche, notice, image ni nom de personne ; le vocabulaire (communes, bureaux) n'est pas lu. Code
+  de sortie 1 dès qu'un formulaire n'est pas `conforme` ou `reporte`.
+
+Tests : `tests/test_fonds_mnesys_392.py` (conforme, budget et rotation, dérive, 404, hôte en échec, relevé du
+contrat, script), sans réseau.
 
 ## Non vérifié
 

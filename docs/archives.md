@@ -316,7 +316,8 @@ formulaire qui ne le type pas (AD25 : classe des matricules en texte libre).
   (`registres_hors_periode`).
 - Type d'acte non proposé par le formulaire : erreur explicite, relancer sans type.
 - **Registres matricules** (`type_acte="RM"`, #112) : `annee` = classe (naissance + 20), `commune` = bureau de
-  recrutement si le formulaire le propose (facultatif) ; AD19, AD25, AD27, AD39, AD55, AD58, AD69, AD90, AD972. Le formulaire
+  recrutement si le formulaire le propose (facultatif) ; AD19, AD25, AD27, AD37, AD39, AD55, AD58, AD69, AD80, AD90,
+  AD972 (AD37 et AD80 depuis le relevé du 7 décembre 2026, [ci-dessous](#fonds-dédiés-des-services-mnesys-relevé-du-7-décembre-2026-392)). Le formulaire
   d'AD14 renvoie des fiches individuelles (index nominatif) et n'est pas déclaré. AD59 : deux formulaires
   dédiés, hors de ce référentiel (#376, ci-dessous).
 - **Tables des successions et absences** (`type_acte="SUCC"`, série 3 Q, #112) : `commune` = bureau de
@@ -414,7 +415,7 @@ annee_fin=1900, type_acte="CAD")` → trois lots `P 31 / 035`, `035_1`, `035_2`.
 ### Cadastre des autres services Mnesys (#392)
 
 Depuis #392, `type_acte="CAD"` vaut aussi pour AD14, AD19, AD25, AD39, AD55, AD58, AD69, AD90 et AD91, dont le formulaire dédié aux plans
-du cadastre a été relevé le **28 novembre 2026** (`robots.txt` contrôlé, formulaire puis une recherche par
+du cadastre a été relevé le **28 novembre 2026** (et AD51 le 7 décembre 2026, section suivante) (`robots.txt` contrôlé, formulaire puis une recherche par
 service, aucune image ; déclaration `recherche_registres.formulaires.cadastre`, date `releves.cadastre`). Règles
 communes avec AD59 : commune obligatoire prise dans le vocabulaire du formulaire lu en ligne, aucune date
 envoyée, aucun plan écarté sur sa date, lots de la page triés par date et situés par `position_periode`. Quand
@@ -435,6 +436,7 @@ listés dans `cadastre.autres_documents`, non interrogés. AD69 range la commune
 | AD69 | Tarare | 20 / 65 | sections de 1819 (`3P2001`…) |
 | AD90 | Delle | 2 / 2 | plan d'intendance (`1 C 69`, sans date), cadastre de 1823 (`3 P 55`) |
 | AD91 | Étampes | 20 / 45 | sections de 1824 (`3P/4309`…) |
+| AD51 | Épernay | 19 / 19 | cadastre napoléonien, sections de 1831 (`3 P 939/1` à `/19`) ; relevé du 7 décembre 2026 |
 
 Non ouverts : **AD27** (formulaire « Plans cadastraux » relevé, mais ses 44 plans de Bernay ne sont pas marqués
 comme images : le filtre d'images en ligne du plugin n'en rend aucun ; type de média à étudier) ; les autres
@@ -442,6 +444,57 @@ services Mnesys n'exposent pas de formulaire de cadastre sur leur page des fonds
 formulaire indexe chaque fiche individuelle par le nom du soldat ; sans nom envoyé, la recherche ne ferait que
 feuilleter des centaines de fiches. Non ouvert, par décision du mainteneur (2026-11-28) : aucun nom n'est
 envoyé à ce formulaire.
+
+### Fonds dédiés des services Mnesys, relevé du 7 décembre 2026 (#392)
+
+Relevé fait depuis le VPS avec le client HTTP du plugin (agent du projet, politique d'accès par hôte, pauses),
+service par service, sans généralisation : `robots.txt` relu sur chaque hôte (inchangé : `/private/`, `/oai-pmh`,
+`/user/` exclus ; `archives.eure.fr` : 404), page des fonds en ligne, puis formulaire et une recherche par fonds
+ouvert ; aucune image, aucune notice, aucun nom de personne (environ 130 requêtes en tout, dont 59 pour le contrat
+de la veille ; `archives.rhone.fr` a souvent dépassé le délai d'attente ce jour-là). Nouveaux fonds ouverts :
+
+| Service | Fonds | Formulaire | Relevé |
+|---|---|---|---|
+| AD91 | `HYP` (`HYPI`, `HYPT`, `HYPR`) | « Étape 1 : registre indicateur », « Étape 2 : tables alphabétiques », « Étape 3 : répertoires de formalités » (`/page/hypotheques-1`) | bureau d'Étampes : indicateur 5 volumes (`4Q2/2085`…), tables 66 (`4Q2/1551`…), répertoires 275 |
+| AD51 | `CAD` | « Cadastre napoléonien (début 19e siècle) » (`/page/cadastre-1800-2000`) | Épernay : 19 plans de 1831 |
+| AD37 | `RM` | « Matricules militaires (classes 1867 à 1925) » (`/page/un-militaire-un-conscrit`) | classe 1890, subdivision de Tours : 4 registres (`1R650` à `1R653`) |
+| AD80 | `RM` | « Tables alphabétiques (1867-1940) » (`/page/matricules-militaires`) | classe 1890, bureau d'Amiens : table `1R816` |
+
+- **Hypothèques d'AD91** : les trois formulaires se déclarent ensemble (`hypotheques_indicateur`,
+  `hypotheques_tables`, `hypotheques_repertoires` ; `archives.validate` refuse une déclaration partielle) et passent
+  par le même code que les AD59 (`registres._hypotheques`, configuration `registres.hyp_mnesys`). Seul champ
+  envoyé : le bureau (« ETAMPES Commune », « CORBEIL-ESSONNES Commune » ; le champ de l'indicateur est
+  `1-controlledAccessGeographicName`) ; tri par cote, aucune date envoyée. Les titres sont « Volume n : nom à nom » :
+  `registres.titre_volume_hypotheques` en tire `plage_alphabetique` (bornes à `None` pour « Nouveaux noms de A à Z ») ;
+  à la différence d'AD59, chaque volume porte une date affichée (1799-1955), qui tient lieu de période pour le filtre
+  local et pour `communicable_a_partir_de`. L'étape 4 (transcriptions, formulaire `3294f968-…`, avec dates) n'est pas
+  interrogée : *décision à valider*. Le nom cherché n'est jamais envoyé.
+- **Cadastre d'AD51** : seul le formulaire du cadastre napoléonien est déclaré ; « Cadastre 20e siècle »
+  (`df3462cf-…`, avec période) ne l'est pas : *décision à valider* (un seul formulaire `cadastre` par service dans le
+  référentiel).
+- **Matricules d'AD37** : bureau en `0-title` (« Subdivision de Tours (1867-1901) », « (1902-1929) »…), classe en
+  liste ; seule la typologie « registre matricule » est envoyée (pas la table alphabétique). Une commune qui désigne
+  plusieurs subdivisions datées est départagée par la classe (`mnesys.choisir_commune(…, annee)`). « Recrutement
+  militaire (1827-1904) » n'est pas déclaré.
+- **Matricules d'AD80** : seul le formulaire des tables alphabétiques est déclaré (bureau de recrutement d'Abbeville,
+  d'Amiens ou de Péronne ; classe en date) : `RM` y rend des tables, pas les registres. « Tous les feuillets
+  matricules indexés » est indexé par nom de soldat (comme AD14) et « Registres du contingent (1799-1879) » n'est pas
+  étudié : *décision à valider*.
+
+**État des fonds non ouverts** (`referentiels/mnesys_fonds.json`, lu par `mnesys_fonds.py`) : pour chaque service
+Mnesys hors AD59 et chaque fonds (recensements, matricules, successions, hypothèques, cadastre, fiches décès), l'état
+relevé, sa date, son motif et la page consultée : `absent` (aucun formulaire dédié sur la page des fonds relevée),
+`nominatif` (AD14 et AD51 : recherche par nom de soldat seulement), `non_etabli` (AD27 : hypothèques en inventaire,
+3 670 notices pour Évreux toutes « Visuel non disponible » ; plans cadastraux sans média image ; AD69 : formulaire unique
+« Hypothèques » dont la typologie choisit l'étape, titres « Volume n : nom-nom », indicateurs sans réponse : lecture à
+ajouter avant ouverture, *décision à valider*), `bloque` (AD73 : `robots.txt` du portail de recherche `Disallow: /?*action=search`,
+relu le 7 décembre 2026 ; aucune recherche, AD73 reste sans `recherche_registres`). Un refus d'`archives_registres`
+cite cet état ; `archives.validate` refuse un état consigné pour un fonds déclaré. Aucun formulaire de fiches décès
+n'a été trouvé hors AD59. Le tableau service × fonds est généré dans
+[couverture des archives](couverture-archives.md#fonds-dédiés-des-services-mnesys-392).
+
+**Veille** : `make veille-mnesys` compare les formulaires déclarés à leur contrat (`mnesys_formulaires.json`, relevé
+du 7 décembre 2026, 58 formulaires) par passages bornés : [veille](veille-ad59.md#services-mnesys-392).
 
 Depuis #380, ces relevés AD59 sont suivis : `make veille-ad59` (étape réseau explicite du mainteneur, hors
 `make test`, aucun outil MCP) signale la dérive des douze formulaires de recherche, les fils du forum des ajouts

@@ -47,7 +47,8 @@ def _params(route) -> dict:
 def test_referentiel_declare_le_cadastre_releve():
     declares = {c for c in registres.services_registres()[1:]
                 if "cadastre" in archives.by_code(c)["recherche_registres"]["formulaires"]}
-    assert declares == set(CAS)
+    # AD51 : cadastre napoléonien relevé le 7 décembre 2026, couvert par test_fonds_mnesys_392.py
+    assert declares - {"AD51"} == set(CAS)
     for code in CAS:
         assert archives.by_code(code)["recherche_registres"]["releves"]["cadastre"] == RELEVE
     # AD69 : la commune est en collectivité, après un titre (type de cadastre) que le lecteur prendrait sinon
@@ -123,8 +124,9 @@ def test_negatif_non_concluant(app, fixtures):
 
 def test_hypotheques_et_fiches_deces_restent_propres_a_ad59(app, respx_mock):
     route = respx_mock.route().respond(200, text="aucune requête attendue")
-    for type_acte in ("HYP", "FD"):
-        assert "disponible pour AD59 seulement" in server.archives_registres("AD69", "Tarare", 1850, type_acte)[
-            "erreur"]
+    # #392 : HYP s'ouvre aux services Mnesys qui déclarent leurs trois formulaires (AD91), pas à AD69
+    assert "disponible pour AD59 et les services Mnesys qui le déclarent" in server.archives_registres(
+        "AD69", "Tarare", 1850, "HYP")["erreur"]
+    assert "disponible pour AD59 seulement" in server.archives_registres("AD69", "Tarare", 1850, "FD")["erreur"]
     r = server.archives_registres("AD27", "Bernay", 1850, "CAD")
     assert "Aucun formulaire « cadastre »" in r["erreur"] and not route.called

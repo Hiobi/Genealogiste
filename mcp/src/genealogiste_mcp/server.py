@@ -1167,7 +1167,8 @@ def archives_registres(service: str, commune: str, annee: int, type_acte: str = 
     liste à jour) : leur formulaire public est lu et la commune est prise dans son vocabulaire (commune_service ;
     valeur exacte acceptée en cas d'ambiguïté).
     RM (registres matricules : annee = classe, soit l'année de naissance + 20 ; commune = bureau de recrutement,
-    facultatif ; AD19, AD25, AD27, AD39, AD55, AD58, AD59, AD69, AD90, AD972). AD59 (série 1 R) : une classe
+    facultatif ; AD19, AD25, AD27, AD37, AD39, AD55, AD58, AD59, AD69, AD80 (tables alphabétiques seulement),
+    AD90, AD972 ; la classe départage des bureaux de même nom datés, AD37). AD59 (série 1 R) : une classe
     précise interroge deux formulaires, une page chacun ; chaque résultat porte categorie (tables : table
     alphabétique de la classe et du bureau ; fiches : volumes des états signalétiques, en ligne pour les classes
     1867 à 1923) et contexte (bureau des fiches) ; matricules donne l'état de chaque formulaire (interroge, bureau,
@@ -1188,6 +1189,9 @@ def archives_registres(service: str, commune: str, annee: int, type_acte: str = 
     répertoire. Aucune date dans ces formulaires : annee n'est pas envoyée et n'écarte que les volumes dont le
     titre porte une autre période. Le nom cherché n'est jamais transmis : comparer son initiale à debut et fin,
     localement. hypotheques donne méthode, relevé, état de chaque formulaire et règle de communicabilité.
+    HYP vaut aussi pour les services Mnesys qui déclarent les trois formulaires (AD91 : étapes 1 à 3, bureaux
+    d'Étampes et de Corbeil-Essonnes) : plage_alphabetique lue dans « Volume n : nom à nom », période d'après la
+    date affichée (bornes), étape 4 (transcriptions) non interrogée.
     AD59 seulement : CAD (plans du cadastre, non nominatifs : commune seule, obligatoire). CAD lit deux
     formulaires, cadastre du Consulat (cotes P 30) et cadastre napoléonien (P 31), et interroge ceux dont le
     vocabulaire connaît la commune, une page chacun ; inconnue des deux : erreur avec les valeurs proches. Chaque
@@ -1196,10 +1200,12 @@ def archives_registres(service: str, commune: str, annee: int, type_acte: str = 
     vaut pour les décennies qui suivent sa levée) : les lots sont triés par date et position_periode situe
     chacun (anterieur, contemporain, posterieur à la période demandée ; null sans date). cadastre donne relevé, lecture, état de chaque formulaire, noms_lies (nom actuel, ancien nom ou
     lieu rattaché d'après le classeur 3 E local) et ce qui n'est pas couvert (matrices, états de sections).
-    CAD vaut aussi pour les services Mnesys qui déclarent un formulaire de cadastre (AD14, AD19, AD25, AD39, AD55, AD58, AD69, AD90 et AD91) :
+    CAD vaut aussi pour les services Mnesys qui déclarent un formulaire de cadastre (AD14, AD19, AD25, AD39, AD51, AD55, AD58, AD69, AD90 et AD91) :
     commune seule, aucune date envoyée ni plan écarté sur sa date, options de plans du formulaire envoyées
     (cadastre.typologie_envoyee), matrices et états de section signalés sans être interrogés
-    (cadastre.autres_documents), même tri et même position_periode.
+    (cadastre.autres_documents), même tri et même position_periode. Un fonds non ouvert pour un service Mnesys
+    est refusé sans requête ; le refus cite l'état relevé du fonds (absent, nominatif, non_etabli, bloque), sa
+    date et la page consultée.
     type_acte : N (naissance), M (mariage), D (décès), NMD ou vide (tous), TD (tables décennales : tables dont
     la période affichée recoupe l'année ou l'intervalle demandé). annee_fin (facultatif, >= annee) : intervalle
     [annee, annee_fin], ex. 1790-1802 ou une décennie ; registres dont la période le recoupe. Une seule page de
