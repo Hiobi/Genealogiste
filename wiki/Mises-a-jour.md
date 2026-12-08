@@ -125,6 +125,16 @@ Le détail est dans chaque note de version.
   `archives_naviguer` liste les vues du manifeste ; `archive_image` et `piece_archiver` reprennent les images
   déjà en cache. Mention « AGR Copyright » dans la réponse et la fiche de la pièce : publication soumise à
   redevance. Le client HTTP espace aussi la requête qui suit une redirection (#422) ; reconnecter le serveur MCP.
+- [0.36.0](https://github.com/Hiobi/Genealogiste/releases/tag/v0.36.0) : **presse ancienne, ANOM, sépultures**.
+  Gallica : `gallica_fascicules`, `gallica_pagination` (page imprimée à côté de la vue), `gallica_notice` avec
+  repli sur l'entrepôt OAI-PMH de la BnF, `lieu` dans `gallica_recherche`, `make capture-gallica` (#430).
+  `presse_importer` (classe écriture) : import manuel d'une page de presse (RetroNews…) sans requête ; citation
+  de presse à sept éléments. ANOM : `anom_recherche` (état civil, moteur Ligeo) et `anom_migrer_urls` (anciennes
+  URL `caomec2`, proposition) (#429). `contexte_bibliographie` : OpenAlex, Persée (SPARQL), IdRef sur demande
+  (#344). Sépultures dans `liens_recherche` et `prochaine_source` (#354) ; archives judiciaires et FranceArchives
+  (#426, #427) ; import Gramps : pertes détaillées objet par objet (#269) ; Mnesys : fonds AD91, AD51, AD37, AD80
+  et `make veille-mnesys` (#392) ; `lieu_historique` motive une population non lue (#346). Reconnecter le
+  serveur MCP.
 - [0.34.0](https://github.com/Hiobi/Genealogiste/releases/tag/v0.34.0) : **archives belges (AGATHA)**.
   Pour un lieu en Belgique, `archives_service`, `communicabilite` (délais belges : décès 50 ans, mariages 75,
   naissances 100, registres de population 120), `liens_recherche`, `cotes_a_consulter` et `prochaine_source`
