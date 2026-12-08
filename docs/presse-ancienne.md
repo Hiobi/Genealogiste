@@ -208,7 +208,36 @@ requêtes, agent utilisateur du projet, sans cookie ni clé.
 Tout `gallica.bnf.fr` est refusé à l'adresse du serveur, `robots.txt` compris : c'est un blocage de l'adresse
 (page « Sorry, you have been blocked », `server: cloudflare`), pas un défi à résoudre, et il ne dépend ni du
 service ni de l'agent utilisateur. Constats antérieurs identiques : 2026-11-17 (manifeste IIIF), 2026-11-21 et
-2026-11-23 (SRU). Le relevé depuis un poste résidentiel reste à faire (`make capture-gallica`, ci-dessous).
+2026-11-23 (SRU).
+
+### Accessibilité depuis le poste du mainteneur (relevé du 2026-12-08)
+
+Relevé du 2026-12-08 entre 07:26 et 07:27 UTC depuis le poste de travail du mainteneur : une requête GET `curl` par
+point d'accès, sans en-tête modifié (agent utilisateur par défaut de `curl`), sans cookie ni identifiant, 2 s entre
+deux requêtes, aucune relance. Adresse non consignée. `robots.txt` de Gallica : 403 (page Cloudflare), donc illisible ;
+aucune requête supplémentaire n'a été faite pour en contourner le refus.
+
+| Point d'accès | HTTP | `cf-mitigated` | Content-Type | Constat |
+|---|---|---|---|---|
+| `gallica.bnf.fr/robots.txt` | 403 | absent | `text/html; charset=UTF-8` | Cloudflare, « Sorry, you have been blocked » |
+| `gallica.bnf.fr/SRU` | 403 | absent | `text/html; charset=UTF-8` | idem |
+| `gallica.bnf.fr/services/Issues` | 403 | absent | `text/html; charset=UTF-8` | idem |
+| `gallica.bnf.fr/services/Pagination` | 403 | absent | `text/html; charset=UTF-8` | idem |
+| `gallica.bnf.fr/services/OAIRecord` | 403 | absent | `text/html; charset=UTF-8` | idem |
+| `gallica.bnf.fr/services/ContentSearch` | 403 | absent | `text/html; charset=UTF-8` | idem |
+| `gallica.bnf.fr/services/Toc` | 403 | absent | `text/html; charset=UTF-8` | idem |
+| `gallica.bnf.fr/ark:/12148/….texteBrut` | 403 | absent | `text/html; charset=UTF-8` | idem |
+| `gallica.bnf.fr/RequestDigitalElement` (ALTO) | 403 | absent | `text/html; charset=UTF-8` | idem |
+| `gallica.bnf.fr/iiif/…/fN/info.json` | 403 | absent | `text/html; charset=UTF-8` | idem |
+| `http://oai.bnf.fr/oai2/OAIHandler?verb=Identify` (HTTP) | 200 | absent | `text/xml;charset=UTF-8` | 2,6 s |
+| `https://oai.bnf.fr/oai2/OAIHandler?verb=Identify` (HTTPS) | — | — | — | connexion réinitialisée (curl 35) en 1,8 s ; le 2026-12-07 depuis le serveur : délai dépassé |
+| `api.bnf.fr/fr/api-gallica-de-recherche` | — | — | — | délai dépassé (30 s), une seule tentative ; HTTP 200 le 2026-12-07 depuis le serveur |
+
+`make capture-gallica` : code de sortie 2, « BLOQUE issues-annees.xml : HTTP 403 (Cloudflare) », première URL, capture
+arrêtée sans écriture de réponse. Le blocage de `gallica.bnf.fr` est donc **le même depuis ce poste que depuis le
+VPS** : l'adresse de sortie de ce poste est filtrée par Cloudflare (le relevé ne dit pas si elle est résidentielle ;
+aucun mandataire ni changement de réseau n'a été tenté). La capture reste à faire depuis une connexion qui n'est pas
+bloquée.
 
 Entrepôt OAI-PMH, relevé du 2026-12-07 à 21:00 UTC depuis le même serveur : six requêtes GET en lecture seule,
 3 s entre deux requêtes, agent utilisateur `Genealogiste/<version> (+https://github.com/Hiobi/Genealogiste)`,
@@ -255,6 +284,10 @@ le fichier, et le manifeste passe à `origine: « capture réelle »` avec la da
 l'empreinte. Un 403, un 429 ou une page anti-robot arrête la capture : rien n'est écrit, la tentative est
 consignée. Relancer ensuite `make test` : un test qui échoue signale un écart entre la documentation et le
 service, à corriger dans l'analyseur.
+
+**État au 2026-12-08** : 0 réponse sur 6 est réelle. Une tentative depuis le poste du mainteneur s'est arrêtée au
+premier 403 (voir le relevé ci-dessus) ; le manifeste garde `origine: « forme documentée, non rejouée »` pour
+chaque fichier et ne note que la dernière tentative. Aucun analyseur n'a été modifié.
 
 Reste après la capture : lever l'exception `GALLICA` de `tests/test_contexte_reponses.py` (« aucun analyseur
 sans réponse réelle enregistrée ») et mettre à jour le référentiel de contexte.

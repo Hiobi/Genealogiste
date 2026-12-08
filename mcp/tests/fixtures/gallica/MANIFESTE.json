@@ -18,9 +18,9 @@
       "type": "",
       "empreinte": "sha256:045fdc7e7c934befcac285fc777413be5d534d6336c53253dee23aa624b78d84",
       "derniere_tentative": {
-        "date": "2026-12-07T08:18:10Z",
+        "date": "2026-12-08T07:27:39Z",
         "statut": 403,
-        "motif": "blocage Cloudflare (Attention Required) depuis le poste de développement"
+        "motif": "HTTP 403 (Cloudflare)"
       }
     },
     {
