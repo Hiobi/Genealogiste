@@ -239,12 +239,13 @@ def par_classe(cles) -> dict[str, int]:
 
 
 def avec_prive(db, cles, valeur: bool = True):
-    """Copie de la base où le drapeau ``private`` des objets ``cles`` vaut ``valeur``."""
-    out = db.copy()
+    """Copie de la base où le drapeau ``private`` des objets ``cles`` vaut ``valeur`` (copie sur écriture : seuls ces
+    objets sont copiés, ``db`` n'est pas modifiée)."""
+    out = db.copie_legere()
     for cls, h in cles:
         o = out.get(cls, h)
         if o is not None:
-            o["private"] = valeur
+            out.put({**o, "private": valeur})
     return out
 
 

@@ -513,8 +513,10 @@ d'un tiers) tombe sur le défaut explicite.
 - plafond/jour : `GENEALOGISTE_PLAFONDS_JOUR=hote=requetes,…` > table > `GENEALOGISTE_PLAFOND_JOUR_ARCHIVES`
   (hôtes d'archives) > `GENEALOGISTE_PLAFOND_JOUR_DEFAUT` (tout autre hôte) ; 0 désactive.
 
-**Concurrence** : le serveur sérialise les appels d'outils et le client n'émet jamais deux requêtes en
-parallèle ; la valeur 1 est donc la contrainte effective par processus (et l'intervalle partagé espace les
+**Concurrence** : tous les outils qui utilisent le client HTTP des sources sont sérialisés par le verrou
+d'appel « sources » (outils réseau de collecte) ou prennent aussi ce verrou (`outils.VERROU_EXCLUSIF`) ; les
+outils d'arbre du verrou général (#447) et les lectures sans verrou n'utilisent pas ce client. Le client n'émet
+donc jamais deux requêtes en parallèle ; la valeur 1 est donc la contrainte effective par processus (et l'intervalle partagé espace les
 départs entre processus). Elle est consignée pour une éventuelle parallélisation, sans sémaphore aujourd'hui.
 
 **Visibilité** : `diagnostic` (contrôle `politique_acces`) liste la politique effective de chaque service

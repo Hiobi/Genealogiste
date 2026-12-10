@@ -2,7 +2,7 @@
 MCP := mcp
 UV  := uv --directory $(MCP)
 
-.PHONY: version help install hooks profil-campagne test sauvegarde restauration test-aleatoire test-archives test-contexte test-cassini test-gramps test-gramps-matrice test-gramps-desktop test-codex lint format check run run-http docker-build docker-up docker-gramps docker-down validate clean enregistrer-contexte verifier-archives verifier-telechargements veille-ad59 veille-mnesys capture-gallica
+.PHONY: version help install hooks profil-campagne test sauvegarde restauration test-aleatoire test-archives banc-gramps test-contexte test-cassini test-gramps test-gramps-matrice test-gramps-desktop test-codex lint format check run run-http docker-build docker-up docker-gramps docker-down validate clean enregistrer-contexte verifier-archives verifier-telechargements veille-ad59 veille-mnesys capture-gallica
 
 help: ## Liste des cibles
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -44,6 +44,9 @@ test-gramps-matrice: ## test-gramps sur chaque image de compatibilite-gramps.jso
 test-gramps-desktop: ## Export Gramps XML relu par Gramps Desktop 5.2/6.0/6.1 sans interface (GRAMPS_DESKTOP=6.0, GI=systeme)
 	$(UV) run python ../scripts/verifier_gramps_desktop.py $(foreach v,$(GRAMPS_DESKTOP),--version $(v)) \
 	  --gi $(or $(GI),auto) $(if $(PYTHON),--python $(PYTHON))
+
+banc-gramps: ## Micro-banc du backend gramps (#447) : arbre synthétique, faux Gramps Web (ARGS="--personnes 2100 --profil")
+	$(UV) run python scripts/banc_gramps.py $(ARGS)
 
 test-archives: ## Recette de contrat sur les services d'archives réels (réseau, quelques requêtes par service)
 	GENEALOGISTE_TEST_ARCHIVES=1 GENEALOGISTE_RECETTE_ECRIRE=$(or $(ECRIRE),1) $(UV) run pytest -m archives_live tests/test_archives_live.py -rs

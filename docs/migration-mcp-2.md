@@ -11,6 +11,9 @@ une installation incompatible avec le serveur migré. Python 3.11 reste pris en 
 - Le SDK 2 exécute les fonctions synchrones dans des workers concurrents. Le point d’entrée
   `ServeurMCP.call_tool` les sérialise avec un verrou asynchrone avant leur exécution : l’initialisation
   de l’App, ses limiteurs et l’état partagé du backend gardent le fonctionnement séquentiel du SDK 1.
+  Exceptions : les lectures pures (`sans_verrou`, #151) et, depuis #447, les outils réseau de collecte, servis sous
+  un verrou « sources » distinct pour ne pas retarder les écritures de l’arbre (`outils.VERROU_SOURCES`,
+  `outils.VERROU_EXCLUSIF` pour les outils qui prennent les deux verrous).
 - Le démarrage HTTP ne modifie plus `mcp.settings.host` et `port`, supprimés par le SDK. L’écoute est
   toujours configurée sur uvicorn par `--host` et `--port`. Les fabriques ASGI gardent leurs valeurs
   locales par défaut et leur protection contre les en-têtes Host/Origin externes, comme avant la migration.

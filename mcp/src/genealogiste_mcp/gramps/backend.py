@@ -27,13 +27,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from ..chemins import CheminAmbigu, CheminRefuse, localiser
+from ..coherence import check_tree as alertes_coherence
 from ..etiquettes import lignes_arbres
-from ..fichiers import ajouter_jsonl, lire_jsonl
+from ..fichiers import LecteurJsonl, ajouter_jsonl
 from ..gedcom.mapping import write_gedcom
 from ..models import Tree
 from ..taches import lignes as lignes_taches
@@ -55,6 +57,7 @@ from .client import ConflictError, GrampsClient, GrampsError
 from .mapping import (
     A_FICHIER,
     GrampsDb,
+    ReadInfo,
     _attr_value,
     _strip_change,
     apply_items,
@@ -219,6 +222,8 @@ class GrampsBackend:
         self.tokens = TokenStore(proposals_dir)
         self.data_dir = Path(data_dir)
         self.log_path = self.data_dir / "gramps-transactions.jsonl"
+        # lecture incrémentale du journal (#447) : il n'est relu et réanalysé que pour ses lignes nouvelles
+        self._lecteur_log = LecteurJsonl(self.log_path)
         self.lignes_corrompues: list[int] = []
         self.exiger_source = exiger_source
         self.strict = strict
@@ -227,41 +232,85 @@ class GrampsBackend:
         self.clock = clock
         self.notes_auto = notes_auto  # true | modifies | false (GENEALOGISTE_GRAMPS_NOTES_AUTO)
         self.db: GrampsDb | None = None
-        self._tree: Tree | None = None
+        # Lecture de self.db (arbre, ReadInfo), liée à l'objet base dont elle est tirée : une base remplacée
+        # (rafraîchissement, écriture) n'est jamais servie avec la lecture d'une autre (#447).
+        self._lu: tuple[GrampsDb, Tree, ReadInfo] | None = None
+        self._cache_derives: tuple | None = None  # (arbre lu, jour, {gedcom, alertes}) : _derives
         self._read_at = -1e18
         self.last_refresh: dict = {}
+        # État de session partagé (self.db, self._lu, rafraîchissement) : les outils de lecture et les gardes des
+        # outils réseau lisent l'arbre pendant qu'un outil d'arbre propose ou applique (#151, #447). La base n'est
+        # jamais modifiée sur place : chaque changement en produit une nouvelle (copie sur écriture), publiée
+        # sous ce verrou avec sa lecture.
+        self.verrou = threading.RLock()
+
+    @property
+    def _tree(self) -> Tree | None:
+        """Arbre lu de la base courante, s'il est déjà calculé (compatibilité)."""
+        lu = self._lu
+        return lu[1] if lu is not None and lu[0] is self.db else None
 
     # ------------------------------------------------------------------ lecture
     def snapshot(self, fresh: bool = True) -> GrampsDb:
         """Base Gramps de la session (chargée une fois, puis rafraîchie de façon incrémentale)."""
-        if self.db is None:
-            check_tree(self.client, self.data_dir)
-            self.db = self.client.load_all()
-            self._read_at = self.clock()
-            self.last_refresh = {"chargement_complet": self.db.count()}
-            self._changed("Miroir de Gramps Web (synchronisation)")
-        elif fresh or self.clock() - self._read_at > self.ttl:
-            self.db, report = self.client.refresh(self.db)
-            self._read_at = self.clock()
-            self.last_refresh = report
-            if report:
-                self._changed("Modifications externes (Gramps Web)")
-        return self.db
+        with self.verrou:
+            if self.db is None:
+                check_tree(self.client, self.data_dir)
+                self.db = self.client.load_all()
+                self._read_at = self.clock()
+                self.last_refresh = {"chargement_complet": self.db.count()}
+                self._changed("Miroir de Gramps Web (synchronisation)")
+            elif fresh or self.clock() - self._read_at > self.ttl:
+                # base inchangée : même objet, lecture (arbre) conservée ; sinon nouvel objet (copie sur écriture)
+                self.db, report = self.client.refresh(self.db)
+                self._read_at = self.clock()
+                self.last_refresh = report
+                if report:
+                    self._changed("Modifications externes (Gramps Web)")
+            return self.db
 
     def _changed(self, title: str) -> None:
         """Modifications constatées hors de Genealogiste : commitées dans le miroir Git à la synchronisation."""
-        self._tree = None
         if self.mirror:
-            self._tree = gramps_to_tree(self.db, self.taches)[0]
-            self.mirror.sync(self._tree, f"{title}\n\nÉtat de l'arbre Gramps Web constaté le {_now()} "
+            self.mirror.sync(self._lecture(self.db)[1], f"{title}\n\nÉtat de l'arbre Gramps Web constaté le {_now()} "
                              f"(modifications hors de Genealogiste : interface ou autre client) : "
                              f"{json.dumps(self.last_refresh, ensure_ascii=False)}")
 
+    def _lecture(self, db: GrampsDb) -> tuple[GrampsDb, Tree, ReadInfo]:
+        """(base, arbre, ReadInfo) de ``db``, calculés une fois par objet base (sous le verrou)."""
+        with self.verrou:
+            lu = self._lu
+            if lu is None or lu[0] is not db:
+                tree, info = gramps_to_tree(db, self.taches)
+                lu = (db, tree, info)
+                if db is self.db:
+                    self._lu = lu
+            return lu
+
+    def _derives(self, tree: Tree) -> dict:
+        """GEDCOM et alertes de cohérence de l'arbre lu (base du diff de chaque proposition), calculés une fois par
+        arbre et par jour (#447). L'arbre lu n'est jamais modifié : prepare travaille sur une copie."""
+        cle = (tree, date.today())
+        with self.verrou:
+            if self._cache_derives is not None and self._cache_derives[0] is tree and self._cache_derives[1] == cle[1]:
+                return self._cache_derives[2]
+        out = {"gedcom": write_gedcom(tree), "alertes": alertes_coherence(tree)}
+        with self.verrou:
+            self._cache_derives = (*cle, out)
+        return out
+
+    def _publier(self, db: GrampsDb) -> None:
+        """Remplace la base de session (écriture, médias relus) ; sa lecture sera recalculée à la demande."""
+        with self.verrou:
+            self.db = db
+
+    def etat(self, fresh: bool = True) -> tuple[GrampsDb, Tree, ReadInfo]:
+        """Base et arbre lu cohérents (même instant), rafraîchis si demandé : propositions."""
+        with self.verrou:
+            return self._lecture(self.snapshot(fresh=fresh))
+
     def load(self, fresh: bool = False) -> Tree:
-        db = self.snapshot(fresh=fresh)  # rafraîchie seulement si périmée (ttl) ou demandée
-        if self._tree is None:
-            self._tree = gramps_to_tree(db, self.taches)[0]
-        return self._tree
+        return self.etat(fresh=fresh)[1]  # rafraîchie seulement si périmée (ttl) ou demandée
 
     def info(self) -> dict:
         return {"url": self.client.base.removesuffix("/api"), "objets": self.db.count() if self.db else None,
@@ -305,19 +354,19 @@ class GrampsBackend:
     def propose(self, operations: list[dict], titre: str, justification: str,
                 sources: list[str] | None = None, all_notes: bool = False, structure: bool = False) -> dict:
         exiger_ecriture(self.client)  # avant la lecture de l'arbre et le calcul du diff
-        db = self.snapshot(fresh=True)
-        tree = self.load()
+        db, tree, info = self.etat(fresh=True)
         ctx, token, message = prepare(tree, operations, titre, justification, sources, self.exiger_source,
                                       self.media, self.name, self.taches, self.registre)
         only = touched_keys(tree, ctx.tree) if self.notes_auto == "modifies" and not all_notes else None
         avis: list[str] = []
         new = tree_to_gramps(ctx.tree, base=db, strict=self.strict, generated=self.notes_auto != "false", only=only,
                              structure=structure, forme=self.forme, liens=self.notes_liens, recalcul=all_notes,
-                             avis=avis, taches=self.taches)
+                             avis=avis, taches=self.taches, lecture=(tree, info))
+        base = self._derives(tree)
         protection = None
         if ctx.proteger or self.prive_vivants == "propose":
             new, protection = self._proteger_dans(db, tree, ctx, new)
-        items = diff(db, new)
+        items = diff(db, new, info=info if not self.taches else None)  # diff lit la base sans les tâches
         if not items:
             raise ProposalError("La proposition ne modifie rien.")
         preview = self._preview(items, db)
@@ -342,9 +391,9 @@ class GrampsBackend:
         out = {
             "jeton": token, "expire_dans_minutes": TTL_SECONDS // 60, "resume": ctx.summary,
             "references_creees": ctx.refs, "transaction_gramps": preview,
-            "diff": tree_diff(write_gedcom(tree), write_gedcom(ctx.tree), "Gramps Web", targets(ctx, operations),
+            "diff": tree_diff(base["gedcom"], write_gedcom(ctx.tree), "Gramps Web", targets(ctx, operations),
                               lignes_arbres(tree, ctx.tree) + lignes_taches(tree, ctx.tree) + lignes_doublons(items)),
-            "nouvelles_alertes_coherence": new_alerts(tree, ctx.tree),
+            "nouvelles_alertes_coherence": new_alerts(tree, ctx.tree, base["alertes"]),
             "avertissements": warnings, "message_de_transaction": message, "consigne": CONSIGNE,
         }
         if protection:
@@ -412,8 +461,7 @@ class GrampsBackend:
         exiger_ecriture(self.client)
         if limite < 1:
             raise ProposalError("limite : 1 personne au moins par lot")
-        db = self.snapshot(fresh=True)
-        tree = self.load()
+        db, tree, _ = self.etat(fresh=True)
         presumes = privacy.living_ids(tree)
         inconnus = sorted(set(personnes or []) - set(tree.personnes))
         if inconnus:
@@ -899,11 +947,11 @@ class GrampsBackend:
             raise ProposalError(f"{exc} L'arbre a été rechargé.") from exc
         except GrampsError as exc:
             raise ProposalError(str(exc)) from exc
-        self.db = apply_items(self.db, written if written else (
-            items if not undo else [{"type": {"add": "delete", "delete": "add"}.get(i["type"], "update"),
-                                     "_class": i["_class"], "handle": i["handle"], "old": i["new"], "new": i["old"]}
-                                    for i in items]))
-        self._tree = None
+        with self.verrou:  # base publiée avec l'écriture ; sa lecture (arbre) sera recalculée à la demande
+            self._publier(apply_items(self.db, written if written else (
+                items if not undo else [{"type": {"add": "delete", "delete": "add"}.get(i["type"], "update"),
+                                         "_class": i["_class"], "handle": i["handle"], "old": i["new"],
+                                         "new": i["old"]} for i in items])))
         return written or items
 
     def apply(self, token: str) -> dict:
@@ -1020,12 +1068,12 @@ class GrampsBackend:
     def _reload_media(self, todo: list[dict]) -> None:
         """Relit les médias envoyés : le serveur a changé somme et chemin, parfois dans la même seconde que la
         transaction (``change`` identique), ce que la relecture incrémentale ne verrait pas."""
-        db = self.snapshot(fresh=True)
-        for t in todo:
-            obj = self.client.get("Media", t["handle"])
-            if obj is not None:
+        relus = [o for t in todo if (o := self.client.get("Media", t["handle"])) is not None]
+        with self.verrou:
+            db = self.snapshot(fresh=True).copie_legere()  # copie sur écriture : jamais la base publiée modifiée
+            for obj in relus:
                 db.put(obj)
-        self._tree = None
+            self._publier(db)
 
     def media_checksums(self) -> dict[str, str]:
         """Somme MD5 connue de Gramps Web par identifiant de média (même règle d'identifiant que la lecture)."""
@@ -1084,8 +1132,10 @@ class GrampsBackend:
         ajouter_jsonl(self.log_path, entry)
 
     def transactions(self, limit: int = 20) -> list[dict]:
-        """Transactions, une par identifiant : les lignes successives (intention, envoyee, terminee…) fusionnées."""
-        lines, self.lignes_corrompues = lire_jsonl(self.log_path)
+        """Transactions, une par identifiant : les lignes successives (intention, envoyee, terminee…) fusionnées.
+        Journal lu de façon incrémentale (#447) ; les entrées imbriquées (``items``…) sont partagées d'un appel à
+        l'autre : ne pas les modifier (les dictionnaires de premier niveau sont neufs)."""
+        lines, self.lignes_corrompues = self._lecteur_log.lire()
         merged: dict[str, dict] = {}
         for e in lines:
             merged.setdefault(e.get("id", ""), {}).update(e)

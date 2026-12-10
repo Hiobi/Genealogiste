@@ -300,6 +300,26 @@ HORS_BUDGET = {
 BUDGET_ENQUETE = frozenset(n for n, (effet, classe) in OUTILS.items()
                            if effet == RESEAU and classe == COLLECTE and n not in HORS_BUDGET)
 
+# Verrous d'appel (#447, serveur_mcp.ServeurMCP) : les outils réseau de collecte, dont la durée est surtout réseau
+# (archives_planche, pistes_contexte : jusqu'à plusieurs minutes), prennent un verrou « sources » distinct du verrou
+# général : sérialisés entre eux, ils ne retardent plus arbre_proposer / arbre_appliquer. Ils ne partagent avec les
+# outils du verrou général que des états déjà sûrs en accès concurrent : cache SQLite (verrou interne), journal,
+# enquêtes et registre des références (verrou de fichier entre processus et fils), relevé d'hôtes (propre à chaque
+# appel), lecture de l'arbre (verrou de l'état de session Gramps ; fichier GEDCOM remplacé atomiquement).
+# Exclus : outils Gramps Web (client et session de l'arbre), pièce archivée (écrit dans le coffre, relit le cache
+# d'images), diagnostic (contrôle global).
+HORS_VERROU_SOURCES = frozenset({"gramps_recherche", "gramps_personne", "piece_archiver", "diagnostic"})
+VERROU_SOURCES = frozenset(n for n, (effet, classe) in OUTILS.items()
+                           if effet == RESEAU and classe == COLLECTE and n not in HORS_VERROU_SOURCES)
+# Outils qui prennent les deux verrous : tout autre utilisateur du client HTTP des sources (qui n'émet ainsi jamais
+# deux requêtes à la fois, docs/securite.md « Concurrence »), y compris des propositions qui lisent un service
+# (gramps_dater_lieux : COG ; cassini_preparer : Nakala), et ce qui modifie un état lu par les outils « sources »
+# (purge du cache et du cache d'images, référentiel Cassini, session AGATHA).
+VERROU_EXCLUSIF = frozenset(
+    {n for n, (effet, _) in OUTILS.items()
+     if effet in (RESEAU, IDENTIFIANTS) and n not in VERROU_SOURCES and not n.startswith("gramps_")}
+    | {"cache_purger", "gramps_dater_lieux", "cassini_preparer", "cassini_desinstaller"})
+
 # Outils réseau qui envoient des noms, un texte libre ou un identifiant de personne : garde « vivants » obligatoire.
 GARDE_VIVANTS = {"matchid_recherche", "matchid_appariement_csv", "wikitree_recherche", "gallica_recherche",
                  "gallica_recherche_document", "wikidata_personne", "wikidata_sparql", "recherche_multi",

@@ -27,6 +27,7 @@ from . import (
     sites_tiers,
     sondage,
 )
+from . import http as http_mod
 from . import pdf_markdown as pdf_md
 from . import taches as taches_gramps
 from .archives import communicability_online
@@ -159,6 +160,7 @@ class App:
                                          taches=self.config.gramps_taches,
                                          prive_vivants=self.config.gramps_prive_vivants,
                                          registre=self.registre_references)
+            self._verrou_gramps = self.backend.verrou  # un seul verrou pour l'état de session Gramps (#447)
 
     def taches_actives(self) -> bool:
         """Tâches de Gramps Web lues et écrites (#263) : backend gramps et GENEALOGISTE_GRAMPS_TACHES=true."""
@@ -418,10 +420,9 @@ class _Observateur:
     def avant(self, outil: str = ""):
         import time
 
-        # Les outils sans verrou (lecture, sans réseau) tournent en parallèle : ne pas vider le relevé d'hôtes
-        # d'un appel sérialisé en cours.
-        if _APP is not None and outil not in mcp.sans_verrou:
-            _APP.http.hotes_contactes.clear()
+        # Relevé d'hôtes propre à cet appel (#447) : des outils tournent en parallèle (lecture sans verrou, verrous
+        # « sources » et général distincts) ; la variable de contexte suit l'appel dans son fil d'exécution.
+        http_mod.HOTES_APPEL.set([])
         return time.monotonic()
 
     def apres(self, debut, outil: str, arguments: dict, resultat=None, exception=None) -> None:
@@ -448,7 +449,7 @@ class _Observateur:
                 if not erreur and resultat.content:
                     erreur = getattr(resultat.content[0], "text", "")
         exploitation.enregistrer(_APP.config, outil, debut, statut, arguments, erreur, exception,
-                                 [] if outil in mcp.sans_verrou else list(_APP.http.hotes_contactes))
+                                 [] if outil in mcp.sans_verrou else list(http_mod.HOTES_APPEL.get() or []))
 
 
 def _garde_ecriture(nom: str, fn, args: tuple, kwargs: dict) -> dict | None:
@@ -478,6 +479,10 @@ mcp.mesure = _mesure_enquete
 mcp.observateur = _Observateur()
 # Outils de lecture pure (catalogue) : servis sans attendre une écriture en cours (#151).
 mcp.sans_verrou = {nom for nom, (effet, _) in outils.OUTILS.items() if effet == outils.LECTURE}
+# Outils réseau de collecte : verrou « sources », sans attendre les outils d'arbre (#447) ; autres utilisateurs du
+# client HTTP des sources, purge du cache : les deux verrous.
+mcp.verrou_sources = outils.VERROU_SOURCES
+mcp.verrou_exclusif = outils.VERROU_EXCLUSIF
 
 
 @mcp.tool()
