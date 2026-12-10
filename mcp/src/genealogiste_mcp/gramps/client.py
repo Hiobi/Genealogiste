@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Callable
 
@@ -84,6 +85,8 @@ class GrampsClient:
         self._exp = 0.0
         self._emis = float("-inf")  # instant du dernier appel à /token/ ou /token/refresh/
         self.tree_id = ""  # arbre du compte (revendication « tree » du jeton Gramps Web)
+        # Jetons partagés entre fils (lectures parallèles, outils d'arbre) : un seul renouvellement à la fois (#447)
+        self._verrou_jeton = threading.RLock()
 
     # ------------------------------------------------------------------ authentification
     def _poster_jeton(self, chemin: str, **kw) -> httpx.Response:
@@ -98,6 +101,10 @@ class GrampsClient:
         return r
 
     def _login(self) -> None:
+        with self._verrou_jeton:
+            self._login_sans_verrou()
+
+    def _login_sans_verrou(self) -> None:
         r = self._poster_jeton("/token/", json={"username": self._user, "password": self._password})
         if r.status_code != 200:
             raise GrampsError(f"Gramps Web : authentification refusée (HTTP {r.status_code})", r.status_code)
@@ -114,6 +121,10 @@ class GrampsClient:
         return self._horloge() + 600
 
     def _renew(self) -> None:
+        with self._verrou_jeton:
+            self._renew_sans_verrou()
+
+    def _renew_sans_verrou(self) -> None:
         if self._refresh:
             r = self._poster_jeton("/token/refresh/", headers={"Authorization": f"Bearer {self._refresh}"})
             if r.status_code == 200:
@@ -123,11 +134,12 @@ class GrampsClient:
         self._login()
 
     def _headers(self) -> dict:
-        if not self._access:
-            self._login()
-        elif self._horloge() > self._exp:
-            self._renew()
-        return {"Authorization": f"Bearer {self._access}"}
+        with self._verrou_jeton:
+            if not self._access:
+                self._login()
+            elif self._horloge() > self._exp:
+                self._renew()
+            return {"Authorization": f"Bearer {self._access}"}
 
     def request(self, method: str, path: str, headers: dict | None = None, **kw) -> httpx.Response:
         """Seuls les GET sont repris : 401 une fois, panne réseau/502/503/504 sur trois essais.
@@ -264,12 +276,15 @@ class GrampsClient:
         return db
 
     def refresh(self, db: GrampsDb) -> tuple[GrampsDb, dict]:
-        """Relit seulement ce qui a changé (champ ``change``) ; renvoie la base à jour et le bilan."""
-        out = db.copy()
+        """Relit seulement ce qui a changé (champ ``change``) ; renvoie la base à jour et le bilan.
+
+        Copie sur écriture (#447) : sans changement, ``db`` lui-même est renvoyé ; sinon une nouvelle base qui
+        partage les objets inchangés (jamais modifiés sur place) ; ``db`` n'est jamais modifiée."""
+        out = db
         report: dict[str, dict[str, int]] = {}
         for cls in CLASSES:
             stamps = {o["handle"]: o.get("change", 0) for o in self.list(cls, keys="handle,change")}
-            local = out.all(cls)
+            local = db.all(cls)
             # Gramps date les modifications à la seconde. Relire la seconde la plus récente de chaque
             # classe même si son horodatage n'a pas changé ; comparer le contenu avant de compter.
             horizon = max((o.get("change", 0) for o in local.values()), default=0)
@@ -286,6 +301,8 @@ class GrampsClient:
                         fresh[h] = o
             gone = local.keys() - fresh.keys()
             changed = [h for h, o in fresh.items() if local.get(h) != o]
+            if (changed or gone) and out is db:
+                out = db.copie_legere()
             for h in gone:
                 out.remove(cls, h)
             for h in changed:

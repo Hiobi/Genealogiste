@@ -238,8 +238,9 @@ def tree_diff(before: str, after: str, label: str = "arbre.ged", cibles: set[str
     return "\n".join(out[:MAX_DIFF_LINES]) + ("\n… (diff tronqué)" if truncated else "")
 
 
-def new_alerts(before_tree, after_tree) -> list[dict]:
-    old = {(i["code"], i["message"]) for i in check_tree(before_tree)}
+def new_alerts(before_tree, after_tree, avant: list[dict] | None = None) -> list[dict]:
+    """Alertes de cohérence nouvelles ; ``avant`` : ``check_tree(before_tree)`` s'il est déjà calculé (#447)."""
+    old = {(i["code"], i["message"]) for i in (check_tree(before_tree) if avant is None else avant)}
     return [i for i in check_tree(after_tree) if (i["code"], i["message"]) not in old]
 
 

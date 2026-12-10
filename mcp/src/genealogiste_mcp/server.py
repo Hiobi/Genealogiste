@@ -159,6 +159,7 @@ class App:
                                          taches=self.config.gramps_taches,
                                          prive_vivants=self.config.gramps_prive_vivants,
                                          registre=self.registre_references)
+            self._verrou_gramps = self.backend.verrou  # un seul verrou pour l'état de session Gramps (#447)
 
     def taches_actives(self) -> bool:
         """Tâches de Gramps Web lues et écrites (#263) : backend gramps et GENEALOGISTE_GRAMPS_TACHES=true."""
