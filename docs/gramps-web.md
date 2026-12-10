@@ -544,10 +544,18 @@ personnalisés de la base sont néanmoins lus (`gramps_reglages`) et exportés.
   de fond (`background`, suivi de `/api/tasks/`).
 - **Annulation** : `arbre_historique` donne la référence de la transaction ; `arbre_annuler_modification`
   prépare la transaction inverse (`undo`), refusée si les objets ont changé depuis.
+- **Concurrence et coût (#447)** : les outils de collecte réseau (archives, Gallica, contexte… : la liste
+  `outils.VOIE_COLLECTE`, mêmes outils que le budget d'enquête) sont sérialisés entre eux sur leur propre verrou ;
+  une proposition ou une écriture de l'arbre n'attend donc jamais une lecture d'archive. L'instantané Gramps est
+  partagé sous un verrou court du backend : une base lue n'est jamais modifiée, le rafraîchissement et l'écriture en
+  produisent une nouvelle qui partage les objets inchangés (pas de copie profonde de la base) ; sans changement,
+  c'est la même base. La lecture `gramps_to_tree` est faite une fois par instantané (arbre, proposition, diff).
 
 ## Journal d'intention et reprise
 
-`gramps-transactions.jsonl` trace chaque transaction en plusieurs lignes (même `id`, fusionnées à la lecture) :
+`gramps-transactions.jsonl` trace chaque transaction en plusieurs lignes (même `id`, fusionnées à la lecture ;
+lecture incrémentale depuis le dernier décalage, objets des transactions relus à la demande, journal tronqué ou
+réécrit relu en entier, #447) :
 
 | État | Écrit |
 |---|---|

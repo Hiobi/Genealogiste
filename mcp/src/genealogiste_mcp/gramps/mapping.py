@@ -192,6 +192,12 @@ class GrampsDb:
     def copy(self) -> GrampsDb:
         return GrampsDb(copy.deepcopy(self.objects))
 
+    def copie_legere(self) -> GrampsDb:
+        """Copie des seuls index (classe -> handle) : les objets sont partagés avec la base d'origine (#447). Réservée
+        aux mises à jour qui REMPLACENT des objets entiers (rafraîchissement, réponse d'une transaction), jamais à
+        celles qui modifient un objet sur place : la base d'origine, peut-être encore lue ailleurs, reste intacte."""
+        return GrampsDb({c: dict(v) for c, v in self.objects.items()})
+
     def to_json(self) -> dict:
         return self.objects
 
@@ -201,6 +207,19 @@ class GrampsDb:
         for o in objs:
             db.put(o)
         return db
+
+
+def copie_json(o):
+    """Copie profonde d'un objet brut Gramps (dict, list, scalaires : forme JSON), plusieurs fois plus rapide que
+    copy.deepcopy, inutile ici (pas de référence partagée à préserver, #447). Tout autre type passe par deepcopy."""
+    t = type(o)
+    if t is dict:
+        return {k: copie_json(v) for k, v in o.items()}
+    if t is list:
+        return [copie_json(v) for v in o]
+    if t in (str, int, float, bool) or o is None:
+        return o
+    return copy.deepcopy(o)
 
 
 def det_handle(*parts: str) -> str:
@@ -519,7 +538,7 @@ def migrer_marqueurs(db: GrampsDb) -> tuple[list[dict], list[str]]:
         if cls == "Tag":
             continue
         for h, o in db.all(cls).items():
-            new = copy.deepcopy(o)
+            new = copie_json(o)
             for lst in _attr_lists(new):
                 migre, inc = _migrer_liste(lst)
                 lst[:] = migre
@@ -531,7 +550,7 @@ def migrer_marqueurs(db: GrampsDb) -> tuple[list[dict], list[str]]:
     if ancien and not neuf:
         tg = tags[ancien]
         items.insert(0, {"type": "update", "_class": "Tag", "handle": ancien, "old": tg,
-                         "new": {**copy.deepcopy(tg), "name": AUTO_TAG}})
+                         "new": {**copie_json(tg), "name": AUTO_TAG}})
     elif ancien:
         items.append({"type": "delete", "_class": "Tag", "handle": ancien, "old": tags[ancien], "new": None})
     return items, incoherences
@@ -608,7 +627,7 @@ def normaliser_types(db: GrampsDb, classes: list[str] | None = None) -> tuple[li
     items: list[dict] = []
     for cls in ORDER:
         for h, o in db.all(cls).items():
-            new = copy.deepcopy(o)
+            new = copie_json(o)
             found: list[dict] = []
             _types_perso(new, found)
             for t in found:
@@ -814,7 +833,7 @@ class _Reader:
                 pl.pays = self.place_country(p)
                 self.places[h] = pl
         pl = self.places[h]
-        return copy.deepcopy(pl) if pl else None
+        return copie_json(pl) if pl else None
 
     # ------------------------------------------------------------------ événements
     def event(self, h: str, owner: str, owner_cls: str, ref: dict) -> Event | None:
@@ -1164,7 +1183,8 @@ def proof_data(tree: Tree, strict: bool = False, liens: bool = False) -> dict:
 class _Writer:
     def __init__(self, tree: Tree, base: GrampsDb | None, strict: bool, generated: bool,
                  only: set[tuple[str, str]] | None = None, forme: str = marqueurs.GENEALOGISTE,
-                 liens: bool = False, recalcul: bool = False, taches: bool = False):
+                 liens: bool = False, recalcul: bool = False, taches: bool = False,
+                 lecture: tuple[Tree, ReadInfo] | None = None):
         self.forme = forme  # forme écrite des marqueurs nouveaux ou modifiés (#182)
         self.taches = taches  # GENEALOGISTE_GRAMPS_TACHES (#263) : attributs Status et Priority des tâches
         # #279 : liens internes gramps:// dans les notes générées (GENEALOGISTE_GRAMPS_NOTES_LIENS) ; ``recalcul`` :
@@ -1178,14 +1198,16 @@ class _Writer:
         self.t = tree
         self.base = base or GrampsDb()
         self.strict = strict
-        base_tree, self.info = gramps_to_tree(self.base, taches) if base is not None else (Tree(), ReadInfo())
+        # ``lecture`` : gramps_to_tree(base, taches) déjà calculée par l'appelant (lue ici, jamais modifiée, #447)
+        base_tree, self.info = (lecture or gramps_to_tree(self.base, taches)) if base is not None else (Tree(), ReadInfo())
         # intervenants lus de chaque événement de la base : (propriétaire, uid) -> associations (#273 : références
         # saisies dans l'interface réécrites telles quelles tant qu'elles ne changent pas)
-        self.assos_base = {(o.id, e.uid): [a.to_dict() for a in e.associations]
+        self.assos_base = {(o.id, e.uid): list(e.associations)
                            for o in [*base_tree.personnes.values(), *base_tree.familles.values()] for e in o.evenements}
         # #315 : modèle lu de chaque personne (personref saisies dans l'interface réécrites telles quelles, événement
         # retenu conservé tant que la personne ne change pas)
-        self.personnes_base = {pid: p.to_dict() for pid, p in base_tree.personnes.items()}
+        # (objets du modèle comparés par égalité de dataclass, équivalente à celle de to_dict et bien moins coûteuse)
+        self.personnes_base = dict(base_tree.personnes)
         self.sources_base = base_tree.sources  # billets et tâches créés ou modifiés (#261, #263)
         self.reader = _Reader(self.base, taches)  # lecture unitaire (comparaisons « même contenu »)
         self.reader._assos = {}
@@ -1222,7 +1244,7 @@ class _Writer:
 
     def start(self, cls: str, h: str, gid: str | None = None) -> dict:
         b = self.base.get(cls, h)
-        obj = copy.deepcopy(b) if b else blank(cls, h, gid)
+        obj = copie_json(b) if b else blank(cls, h, gid)
         if gid is not None and "gramps_id" in obj:
             obj["gramps_id"] = gid
         return obj
@@ -1249,7 +1271,7 @@ class _Writer:
         h = self.user_tags.get(name)
         if h:
             if h not in self.out.all("Tag") and self.base.get("Tag", h):
-                self.out.put(copy.deepcopy(self.base.get("Tag", h)))
+                self.out.put(copie_json(self.base.get("Tag", h)))
             return h
         h = det_handle("Tag", name)
         while self.base.get("Tag", h) or self.out.get("Tag", h):  # handle pris (autre nom) : jamais réécrit
@@ -1337,7 +1359,7 @@ class _Writer:
         for mid in ids:
             if mid in self.t.medias:
                 mh = self.handle("Media", mid)
-                medias.append(copy.deepcopy(base_media.get(mh)) or {
+                medias.append(copie_json(base_media.get(mh)) or {
                     "_class": "MediaRef", "private": False, "citation_list": [], "note_list": [],
                     "ref": mh, "attribute_list": [], "rect": None})
         obj["media_list"] = _same_list(obj.get("media_list") or [], medias)
@@ -1358,10 +1380,10 @@ class _Writer:
                 h = hit[0]
                 bc = self.base.get("Citation", h)
                 if h not in self.out.all("Citation"):
-                    self.out.put(copy.deepcopy(bc))
+                    self.out.put(copie_json(bc))
                     for nh in bc.get("note_list") or []:
                         if self.base.get("Note", nh) and nh not in self.out.all("Note"):
-                            self.out.put(copy.deepcopy(self.base.get("Note", nh)))
+                            self.out.put(copie_json(self.base.get("Note", nh)))
                     self.stats["citations"] += 1
                 self.out.get("Citation", h)["tag_list"] = self.tag_list(bc.get("tag_list"), c.tags)
             else:
@@ -1401,11 +1423,11 @@ class _Writer:
         """Mise en forme Markdown de la proposition (#279) pour ce texte de note : texte converti tel quel, ou contenu
         une seule fois dans la note (texte complété par l'opération, par ex. mention « Non sourcé : … »)."""
         if text in self.t.styles:
-            return copy.deepcopy(self.t.styles[text])
+            return copie_json(self.t.styles[text])
         for cle in sorted(self.t.styles, key=len, reverse=True):
             if cle and text.count(cle) == 1:
                 d = text.index(cle)
-                return [dict(t, ranges=[[a + d, b + d] for a, b in t["ranges"]]) for t in copy.deepcopy(
+                return [dict(t, ranges=[[a + d, b + d] for a, b in t["ranges"]]) for t in copie_json(
                     self.t.styles[cle])]
         return None
 
@@ -1443,7 +1465,7 @@ class _Writer:
         if self.markdown_styles(text) is not None:
             tags, retires = self.styles(text, h), []
         else:
-            tags, retires = ajuster(old.get("string") or "", copy.deepcopy(old.get("tags") or []), text)
+            tags, retires = ajuster(old.get("string") or "", copie_json(old.get("tags") or []), text)
         if retires:
             self.avis.append(f"Note {n.get('gramps_id') or h} réécrite : mise en forme retirée (plage modifiée) : "
                              + " ; ".join(retires))
@@ -1465,7 +1487,7 @@ class _Writer:
             if n.get("private") and not self.reader.is_auto(n):  # hors modèle : conservée telle quelle
                 privees.append(h)
                 if h not in self.out.all("Note"):
-                    self.out.put(copy.deepcopy(n))
+                    self.out.put(copie_json(n))
             elif self.reader.is_auto(n):
                 auto_avail.append(h)
             else:
@@ -1490,7 +1512,7 @@ class _Writer:
                 continue
             if i in hits:
                 if hits[i] not in self.out.all("Note"):
-                    self.out.put(copy.deepcopy(self.base.get("Note", hits[i])))
+                    self.out.put(copie_json(self.base.get("Note", hits[i])))
                     self.stats["notes"] += 1
                 out.append(hits[i])
             elif libres:
@@ -1500,7 +1522,7 @@ class _Writer:
         if keep:  # notes générées non recalculées : conservées à l'identique (#16)
             for h in auto_avail:
                 if h not in self.out.all("Note"):
-                    self.out.put(copy.deepcopy(self.base.get("Note", h)))
+                    self.out.put(copie_json(self.base.get("Note", h)))
                 out.append(h)
             auto_avail = []
         for i, (atype, text, *plages) in enumerate(auto or []):
@@ -1535,7 +1557,7 @@ class _Writer:
         if manual and self.reader.single_note(manual, corps) == text:
             for h in manual:
                 if h not in self.out.all("Note"):
-                    self.out.put(copy.deepcopy(self.base.get("Note", h)))
+                    self.out.put(copie_json(self.base.get("Note", h)))
             autos = [h for h in base_handles or [] if h not in manual]
             return _same_list(list(base_handles or []), manual + self.notes([], autos, typ, owner, auto, url, keep))
         if not manual:
@@ -1555,7 +1577,7 @@ class _Writer:
         garde = manual[:tete] + manual[len(manual) - queue:]
         for h in garde:
             if h not in self.out.all("Note"):
-                self.out.put(copy.deepcopy(self.base.get("Note", h)))
+                self.out.put(copie_json(self.base.get("Note", h)))
         if milieu:
             centre = [self.rewrite_note(milieu[0], reste)] if reste else []
         else:
@@ -1680,7 +1702,7 @@ class _Writer:
             if cur and cur.nom == pl.nom and cur.code_insee == pl.code_insee and \
                     cur.latitude == pl.latitude and cur.longitude == pl.longitude:
                 if base_h not in self.out.all("Place"):
-                    self.out.put(copy.deepcopy(self.base.get("Place", base_h)))
+                    self.out.put(copie_json(self.base.get("Place", base_h)))
                 return base_h
         h = self.place_by_name.get(pl.nom) or det_handle("Place", pl.nom)
         self.place_by_name[pl.nom] = h
@@ -1711,7 +1733,7 @@ class _Writer:
         h = self.place_by_name.get(full)
         if h and (self.out.get("Place", h) or self.base.get("Place", h)):
             if not self.out.get("Place", h):
-                self.out.put(copy.deepcopy(self.base.get("Place", h)))
+                self.out.put(copie_json(self.base.get("Place", h)))
             return h
         h = h or det_handle("Place", full)
         self.place_by_name[full] = h
@@ -1734,7 +1756,7 @@ class _Writer:
             parts = place_levels(title)
             if len(parts) < 2 or p.get("placeref_list"):
                 continue
-            obj = copy.deepcopy(self.out.get("Place", h) or p)
+            obj = copie_json(self.out.get("Place", h) or p)
             obj["title"] = ""
             obj["name"] = dict(obj.get("name") or blank("Place", h)["name"], value=parts[0])
             if tcanon(obj.get("place_type")) in ("", "Unknown", "City"):
@@ -1814,7 +1836,7 @@ class _Writer:
         (référence propre d'une personne ou d'une famille : le modèle ne les porte pas, #315)."""
         if prev is False:
             prev = next((r for r in base_refs if r.get("ref") == handle and tcanon(r.get("role")) == role), None)
-        ref = copy.deepcopy(prev) if prev else event_ref(handle, role)
+        ref = copie_json(prev) if prev else event_ref(handle, role)
         if attrs is None:
             if cits is not None:
                 ref["citation_list"] = _same_list(ref.get("citation_list") or [], cits)
@@ -1839,7 +1861,7 @@ class _Writer:
         for cls in ORDER:
             for h, o in base.all(cls).items():
                 if (cls, h) not in self.info.represented:
-                    out.put(copy.deepcopy(o))
+                    out.put(copie_json(o))
         people: dict[str, dict] = {}
         own_refs: dict[str, list[dict]] = {}
         for pid in sorted(t.personnes):
@@ -1881,7 +1903,7 @@ class _Writer:
                 if link.enfant not in t.personnes:
                     continue
                 ch = self.handle("Person", link.enfant)
-                cr = copy.deepcopy(base_children.get(ch)) or {
+                cr = copie_json(base_children.get(ch)) or {
                     "_class": "ChildRef", "private": False, "citation_list": [], "note_list": [], "ref": ch,
                     "frel": gtype("ChildRefType", "Birth"), "mrel": gtype("ChildRefType", "Birth")}
                 frel, mrel = tcanon(cr["frel"]), tcanon(cr["mrel"])
@@ -1923,7 +1945,7 @@ class _Writer:
             # référence saisie dans l'interface (sans attribut structuré), relue comme cette association, dans un
             # événement aux intervenants inchangés : gardée telle quelle (rôle personnalisé d'origine, #273)
             plain = None
-            if self.assos_base.get((owner, ev.uid)) == [x.to_dict() for x in ev.associations]:
+            if self.assos_base.get((owner, ev.uid)) == list(ev.associations):
                 plain = next((r for r in base_refs if r.get("ref") == eh and id(r) not in used
                               and not _attr_value(r, A_ASSO)
                               and role_guess(tcanon(r.get("role"))) == (a.role, a.detail)), None)
@@ -1948,7 +1970,7 @@ class _Writer:
             names = [obj.get("primary_name") or blank_name()] + list(obj.get("alternate_names") or [])
             new_names = []
             for i, n in enumerate(p.noms or [Name()]):
-                nb = copy.deepcopy(names[i]) if i < len(names) else blank_name()
+                nb = copie_json(names[i]) if i < len(names) else blank_name()
                 nb["first_name"] = n.prenoms
                 cur = " ".join(x for s in nb.get("surname_list") or [] for x in (s.get("prefix"), s.get("surname")) if x)
                 if cur != n.nom:
@@ -1968,7 +1990,7 @@ class _Writer:
             # #315 : événement retenu dans Gramps conservé pour une personne inchangée dont les notes de preuve ne sont
             # pas recalculées (sinon : naissance / décès le mieux prouvé, ou le premier)
             garde = base_obj if base_obj is not None and not self.regen("Person", pid) \
-                and self.personnes_base.get(pid) == p.to_dict() else None
+                and self.personnes_base.get(pid) == p else None
             for cle, typ in (("birth_ref_index", "BIRT"), ("death_ref_index", "DEAT")):
                 obj[cle] = self.ref_index(p, obj["event_ref_list"], typ, garde, cle)
             obj["family_list"] = _same_list(obj.get("family_list") or [],
@@ -1984,8 +2006,8 @@ class _Writer:
             base_prefs = obj.get("person_ref_list") or []
             # #315 : personref saisie dans l'interface (sans attribut structuré), relue comme cette association, chez
             # une personne aux associations inchangées : gardée telle quelle, sans attribut ajouté
-            lues = (self.personnes_base.get(pid) or {}).get("associations")
-            inchangees = base_obj is not None and lues == [a.to_dict() for a in p.associations]
+            lue = self.personnes_base.get(pid)
+            inchangees = base_obj is not None and lue is not None and list(lue.associations) == list(p.associations)
             lies = {asso_parse(v)[4] for v in base_attr}
             utilisees: set[int] = set()
             for rang, a in enumerate(p.associations, 1):
@@ -1998,7 +2020,7 @@ class _Writer:
                                   and role_guess(x.get("rel") or "") == (a.role, a.detail)), None)
                 if plain is not None:
                     utilisees.add(id(plain))
-                    pr = copy.deepcopy(plain)
+                    pr = copie_json(plain)
                     pr["citation_list"] = _same_list(pr.get("citation_list") or [], self.citations(
                         a.citations, plain.get("citation_list"), f"{h}:passo:{rang}"))
                     prefs.append(pr)
@@ -2010,7 +2032,7 @@ class _Writer:
                 cits = self.citations(a.citations, (prev or base_pr or {}).get("citation_list"), f"{h}:passo:{rang}")
                 desired.append(attribute(A_ASSO, val, cits))
                 if rh:
-                    pr = copy.deepcopy(base_pr) if base_pr else {
+                    pr = copie_json(base_pr) if base_pr else {
                         "_class": "PersonRef", "private": False, "citation_list": [], "note_list": [], "ref": rh,
                         "rel": rel}
                     pr["citation_list"] = cits
@@ -2044,7 +2066,7 @@ class _Writer:
             obj.update(title=s.titre, author=s.auteur, pubinfo=s.publication, private=s.prive)
             reps = obj.get("reporef_list") or []
             if s.depot and s.depot in t.depots:
-                rr = copy.deepcopy(reps[0]) if reps else {
+                rr = copie_json(reps[0]) if reps else {
                     "_class": "RepoRef", "private": False, "note_list": [], "ref": None, "call_number": "",
                     "media_type": gtype("SourceMediaType", "Book")}
                 rr["ref"], rr["call_number"] = self.handle("Repository", s.depot), s.cote
@@ -2088,7 +2110,7 @@ class _Writer:
             obj["name"] = r.nom or r.sigle
             addr = obj.get("address_list") or []
             if r.adresse:
-                a0 = copy.deepcopy(addr[0]) if addr else {
+                a0 = copie_json(addr[0]) if addr else {
                     "_class": "Address", "private": False, "citation_list": [], "note_list": [],
                     "date": blank_date(), "street": "", "locality": "", "city": "", "county": "",
                     "state": "", "country": "", "postal": "", "phone": ""}
@@ -2099,7 +2121,7 @@ class _Writer:
             obj["address_list"] = addr
             urls = obj.get("urls") or []
             if r.url:
-                u0 = copy.deepcopy(urls[0]) if urls else {"_class": "Url", "private": False, "path": "", "desc": "",
+                u0 = copie_json(urls[0]) if urls else {"_class": "Url", "private": False, "path": "", "desc": "",
                                                           "type": gtype("UrlType", "Web Home")}
                 u0["path"] = r.url
                 urls = [u0] + urls[1:]
@@ -2111,13 +2133,13 @@ class _Writer:
                 self.base.get("Note", n)).startswith("Sigle : "))]
             for n in kept:
                 if self.base.get("Note", n) and n not in out.all("Note"):
-                    out.put(copy.deepcopy(self.base.get("Note", n)))
+                    out.put(copie_json(self.base.get("Note", n)))
             sig = []
             if r.sigle:
                 prev = next((n for n in base_notes if n not in kept and self.reader.note_text(
                     self.base.get("Note", n)) == f"Sigle : {r.sigle}"), None)
                 if prev:
-                    out.put(copy.deepcopy(self.base.get("Note", prev)))
+                    out.put(copie_json(self.base.get("Note", prev)))
                     sig = [prev]
                 else:
                     sig = [self.plain_note(f"Sigle : {r.sigle}", "Repository Note", h)]
@@ -2166,15 +2188,17 @@ class _Writer:
 def tree_to_gramps(tree: Tree, base: GrampsDb | None = None, strict: bool = False,
                    generated: bool = True, only: set[tuple[str, str]] | None = None,
                    structure: bool = False, forme: str = marqueurs.GENEALOGISTE, liens: bool = False,
-                   recalcul: bool = False, avis: list[str] | None = None, taches: bool = False) -> GrampsDb:
+                   recalcul: bool = False, avis: list[str] | None = None, taches: bool = False,
+                   lecture: tuple[Tree, ReadInfo] | None = None) -> GrampsDb:
     """Arbre Genealogiste -> base Gramps (par-dessus ``base`` si fournie). ``generated`` : notes générées
     (Genealogiste:auto) ; ``forme`` : forme écrite des marqueurs nouveaux ou modifiés (#182) ; ``only`` :
     les recalculer seulement pour ces objets (cls, clé Genealogiste), celles des autres sont conservées telles quelles ;
     ``structure`` : rattacher aussi les lieux à plat de la base à une hiérarchie ; ``liens`` : liens internes
     gramps:// dans les notes générées (#279) ; ``recalcul`` : recalcul explicite des notes (seul à changer la forme
     d'une note générée inchangée) ; ``avis`` : reçoit les mises en forme retirées (texte modifié, lien invalide) ;
-    ``taches`` : tâches de Gramps Web (GENEALOGISTE_GRAMPS_TACHES, #263)."""
-    w = _Writer(tree, base, strict, generated, only, forme, liens, recalcul, taches)
+    ``taches`` : tâches de Gramps Web (GENEALOGISTE_GRAMPS_TACHES, #263) ; ``lecture`` : ``gramps_to_tree(base, taches)``
+    déjà calculée (#447)."""
+    w = _Writer(tree, base, strict, generated, only, forme, liens, recalcul, taches, lecture)
     out = w.build()
     if avis is not None:
         avis.extend(w.avis)
@@ -2188,8 +2212,8 @@ def touched_keys(before: Tree, after: Tree) -> set[tuple[str, str]]:
     plus les membres des familles modifiées et les familles des personnes modifiées (filiations)."""
     out: set[tuple[str, str]] = set()
 
-    def changed(a, b) -> bool:
-        return a is None or b is None or a.to_dict() != b.to_dict()
+    def changed(a, b) -> bool:  # égalité de dataclass : celle de to_dict, sans la conversion (#447)
+        return a is None or b is None or a != b
 
     for sid, s in after.sources.items():
         if changed(before.sources.get(sid), s):
@@ -2307,9 +2331,11 @@ def _strip_change(o: dict) -> dict:
     return {k: v for k, v in o.items() if k != "change" and not (k == "thumb" and v is None)}
 
 
-def diff(base: GrampsDb, new: GrampsDb) -> list[dict]:
-    """Éléments de transaction Gramps Web (``old`` = état lu, comparé par le serveur)."""
-    _, info = gramps_to_tree(base)
+def diff(base: GrampsDb, new: GrampsDb, info: ReadInfo | None = None) -> list[dict]:
+    """Éléments de transaction Gramps Web (``old`` = état lu, comparé par le serveur). ``info`` : lecture de ``base``
+    déjà faite (``gramps_to_tree(base)[1]``, sans tâches), pour ne pas la refaire (#447)."""
+    if info is None:
+        _, info = gramps_to_tree(base)
     in_use = set()
     for cls in ORDER:
         for o in new.all(cls).values():
@@ -2331,13 +2357,13 @@ def diff(base: GrampsDb, new: GrampsDb) -> list[dict]:
 
 
 def apply_items(db: GrampsDb, items: list[dict]) -> GrampsDb:
-    """Applique des éléments de transaction (réponse du serveur) à une copie locale."""
-    out = db.copy()
+    """Applique des éléments de transaction (réponse du serveur) à une copie locale (objets non touchés partagés)."""
+    out = db.copie_legere()
     for it in items:
         if it["type"] == "delete":
             out.remove(it["_class"], it["handle"])
         elif it.get("new"):
-            out.put(copy.deepcopy(it["new"]))
+            out.put(copie_json(it["new"]))
     return out
 
 
@@ -2577,7 +2603,7 @@ def dater_lieux(db: GrampsDb, chronos: dict[str, dict], ignorer_non_dates: bool 
         if not ch:
             continue
         label = f"{p.get('gramps_id') or h} {reader.place_name(p)}"
-        obj = copy.deepcopy(p)
+        obj = copie_json(p)
         changements, conflits = _noms_dates(obj, ch)
         refs = obj.get("placeref_list") or []
         deps, rats = ch.get("departements") or [], ch.get("rattachements") or []

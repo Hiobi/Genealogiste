@@ -300,6 +300,12 @@ HORS_BUDGET = {
 BUDGET_ENQUETE = frozenset(n for n, (effet, classe) in OUTILS.items()
                            if effet == RESEAU and classe == COLLECTE and n not in HORS_BUDGET)
 
+# Voie de collecte (#447) : outils dont le temps est surtout réseau (archives, Gallica, contexte…), sérialisés entre
+# eux sur un verrou distinct du verrou d'appel global, pour qu'une proposition ou une écriture de l'arbre ne les
+# attende jamais. Mêmes outils que le budget d'enquête : diagnostic et les outils Gramps Web (client du backend,
+# partagé avec les écritures) restent sous le verrou global.
+VOIE_COLLECTE = BUDGET_ENQUETE
+
 # Outils réseau qui envoient des noms, un texte libre ou un identifiant de personne : garde « vivants » obligatoire.
 GARDE_VIVANTS = {"matchid_recherche", "matchid_appariement_csv", "wikitree_recherche", "gallica_recherche",
                  "gallica_recherche_document", "wikidata_personne", "wikidata_sparql", "recherche_multi",

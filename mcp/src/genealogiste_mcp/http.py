@@ -8,6 +8,7 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable
+from contextvars import ContextVar
 from datetime import UTC, date, datetime
 from email.utils import parsedate_to_datetime
 from typing import Any
@@ -145,6 +146,11 @@ def retry_after(value: str | None, now: float | None = None) -> float | None:
     return max(0.0, when.timestamp() - (time.time() if now is None else now))
 
 
+# Hôtes contactés par l'appel d'outil en cours (journal d'exploitation, #149) : une liste par appel, portée par le
+# contexte (copié dans le fil de travail du SDK), pour que deux appels parallèles (#447) ne mêlent pas leurs relevés.
+_RELEVE: ContextVar[list[str] | None] = ContextVar("genealogiste_hotes_contactes", default=None)
+
+
 class HttpClient:
     def __init__(
         self,
@@ -183,7 +189,7 @@ class HttpClient:
         # les en-têtes de cette seule requête, jamais ceux d'une autre destination. Partagées par les copies du
         # client. Usage : images AGATHA (sources/agatha.py), servies seulement dans le flux connecté et plafonné.
         self.gardes_hote: dict[str, Callable[[httpx.Request], None]] = {}
-        self.hotes_contactes: list[str] = []  # relevé par le journal d'exploitation, remis à zéro par appel
+        self._releve_defaut: list[str] = []  # relevé hors appel d'outil (nouveau_releve jamais appelé)
         self.echec_ttl = echec_ttl
         self.coupe_circuit_ttl = coupe_circuit_ttl
         self.timeout = timeout
@@ -377,6 +383,19 @@ class HttpClient:
                                                "jusqu_a": time.time() + duree,
                                                "antirobot": _metadonnees(exc)}, duree, source or "echec")
             raise
+
+    @property
+    def hotes_contactes(self) -> list[str]:
+        """Hôtes contactés depuis le dernier :meth:`nouveau_releve` du contexte courant."""
+        releve = _RELEVE.get()
+        return self._releve_defaut if releve is None else releve
+
+    @staticmethod
+    def nouveau_releve() -> list[str]:
+        """Ouvre le relevé d'hôtes de l'appel d'outil en cours (contexte courant)."""
+        releve: list[str] = []
+        _RELEVE.set(releve)
+        return releve
 
     def _hote(self, host: str) -> str:
         return (urlparse(f"//{host}").hostname or host).lower()

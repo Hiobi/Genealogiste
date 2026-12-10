@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Callable
 
@@ -84,6 +85,9 @@ class GrampsClient:
         self._exp = 0.0
         self._emis = float("-inf")  # instant du dernier appel à /token/ ou /token/refresh/
         self.tree_id = ""  # arbre du compte (revendication « tree » du jeton Gramps Web)
+        # Connexion et renouvellement sérialisés : la voie de collecte peut rafraîchir l'instantané pendant une
+        # écriture (#447) ; deux renouvellements simultanés buteraient sur la limite d'une requête par seconde.
+        self._verrou_jeton = threading.RLock()
 
     # ------------------------------------------------------------------ authentification
     def _poster_jeton(self, chemin: str, **kw) -> httpx.Response:
@@ -98,13 +102,14 @@ class GrampsClient:
         return r
 
     def _login(self) -> None:
-        r = self._poster_jeton("/token/", json={"username": self._user, "password": self._password})
-        if r.status_code != 200:
-            raise GrampsError(f"Gramps Web : authentification refusée (HTTP {r.status_code})", r.status_code)
-        data = r.json()
-        self._access, self._refresh = data.get("access_token", ""), data.get("refresh_token", "")
-        self._exp = self._expiration()
-        self.tree_id = jwt_claims(self._access).get("tree") or ""
+        with self._verrou_jeton:
+            r = self._poster_jeton("/token/", json={"username": self._user, "password": self._password})
+            if r.status_code != 200:
+                raise GrampsError(f"Gramps Web : authentification refusée (HTTP {r.status_code})", r.status_code)
+            data = r.json()
+            self._access, self._refresh = data.get("access_token", ""), data.get("refresh_token", "")
+            self._exp = self._expiration()
+            self.tree_id = jwt_claims(self._access).get("tree") or ""
 
     def _expiration(self) -> float:
         """Instant de renouvellement : revendication ``exp`` du jeton d'accès moins une marge, sinon 10 minutes."""
@@ -114,20 +119,22 @@ class GrampsClient:
         return self._horloge() + 600
 
     def _renew(self) -> None:
-        if self._refresh:
-            r = self._poster_jeton("/token/refresh/", headers={"Authorization": f"Bearer {self._refresh}"})
-            if r.status_code == 200:
-                self._access = r.json().get("access_token", "")
-                self._exp = self._expiration()
-                return
-        self._login()
+        with self._verrou_jeton:
+            if self._refresh:
+                r = self._poster_jeton("/token/refresh/", headers={"Authorization": f"Bearer {self._refresh}"})
+                if r.status_code == 200:
+                    self._access = r.json().get("access_token", "")
+                    self._exp = self._expiration()
+                    return
+            self._login()
 
     def _headers(self) -> dict:
-        if not self._access:
-            self._login()
-        elif self._horloge() > self._exp:
-            self._renew()
-        return {"Authorization": f"Bearer {self._access}"}
+        with self._verrou_jeton:
+            if not self._access:
+                self._login()
+            elif self._horloge() > self._exp:
+                self._renew()
+            return {"Authorization": f"Bearer {self._access}"}
 
     def request(self, method: str, path: str, headers: dict | None = None, **kw) -> httpx.Response:
         """Seuls les GET sont repris : 401 une fois, panne réseau/502/503/504 sur trois essais.
@@ -264,8 +271,11 @@ class GrampsClient:
         return db
 
     def refresh(self, db: GrampsDb) -> tuple[GrampsDb, dict]:
-        """Relit seulement ce qui a changé (champ ``change``) ; renvoie la base à jour et le bilan."""
-        out = db.copy()
+        """Relit seulement ce qui a changé (champ ``change``) ; renvoie la base à jour et le bilan.
+
+        La base d'origine n'est pas modifiée ; la base rendue partage avec elle les objets inchangés (copie légère : les
+        objets relus REMPLACENT les anciens, jamais modifiés sur place, #447). Sans changement, c'est la même base."""
+        out = db.copie_legere()
         report: dict[str, dict[str, int]] = {}
         for cls in CLASSES:
             stamps = {o["handle"]: o.get("change", 0) for o in self.list(cls, keys="handle,change")}
@@ -285,14 +295,16 @@ class GrampsClient:
                     else:
                         fresh[h] = o
             gone = local.keys() - fresh.keys()
-            changed = [h for h, o in fresh.items() if local.get(h) != o]
+            # sans relecture complète, seuls les objets relus (check) peuvent différer : les autres sont les mêmes objets
+            candidats = fresh if len(check) > REFETCH_LIMIT else {h: fresh[h] for h in check if h in fresh}
+            changed = [h for h, o in candidats.items() if local.get(h) is not o and local.get(h) != o]
             for h in gone:
                 out.remove(cls, h)
             for h in changed:
                 out.put(fresh[h])
             if changed or gone:
                 report[cls] = {"modifies": len(changed), "supprimes": len(gone)}
-        return out, report
+        return (out if report else db), report
 
     def search(self, texte: str, nombre: int = 20) -> list[dict]:
         r = self._ok(self.request("GET", "/search/", params={"query": texte, "pagesize": nombre, "page": 1}),

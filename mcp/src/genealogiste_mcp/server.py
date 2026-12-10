@@ -131,7 +131,7 @@ class App:
         self.tokens = TokenStore(self.config.proposals_dir)
         self.file = fp.FilePropositions(self.config.proposals_dir / "file")  # file durable (#154)
         import threading
-        self._verrou_gramps = threading.RLock()
+        self._verrou_gramps = threading.RLock()  # remplacé par le verrou du backend Gramps ci-dessous (#447)
         self._executeur_notes = None
         self._notes_futurs: list = []
         self.notes_etats: dict[str, dict] = {}  # jeton -> état de la régénération différée des notes
@@ -159,6 +159,7 @@ class App:
                                          taches=self.config.gramps_taches,
                                          prive_vivants=self.config.gramps_prive_vivants,
                                          registre=self.registre_references)
+            self._verrou_gramps = self.backend.verrou  # un seul verrou pour l'instantané partagé (#447)
 
     def taches_actives(self) -> bool:
         """Tâches de Gramps Web lues et écrites (#263) : backend gramps et GENEALOGISTE_GRAMPS_TACHES=true."""
@@ -418,10 +419,10 @@ class _Observateur:
     def avant(self, outil: str = ""):
         import time
 
-        # Les outils sans verrou (lecture, sans réseau) tournent en parallèle : ne pas vider le relevé d'hôtes
-        # d'un appel sérialisé en cours.
+        # Relevé d'hôtes propre à l'appel (variable de contexte) : les voies de collecte et d'écriture tournent en
+        # parallèle (#447) ; les outils sans verrou (lecture, sans réseau) n'en ont pas besoin.
         if _APP is not None and outil not in mcp.sans_verrou:
-            _APP.http.hotes_contactes.clear()
+            _APP.http.nouveau_releve()
         return time.monotonic()
 
     def apres(self, debut, outil: str, arguments: dict, resultat=None, exception=None) -> None:
@@ -478,6 +479,8 @@ mcp.mesure = _mesure_enquete
 mcp.observateur = _Observateur()
 # Outils de lecture pure (catalogue) : servis sans attendre une écriture en cours (#151).
 mcp.sans_verrou = {nom for nom, (effet, _) in outils.OUTILS.items() if effet == outils.LECTURE}
+# Outils de collecte réseau : verrou distinct, une écriture de l'arbre ne les attend pas (#447).
+mcp.voie_collecte = set(outils.VOIE_COLLECTE)
 
 
 @mcp.tool()
@@ -2025,7 +2028,7 @@ def arbre_statut_transaction(jeton: str) -> dict:
     a = app()
     out: dict = {"jeton": jeton}
     if a.config.backend == "gramps":
-        etapes = [e for e in a.backend.transactions(10_000) if e.get("id") == jeton]
+        etapes = [e for e in [a.backend.transaction(jeton)] if e]
         if etapes:
             dernier = etapes[-1].get("etat", "")
             out["etat"] = {"terminee": "appliquee", "complements_en_echec": "appliquee",

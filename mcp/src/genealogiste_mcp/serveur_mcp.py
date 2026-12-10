@@ -1,6 +1,8 @@
 """Sérialise les outils MCP qui partagent l'application, comme le faisait le SDK 1 — sauf les outils de lecture
-déclarés dans sans_verrou, qui ne doivent pas attendre une écriture longue (#151) — et entretient la connexion
-par un battement de progression pendant les appels longs."""
+déclarés dans sans_verrou, qui ne doivent pas attendre une écriture longue (#151), et les outils de collecte
+déclarés dans voie_collecte, sérialisés entre eux sur un verrou distinct pour qu'une écriture de l'arbre n'attende
+jamais une lecture d'archive dont le temps est surtout réseau (#447) — et entretient la connexion par un battement
+de progression pendant les appels longs."""
 
 import functools
 import inspect
@@ -24,6 +26,11 @@ class ServeurMCP(MCPServer):
         self._appel_outil = anyio.Lock()
         # Outils de lecture pure (aucun état partagé modifié) : exécutés sans attendre le verrou d'appel.
         self.sans_verrou: set[str] = set()
+        # Outils de collecte (réseau, sans écriture de l'arbre) : sérialisés entre eux sur leur propre verrou, en
+        # parallèle des autres outils (#447). Leur état partagé (journal, cache, enquêtes, registre, instantané Gramps)
+        # est protégé par des verrous fins.
+        self.voie_collecte: set[str] = set()
+        self._appel_collecte = anyio.Lock()
         # Battement : notifications de progression (si le client en demande) pendant un appel long, pour qu'il
         # ne l'abandonne pas faute de réponse (cas réel : 1 800 s d'inactivité).
         self.intervalle_battement = 15.0
@@ -85,7 +92,7 @@ class ServeurMCP(MCPServer):
         # backend restent partagés : attendre avant d'envoyer le travail au pool de threads.
         if name in self.sans_verrou:
             return await self._avec_battement(name, arguments, context)
-        async with self._appel_outil:
+        async with self._appel_collecte if name in self.voie_collecte else self._appel_outil:
             return await self._avec_battement(name, arguments, context)
 
     async def _avec_battement(self, name: str, arguments: dict[str, Any],
