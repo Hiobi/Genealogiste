@@ -8,6 +8,7 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable
+from contextvars import ContextVar
 from datetime import UTC, date, datetime
 from email.utils import parsedate_to_datetime
 from typing import Any
@@ -17,6 +18,16 @@ import httpx
 
 from .cache import Cache
 from .reseau import DestinationRefusee, NetworkPolicy
+
+# Hôtes contactés pendant l'appel d'outil en cours (#447) : un relevé par appel (journal d'exploitation), propre à
+# chaque appel même quand plusieurs outils tournent en parallèle (verrous « sources » et général distincts).
+HOTES_APPEL: ContextVar[list[str] | None] = ContextVar("genealogiste_hotes_appel", default=None)
+
+
+def noter_hote(repli: list[str], hote: str) -> None:
+    """Hôte contacté : relevé de l'appel en cours s'il existe, sinon liste de repli du client."""
+    releve = HOTES_APPEL.get()
+    (releve if releve is not None else repli).append(hote)
 
 MAX_REDIRECTS = 5
 IDEMPOTENT = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -352,7 +363,7 @@ class HttpClient:
         if self.offline:
             raise SourceError(f"Mode hors-ligne et pas de cache pour {url}")
         host = urlparse(url).netloc
-        self.hotes_contactes.append(self._hote(host))
+        noter_hote(self.hotes_contactes, self._hote(host))
         self._verifier_coupe_circuit(host)
         memorisable = files is None and (method.upper() in IDEMPOTENT if idempotent is None else idempotent)
         cle_echec = "" if not memorisable else (

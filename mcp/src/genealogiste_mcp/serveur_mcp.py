@@ -1,6 +1,11 @@
 """Sérialise les outils MCP qui partagent l'application, comme le faisait le SDK 1 — sauf les outils de lecture
 déclarés dans sans_verrou, qui ne doivent pas attendre une écriture longue (#151) — et entretient la connexion
-par un battement de progression pendant les appels longs."""
+par un battement de progression pendant les appels longs.
+
+Deux verrous d'appel (#447) : le verrou général (outils d'arbre, propositions, écritures et tout outil non classé)
+et le verrou « sources » des outils réseau de collecte déclarés dans verrou_sources (lecture d'archives, presse,
+contexte…), dont le temps est surtout réseau : ils restent sérialisés entre eux mais n'empêchent plus une écriture
+de l'arbre. Les outils de verrou_exclusif prennent les deux (toujours dans le même ordre : sources, puis général)."""
 
 import functools
 import inspect
@@ -22,8 +27,12 @@ class ServeurMCP(MCPServer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._appel_outil = anyio.Lock()
+        self._appel_sources = anyio.Lock()
         # Outils de lecture pure (aucun état partagé modifié) : exécutés sans attendre le verrou d'appel.
         self.sans_verrou: set[str] = set()
+        # Outils réseau de collecte : verrou « sources » seulement (#447) ; outils qui prennent les deux verrous.
+        self.verrou_sources: set[str] | frozenset[str] = frozenset()
+        self.verrou_exclusif: set[str] | frozenset[str] = frozenset()
         # Battement : notifications de progression (si le client en demande) pendant un appel long, pour qu'il
         # ne l'abandonne pas faute de réponse (cas réel : 1 800 s d'inactivité).
         self.intervalle_battement = 15.0
@@ -85,6 +94,12 @@ class ServeurMCP(MCPServer):
         # backend restent partagés : attendre avant d'envoyer le travail au pool de threads.
         if name in self.sans_verrou:
             return await self._avec_battement(name, arguments, context)
+        if name in self.verrou_sources:
+            async with self._appel_sources:
+                return await self._avec_battement(name, arguments, context)
+        if name in self.verrou_exclusif:
+            async with self._appel_sources, self._appel_outil:
+                return await self._avec_battement(name, arguments, context)
         async with self._appel_outil:
             return await self._avec_battement(name, arguments, context)
 
