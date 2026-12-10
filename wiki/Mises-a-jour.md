@@ -125,6 +125,11 @@ Le détail est dans chaque note de version.
   `archives_naviguer` liste les vues du manifeste ; `archive_image` et `piece_archiver` reprennent les images
   déjà en cache. Mention « AGR Copyright » dans la réponse et la fiche de la pièce : publication soumise à
   redevance. Le client HTTP espace aussi la requête qui suit une redirection (#422) ; reconnecter le serveur MCP.
+- [0.36.1](https://github.com/Hiobi/Genealogiste/releases/tag/v0.36.1) : **écritures Gramps plus rapides** (#447,
+  PR #448). Les outils réseau (archives, Gallica, recherches) ont leur propre verrou et ne bloquent plus
+  `arbre_proposer` ni `arbre_appliquer` ; plus de copie complète de la base à chaque rafraîchissement ;
+  journal des transactions relu de façon incrémentale. Banc (2 100 personnes) : `arbre_appliquer` 3,0 → 0,5 s,
+  `propositions_reprendre` 15,4 → 9,4 s. Reconnecter le serveur MCP.
 - [0.36.0](https://github.com/Hiobi/Genealogiste/releases/tag/v0.36.0) : **presse ancienne, ANOM, sépultures**.
   Gallica : `gallica_fascicules`, `gallica_pagination` (page imprimée à côté de la vue), `gallica_notice` avec
   repli sur l'entrepôt OAI-PMH de la BnF, `lieu` dans `gallica_recherche`, `make capture-gallica` (#430).
