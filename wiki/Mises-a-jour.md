@@ -125,6 +125,10 @@ Le détail est dans chaque note de version.
   `archives_naviguer` liste les vues du manifeste ; `archive_image` et `piece_archiver` reprennent les images
   déjà en cache. Mention « AGR Copyright » dans la réponse et la fiche de la pièce : publication soumise à
   redevance. Le client HTTP espace aussi la requête qui suit une redirection (#422) ; reconnecter le serveur MCP.
+- [0.36.2](https://github.com/Hiobi/Genealogiste/releases/tag/v0.36.2) : **`arbre_proposer` plus rapide** (#447,
+  PR #451). Statuts de preuve et contrôles de cohérence repris pour les personnes inchangées, plus de copies
+  complètes de l'arbre pour comparer. Banc (2 100 personnes) : `arbre_proposer` 7,4 → 4,9 s,
+  `propositions_reprendre` 8,8 → 5,3 s. Reconnecter le serveur MCP.
 - [0.36.1](https://github.com/Hiobi/Genealogiste/releases/tag/v0.36.1) : **écritures Gramps plus rapides** (#447,
   PR #448). Les outils réseau (archives, Gallica, recherches) ont leur propre verrou et ne bloquent plus
   `arbre_proposer` ni `arbre_appliquer` ; plus de copie complète de la base à chaque rafraîchissement ;
