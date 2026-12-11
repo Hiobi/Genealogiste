@@ -53,7 +53,7 @@ import hashlib
 import json
 import re
 import uuid
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field, fields
 
 from .. import marqueurs
 from ..billets import BLOG
@@ -243,10 +243,21 @@ def _attrs(obj: dict) -> list[dict]:
     return obj.get("attribute_list") or []
 
 
+_ATYPES: dict = {}  # type brut (classe, valeur, chaîne) -> nom logique (#447 : des centaines de milliers d'appels)
+
+
 def _atype(a: dict) -> str:
     """Nom logique du type d'un attribut (forme historique Sosa-* ramenée à Genealogiste-* ; libellé d'un type
     standard, « Âge », ramené à ce type, #273)."""
-    return marqueurs.canon(tcanon(a.get("type")))
+    t = a.get("type")
+    k = (t.get("_class"), t.get("value"), t.get("string")) if isinstance(t, dict) else t
+    try:
+        return _ATYPES[k]
+    except KeyError:
+        r = _ATYPES[k] = marqueurs.canon(tcanon(t))
+        return r
+    except TypeError:  # valeur non hachable
+        return marqueurs.canon(tcanon(t))
 
 
 def _attrs_geres(obj: dict, typ: str) -> tuple[list[dict], list[dict]]:
@@ -459,18 +470,21 @@ def _mime(path: str) -> str:
     return mimetypes.guess_type(path)[0] or ""
 
 
+_CIT_CHAMPS = tuple(f.name for f in fields(Citation) if f.name not in ("extra", "tags"))
+
+
 def _cit_key(c: Citation) -> str:
-    """Contenu d'une citation pour la réutiliser ; les étiquettes n'en font pas partie (mises à jour en place)."""
-    d = asdict(c)
-    d.pop("extra", None)
-    d.pop("tags", None)
-    return json.dumps(d, sort_keys=True, ensure_ascii=False)
+    """Contenu d'une citation pour la réutiliser ; les étiquettes n'en font pas partie (mises à jour en place).
+    Champs plats (chaînes, nombres, liste de chaînes) : même JSON qu'``asdict``, sans sa copie récursive (#447)."""
+    return json.dumps({n: getattr(c, n) for n in _CIT_CHAMPS}, sort_keys=True, ensure_ascii=False)
 
 
 def _same_list(base: list, new: list) -> list:
     """Même contenu dans un autre ordre : on garde l'ordre de la base (pas de modification parasite)."""
     if len(base) != len(new):
         return new
+    if base == new:
+        return base
     key = lambda x: json.dumps(x, sort_keys=True, ensure_ascii=False)  # noqa: E731
     return base if sorted(map(key, base)) == sorted(map(key, new)) else new
 
@@ -1137,11 +1151,36 @@ def _liens_evenement(texte: str, tree: Tree, event: Event | None) -> list[tuple]
     return out
 
 
+_FAITS: dict = {}  # dernier calcul de proof_data (#447) : {"strict", "sources", "personnes": {pid: (p, familles, faits)}}
+
+
+def _faits_personnes(tree: Tree, strict: bool) -> dict[str, list[dict]]:
+    """``assess_person`` de chaque personne, réutilisé du calcul précédent pour une personne dont les entrées sont
+    inchangées (#447) : la personne, ses familles (filiations et unions, objets entiers) et les sources de l'arbre,
+    comparées par égalité de contenu. Rien d'autre de l'arbre n'est lu par ``assess_person``."""
+    from ..evidence import assess_person
+
+    prec = _FAITS if _FAITS.get("strict") == strict and _FAITS.get("sources") == tree.sources else {}
+    avant = prec.get("personnes") or {}
+    personnes: dict[str, tuple] = {}
+    out: dict[str, list[dict]] = {}
+    for pid in sorted(tree.personnes):
+        p = tree.personnes[pid]
+        familles = tuple(tree.familles.get(f) for f in (*p.famc, *p.fams))
+        m = avant.get(pid)
+        faits = m[2] if m is not None and m[0] == p and m[1] == familles else assess_person(tree, pid, strict)
+        personnes[pid] = (p, familles, faits)
+        out[pid] = faits
+    _FAITS.clear()
+    _FAITS.update(strict=strict, sources=dict(tree.sources), personnes=personnes)
+    return out
+
+
 def proof_data(tree: Tree, strict: bool = False, liens: bool = False) -> dict:
     """Notes et étiquettes générées (statut de preuve) : {clé : [(type, texte)]}, {uid : statut}. ``liens`` (#279) :
     chaque note devient (type, texte, plages) où les plages ``(début, fin, cible)`` désignent les objets cités par
     le texte (cible en clés Genealogiste, résolue en handles par l'écriture) ; le texte est inchangé."""
-    from ..evidence import LABELS, assess_person
+    from ..evidence import LABELS
     from ..export.geneweb import ICON, _proof_line, proof_summary
 
     notes: dict[tuple[str, str], list[tuple]] = {}
@@ -1151,8 +1190,9 @@ def proof_data(tree: Tree, strict: bool = False, liens: bool = False) -> dict:
     fil_liens: dict[str, list[tuple]] = {}
     evenements = {e.uid: e for o in (*tree.personnes.values(), *tree.familles.values()) for e in o.evenements} \
         if liens else {}
+    tous = _faits_personnes(tree, strict)
     for pid in sorted(tree.personnes):
-        facts = assess_person(tree, pid, strict)
+        facts = tous[pid]
         for f in facts:
             if f.get("uid") and f.get("statut"):
                 if f["uid"] not in status:
@@ -1206,11 +1246,12 @@ class _Writer:
                                 gramps_to_tree(self.base, taches) if base is not None else (Tree(), ReadInfo()))
         # intervenants lus de chaque événement de la base : (propriétaire, uid) -> associations (#273 : références
         # saisies dans l'interface réécrites telles quelles tant qu'elles ne changent pas)
-        self.assos_base = {(o.id, e.uid): [a.to_dict() for a in e.associations]
+        # (#447 : objets du modèle comparés tels quels, égalité des dataclasses, sans copie par to_dict)
+        self.assos_base = {(o.id, e.uid): list(e.associations)
                            for o in [*base_tree.personnes.values(), *base_tree.familles.values()] for e in o.evenements}
         # #315 : modèle lu de chaque personne (personref saisies dans l'interface réécrites telles quelles, événement
         # retenu conservé tant que la personne ne change pas)
-        self.personnes_base = {pid: p.to_dict() for pid, p in base_tree.personnes.items()}
+        self.personnes_base = dict(base_tree.personnes)
         self.sources_base = base_tree.sources  # billets et tâches créés ou modifiés (#261, #263)
         self.reader = _Reader(self.base, taches)  # lecture unitaire (comparaisons « même contenu »)
         self.reader._assos = {}
@@ -1948,7 +1989,7 @@ class _Writer:
             # référence saisie dans l'interface (sans attribut structuré), relue comme cette association, dans un
             # événement aux intervenants inchangés : gardée telle quelle (rôle personnalisé d'origine, #273)
             plain = None
-            if self.assos_base.get((owner, ev.uid)) == [x.to_dict() for x in ev.associations]:
+            if self.assos_base.get((owner, ev.uid)) == ev.associations:
                 plain = next((r for r in base_refs if r.get("ref") == eh and id(r) not in used
                               and not _attr_value(r, A_ASSO)
                               and role_guess(tcanon(r.get("role"))) == (a.role, a.detail)), None)
@@ -1993,7 +2034,7 @@ class _Writer:
             # #315 : événement retenu dans Gramps conservé pour une personne inchangée dont les notes de preuve ne sont
             # pas recalculées (sinon : naissance / décès le mieux prouvé, ou le premier)
             garde = base_obj if base_obj is not None and not self.regen("Person", pid) \
-                and self.personnes_base.get(pid) == p.to_dict() else None
+                and self.personnes_base.get(pid) == p else None
             for cle, typ in (("birth_ref_index", "BIRT"), ("death_ref_index", "DEAT")):
                 obj[cle] = self.ref_index(p, obj["event_ref_list"], typ, garde, cle)
             obj["family_list"] = _same_list(obj.get("family_list") or [],
@@ -2009,8 +2050,8 @@ class _Writer:
             base_prefs = obj.get("person_ref_list") or []
             # #315 : personref saisie dans l'interface (sans attribut structuré), relue comme cette association, chez
             # une personne aux associations inchangées : gardée telle quelle, sans attribut ajouté
-            lues = (self.personnes_base.get(pid) or {}).get("associations")
-            inchangees = base_obj is not None and lues == [a.to_dict() for a in p.associations]
+            lues = pb.associations if (pb := self.personnes_base.get(pid)) is not None else None
+            inchangees = base_obj is not None and lues == p.associations
             lies = {asso_parse(v)[4] for v in base_attr}
             utilisees: set[int] = set()
             for rang, a in enumerate(p.associations, 1):
@@ -2215,8 +2256,8 @@ def touched_keys(before: Tree, after: Tree) -> set[tuple[str, str]]:
     plus les membres des familles modifiées et les familles des personnes modifiées (filiations)."""
     out: set[tuple[str, str]] = set()
 
-    def changed(a, b) -> bool:
-        return a is None or b is None or a.to_dict() != b.to_dict()
+    def changed(a, b) -> bool:  # égalité des dataclasses, champ à champ (#447 : asdict copiait tout l'arbre)
+        return a is None or b is None or a != b
 
     for sid, s in after.sources.items():
         if changed(before.sources.get(sid), s):
