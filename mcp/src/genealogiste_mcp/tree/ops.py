@@ -7,6 +7,7 @@ suivantes de la même proposition peuvent alors désigner l'objet créé par "$x
 from __future__ import annotations
 
 import copy
+import pickle
 import re
 from datetime import date
 from pathlib import PurePosixPath
@@ -1463,13 +1464,22 @@ def _markdown(ctx: Ctx, o: dict) -> dict:
     return walk(o)
 
 
+def copie_arbre(tree: Tree) -> Tree:
+    """Copie profonde de l'arbre. Aller-retour pickle, plusieurs fois plus rapide que ``copy.deepcopy`` sur un
+    arbre de quelques milliers de personnes (#447) ; deepcopy en repli pour un objet non sérialisable."""
+    try:
+        return pickle.loads(pickle.dumps(tree, protocol=pickle.HIGHEST_PROTOCOL))
+    except (pickle.PicklingError, TypeError, AttributeError):
+        return copy.deepcopy(tree)
+
+
 def apply_ops(tree: Tree, ops: list[dict], exiger_source: bool = True, media=None, backend: str = "",
               taches_actives: bool = False, registre=None) -> Ctx:
     """Applique les opérations sur une COPIE de l'arbre ; lève OpError si l'une échoue. media : résolution des
     fichiers d'ajouter_media (Config.media_reference) ; backend : « fichier » ou « gramps » (billets, #261) ;
     taches_actives : GENEALOGISTE_GRAMPS_TACHES (#263) ; registre : registre des références consultées, pour le
     contrôle de la section « Contexte » d'un billet (#291 ; absent : un tel billet est refusé)."""
-    ctx = Ctx(copy.deepcopy(tree), exiger_source, media, backend, taches_actives)
+    ctx = Ctx(copie_arbre(tree), exiger_source, media, backend, taches_actives)
     for i, o in enumerate(ops, 1):
         name = o.get("op")
         if name not in OPS:

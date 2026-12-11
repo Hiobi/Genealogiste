@@ -225,10 +225,35 @@ def lignes_doublons(avant: Tree, apres: Tree) -> list[str]:
     return lignes
 
 
-def check_tree(tree: Tree) -> list[dict]:
-    issues = []
+_CONTROLES: dict[str, tuple] = {}  # dernier check_tree (#447) : pid -> (personne, familles, proches, alertes)
+
+
+def _controles_personnes(tree: Tree) -> list[dict]:
+    """``check_person`` de chaque personne, réutilisé du contrôle précédent pour une personne dont les entrées sont
+    inchangées (#447) : la personne, ses familles et les membres de ces familles, comparés par égalité de contenu.
+    ``check_person`` ne lit rien d'autre de l'arbre. Alertes rendues en copies (jamais partagées entre appels)."""
+    avant = dict(_CONTROLES)
+    nouveau: dict[str, tuple] = {}
+    issues: list[dict] = []
     for pid in sorted(tree.personnes):
-        issues += check_person(tree, pid)
+        p = tree.personnes[pid]
+        familles = tuple(tree.familles.get(f) for f in (*p.famc, *p.fams))
+        proches = tuple(tree.personnes.get(x) for f in familles if f is not None
+                        for x in (f.epoux, f.epouse, *(c.enfant for c in f.enfants)))
+        m = avant.get(pid)
+        if m is not None and m[0] == p and m[1] == familles and m[2] == proches:
+            alertes = m[3]
+        else:
+            alertes = check_person(tree, pid)
+        nouveau[pid] = (p, familles, proches, alertes)
+        issues += [dict(i) for i in alertes]
+    _CONTROLES.clear()
+    _CONTROLES.update(nouveau)
+    return issues
+
+
+def check_tree(tree: Tree) -> list[dict]:
+    issues = _controles_personnes(tree)
     for fid in sorted(tree.familles):
         issues += marqueurs_en_double_famille(tree.familles[fid])
     from .tree.integrite import dangling, duplicate_event_uids, parent_cycles

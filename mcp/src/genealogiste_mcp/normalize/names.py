@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import lru_cache
 
 from .allemand import cle_germanique
 
@@ -85,6 +86,7 @@ GIVEN_VARIANTS = {
 LATIN_SURNAME_ENDINGS = ("ius", "us", "ii", "um", "is", "em", "ae", "am", "i", "o", "a")
 
 
+@lru_cache(maxsize=65536)
 def strip_accents(s: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
 

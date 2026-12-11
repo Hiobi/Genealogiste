@@ -52,17 +52,39 @@ def parent_cycles(tree: Tree) -> list[list[str]]:
     return cycles
 
 
-def iter_citations(obj):
-    """Toutes les citations d'un objet, à toute profondeur (noms, événements, associations, filiations…)."""
-    if isinstance(obj, Citation):
-        yield obj
+_CHAMPS: dict[type, tuple[str, ...] | None] = {}
+
+
+def _champs(cls: type) -> tuple[str, ...] | None:
+    """Champs parcourus d'une classe du modèle (sauf ``extra``), None pour un type qui n'en est pas un (mémorisé)."""
+    try:
+        return _CHAMPS[cls]
+    except KeyError:
+        r = _CHAMPS[cls] = tuple(f.name for f in fields(cls) if f.name != "extra") if is_dataclass(cls) else None
+        return r
+
+
+def _collecter(obj, out: list) -> None:
     if isinstance(obj, list):
         for x in obj:
-            yield from iter_citations(x)
-    elif is_dataclass(obj) and not isinstance(obj, type):
-        for f in fields(obj):
-            if f.name != "extra":
-                yield from iter_citations(getattr(obj, f.name))
+            _collecter(x, out)
+        return
+    noms = _champs(type(obj))
+    if noms is None:
+        return
+    if isinstance(obj, Citation):
+        out.append(obj)
+    for n in noms:
+        _collecter(getattr(obj, n), out)
+
+
+def iter_citations(obj):
+    """Toutes les citations d'un objet, à toute profondeur (noms, événements, associations, filiations…), dans
+    l'ordre du parcours en profondeur. Parcours itératif sans générateurs imbriqués (#447 : appelé sur tout l'arbre
+    à chaque proposition)."""
+    out: list = []
+    _collecter(obj, out)
+    return iter(out)
 
 
 def dangling(tree: Tree) -> list[str]:
