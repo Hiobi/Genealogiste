@@ -40,9 +40,20 @@ class IndexVisages:
                 raise ValueError("Fichier d'index non privé")
         finally:
             os.close(fd)
-        with closing(sqlite3.connect(self._chemin)) as base, base:
-            base.execute("PRAGMA secure_delete=ON")
+        with self._ecriture() as base, base:
             base.execute("CREATE TABLE IF NOT EXISTS vecteurs (zone TEXT PRIMARY KEY, valeur BLOB NOT NULL)")
+
+    def _ecriture(self):
+        """Connexion d'écriture. L'effacement des octets libérés est demandé à chaque fois : le réglage ne vaut que
+        pour la connexion, et un remplacement ou un réagencement de page laisserait sinon une copie du vecteur
+        chiffré dans le fichier quand SQLite n'est pas compilé avec SECURE_DELETE."""
+        base = sqlite3.connect(self._chemin)
+        try:
+            base.execute("PRAGMA secure_delete=ON")
+        except BaseException:
+            base.close()
+            raise
+        return closing(base)
 
     @staticmethod
     def _verifier_zone(zone: str) -> None:
@@ -60,7 +71,7 @@ class IndexVisages:
                         "valeurs": vecteur.valeurs, "metadonnees": (metadonnees or {}).get(zone, {})}
             chiffre = self._chiffrement.encrypt(json.dumps(document, separators=(",", ":")).encode())
             lignes.append((zone, chiffre))
-        with closing(sqlite3.connect(self._chemin)) as base, base:
+        with self._ecriture() as base, base:
             base.executemany("INSERT OR REPLACE INTO vecteurs VALUES (?, ?)", lignes)
 
     def lire(self, zone: str, espace: Espace) -> Vecteur | None:
@@ -124,18 +135,15 @@ class IndexVisages:
 
     def supprimer(self, zone: str) -> bool:
         self._verifier_zone(zone)
-        with closing(sqlite3.connect(self._chemin)) as base, base:
-            base.execute("PRAGMA secure_delete=ON")
+        with self._ecriture() as base, base:
             return bool(base.execute("DELETE FROM vecteurs WHERE zone = ?", (zone,)).rowcount)
 
     def supprimer_lot(self, zones: set[str]) -> int:
         for zone in zones:
             self._verifier_zone(zone)
-        with closing(sqlite3.connect(self._chemin)) as base, base:
-            base.execute("PRAGMA secure_delete=ON")
+        with self._ecriture() as base, base:
             return sum(base.execute("DELETE FROM vecteurs WHERE zone = ?", (zone,)).rowcount for zone in sorted(zones))
 
     def purger(self) -> int:
-        with closing(sqlite3.connect(self._chemin)) as base, base:
-            base.execute("PRAGMA secure_delete=ON")
+        with self._ecriture() as base, base:
             return base.execute("DELETE FROM vecteurs").rowcount

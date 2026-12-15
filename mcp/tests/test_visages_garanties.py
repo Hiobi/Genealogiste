@@ -469,7 +469,24 @@ def chiffres(scene) -> list[bytes]:
         return [valeur for (valeur,) in base.execute("SELECT valeur FROM vecteurs")]
 
 
-def test_purge_par_visage_personne_et_complete(scene, monkeypatch):
+@pytest.fixture(params=["effacement par défaut", "sans effacement par défaut"])
+def sqlite_sans_effacement(request, monkeypatch):
+    """Rejoue le test sur un SQLite compilé sans SECURE_DELETE (Python distribué par uv, intégration continue)."""
+    if request.param == "effacement par défaut":
+        return
+    import sqlite3
+
+    ouvrir = sqlite3.connect
+
+    def connecter(*args, **kwargs):
+        base = ouvrir(*args, **kwargs)
+        base.execute("PRAGMA secure_delete=OFF")
+        return base
+
+    monkeypatch.setattr("genealogiste_mcp.visages_index.sqlite3.connect", connecter)
+
+
+def test_purge_par_visage_personne_et_complete(scene, monkeypatch, sqlite_sans_effacement):
     photo, zones = revue_complete(scene)
     zone_a = zones[0].identifiant
     blocs = chiffres(scene)
