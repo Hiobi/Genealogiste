@@ -101,8 +101,11 @@ def _bare_obje(c: Node) -> str:
 
 def _media_link(tree: Tree, c: Node, medias: list[str]) -> bool:
     """OBJE d'un individu ou d'une famille : pointeur, ou OBJE « en ligne » (5.5.1) converti en enregistrement
-    média. Faux si le nœud n'est ni l'un ni l'autre (conservé alors comme non interprété)."""
+    média. Faux si le nœud n'est ni l'un ni l'autre, ou si le pointeur porte une sous-structure (CROP, TITL) :
+    il est alors conservé tel quel, comme sous une source, pour un aller-retour sans perte de la région."""
     if strip_xref(c.value):
+        if c.children:
+            return False
         medias.append(strip_xref(c.value))
         return True
     fn = c.first("FILE")
@@ -212,10 +215,9 @@ class _Reader:
             quay = ""
         known = {"PAGE", "DATA", "QUAY", "_TYPE", "_INFO", "_PREUVE", "_CONSULT", "_VU", "_ARK", "NOTE", "CONT",
                  "CONC"}
-        medias = [strip_xref(x.value) for x in n.all("OBJE") if x.value.strip().startswith("@")]
-        if medias:
-            known = known | {"OBJE"}
-        extra = [c.to_dict() for c in n.children if c.tag not in known and _not_private(c) and _non_etiquette(c)]
+        medias = [m for x in n.all("OBJE") if (m := _bare_obje(x))]  # un pointeur avec CROP / TITL reste tel quel
+        extra = [c.to_dict() for c in n.children
+                 if c.tag not in known and not _bare_obje(c) and _not_private(c) and _non_etiquette(c)]
         if data:
             others = [c for c in data.children if c.tag != "TEXT"]
             if others:

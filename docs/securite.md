@@ -42,6 +42,17 @@ entrer ni dans le dépôt Git de l'arbre, ni dans une sauvegarde, ni dans le plu
 
 ## Confirmations (hooks)
 
+Le lanceur expérimental local de revue des visages est décrit dans [visages-experimental.md](visages-experimental.md).
+Ce lanceur n'est pas un outil MCP et n'utilise pas les hooks.
+En mode Gramps Web, il demande un accord avant la lecture de la destination affichée et un second sur le diff.
+Le rattachement ne concerne qu'un média déjà enregistré sur le serveur, dont la somme correspond au fichier local.
+Le fichier distant est relu et comparé octet pour octet avant la proposition et avant la transaction. S'il est absent,
+l'original n'est envoyé qu'après un troisième accord explicite (saisie de `ENVOYER`), par un dépôt que le serveur
+refuse si un fichier existe déjà ou si le contenu diffère : aucun remplacement, objet média inchangé. Aucun vecteur
+n'est envoyé. Les notes, tâches et miroir automatiques sont désactivés pour cette transaction. Le journal
+local Gramps conserve les objets et liens modifiés, qui peuvent inclure des noms déjà présents dans l'arbre.
+La transaction est refusée si l'arbre, les décisions, le fichier ou l'identité de la session ont changé.
+
 Chaque outil a une **classe de permission** déclarée une seule fois dans
 `mcp/src/genealogiste_mcp/outils.py`, d'après ce que fait réellement son code (effet maximal). La décision
 du hook Claude **découle de la classe** (table `DECISIONS`) ; aucun outil n'est laissé à la règle par défaut

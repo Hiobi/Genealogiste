@@ -155,6 +155,8 @@ class FakeGrampsWeb:
         self.forced = False
         self.tasks: dict[str, dict] = {}
         self.files: dict[str, bytes] = {}  # fichiers des médias, par handle
+        self.envois_fichiers: list[tuple[str, dict]] = []  # PUT /media/{handle}/file reçus (handle, paramètres)
+        self.lectures_fichiers: list[str] = []  # GET /media/{handle}/file reçus
         self.vivants: dict[str, bool] = {}  # /api/living/<handle> (#264) : réponse imposée par handle
         self.vivants_100: dict[str, bool] = {}  # réponse avec max_age_probably_alive=100
         self.living_requetes: list[tuple[str, dict]] = []
@@ -183,6 +185,8 @@ class FakeGrampsWeb:
         r.post(url__regex=re.escape(api) + r"/people/(?P<phoenix>[^/?]+)/merge/(?P<titanic>[^/?]+)/?$").mock(
             side_effect=self._fusion_personnes)
         r.put(url__regex=re.escape(api) + r"/media/(?P<handle>[^/?]+)/file(\?.*)?$").mock(side_effect=self._file)
+        r.get(url__regex=re.escape(api) + r"/media/(?P<handle>[^/?]+)/file(\?.*)?$").mock(
+            side_effect=self._lire_fichier)
         r.get(api + "/search/").mock(side_effect=self._search)
         r.get(api + "/users/").mock(side_effect=self._users)
         r.get(url__regex=re.escape(api) + r"/living/(?P<handle>[^/?]+)(\?.*)?$").mock(side_effect=self._living)
@@ -491,12 +495,33 @@ class FakeGrampsWeb:
             if etag != obj.get("checksum"):
                 return httpx.Response(412, json={"error": {"code": 412, "message": "ETag mismatch."}})
         md5 = hashlib.md5(req.content).hexdigest()
+        self.envois_fichiers.append((handle, dict(req.url.params)))
+        if req.url.params.get("uploadmissing") in ("1", "true"):  # relevé sur l'API 3.25.1 : objet inchangé
+            if md5 != obj.get("checksum"):
+                return httpx.Response(409, json={"error": {"code": 409, "message": "wrong checksum"}})
+            if handle in self.files:
+                return httpx.Response(409, json={"error": {"code": 409, "message": "same checksum"}})
+            if obj.get("path", "").startswith(("/", "..")):
+                return httpx.Response(403, json={"error": {"code": 403, "message": "File access not allowed"}})
+            self.files[handle] = req.content
+            return httpx.Response(200, text="")
         if md5 == obj.get("checksum"):
             return httpx.Response(409, json={"error": {"code": 409, "message": "same checksum"}})
         mime = req.headers.get("Content-Type", "")
         self.files[handle] = req.content
         obj.update(checksum=md5, path=f"{md5}.{mime.split('/')[-1]}", mime=mime, change=self.tick())
         return httpx.Response(200, json=[])
+
+    def _lire_fichier(self, req, handle):
+        """GET /media/{handle}/file : 404 sans corps de fichier si l'objet ou le fichier manque, ETag = somme."""
+        import hashlib
+        if (r := self._auth(req)) is not None:
+            return r
+        self.lectures_fichiers.append(handle)
+        if handle not in self.objects["Media"] or handle not in self.files:
+            return httpx.Response(404, json={"code": 404, "status": "Not Found"})
+        contenu = self.files[handle]
+        return httpx.Response(200, content=contenu, headers={"ETag": hashlib.md5(contenu).hexdigest()})
 
     def _task(self, req, tid):
         return httpx.Response(200, json=self.tasks[tid])

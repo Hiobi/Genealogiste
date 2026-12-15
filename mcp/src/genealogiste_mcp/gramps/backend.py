@@ -29,6 +29,7 @@ import hashlib
 import json
 import threading
 import time
+from contextlib import ExitStack
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -44,12 +45,14 @@ from ..tree.proposals import (
     TTL_SECONDS,
     ProposalError,
     TokenStore,
+    _verrou_registre_visage,
     exiger_type,
     new_alerts,
     prepare,
     targets,
     tree_diff,
     validated,
+    verifier_garde_visage,
 )
 from ..tree.store import TreeStore
 from . import reglages as rg
@@ -352,9 +355,18 @@ class GrampsBackend:
                 "ou false (aucune note générée).")
 
     def propose(self, operations: list[dict], titre: str, justification: str,
-                sources: list[str] | None = None, all_notes: bool = False, structure: bool = False) -> dict:
+                sources: list[str] | None = None, all_notes: bool = False, structure: bool = False,
+                *, garde_visage: dict | None = None) -> dict:
+        if garde_visage:
+            with self.verrou, self.client.arbre_verrouille(garde_visage["arbre_gramps"]):
+                return self._proposer(operations, titre, justification, sources, all_notes, structure, garde_visage)
+        return self._proposer(operations, titre, justification, sources, all_notes, structure, None)
+
+    def _proposer(self, operations: list[dict], titre: str, justification: str,
+                  sources: list[str] | None, all_notes: bool, structure: bool, garde_visage: dict | None) -> dict:
         exiger_ecriture(self.client)  # avant la lecture de l'arbre et le calcul du diff
         db, tree, info = self.etat(fresh=True)
+        etat_original = self._verifier_contexte_visage(garde_visage, db, tree) if garde_visage else ""
         ctx, token, message = prepare(tree, operations, titre, justification, sources, self.exiger_source,
                                       self.media, self.name, self.taches, self.registre)
         only = touched_keys(tree, ctx.tree) if self.notes_auto == "modifies" and not all_notes else None
@@ -369,6 +381,8 @@ class GrampsBackend:
         items = diff(db, new, info=info if not self.taches else None)  # diff lit la base sans les tâches
         if not items:
             raise ProposalError("La proposition ne modifie rien.")
+        if garde_visage:
+            self._verifier_effets_visage(garde_visage, db, items)
         preview = self._preview(items, db)
         if protection and protection["lignes"]:
             preview["prive_vivants"] = protection["lignes"]
@@ -385,6 +399,9 @@ class GrampsBackend:
             warnings.append(w)
         record = {"jeton": token, "type": "transaction", "items": items, "message": message,
                   "operations": operations, "resume": ctx.summary, "references": ctx.refs}
+        if garde_visage:
+            record["garde_visage"] = garde_visage
+            preview["original"] = etat_original
         if protection and protection["enregistrement"]:
             record["protection"] = protection["enregistrement"]
         self.tokens.create(record)
@@ -399,6 +416,117 @@ class GrampsBackend:
         if protection:
             out["prive_vivants"] = protection["bilan"]
         return out
+
+    def _verifier_contexte_visage(self, garde: dict, db: GrampsDb, tree: Tree) -> str:
+        """Refuse les effets automatiques et tout changement d'arbre ou de fichier.
+
+        Renvoie l'état de l'original sur le serveur : « present » (relu, identique) ou « absent » (envoi
+        explicitement autorisé dans la garde)."""
+        if (self.mirror is not None or self.notes_auto != "false" or self.notes_liens or self.taches
+                or self.prive_vivants != "off"):
+            raise ProposalError("Rattachement refusé : notes, tâches, protection ou miroir automatiques actifs.")
+        if (self.client.base != garde.get("destination") or self.client._user != garde.get("compte")
+                or not self.client.tree_id or self.client.tree_id != garde.get("arbre_gramps")):
+            raise ProposalError("Destination ou arbre Gramps Web modifié.")
+        if hashlib.sha256(write_gedcom(tree).encode()).hexdigest() != garde.get("arbre_sha256"):
+            raise ProposalError("L'arbre Gramps Web a changé depuis la revue.")
+        try:
+            verifier_garde_visage(garde)
+        except (OSError, KeyError, TypeError, ValueError) as exc:
+            raise ProposalError("La photographie ou les décisions ont changé depuis la revue.") from exc
+        medias = [m for m in db.all("Media").values() if m.get("gramps_id") == garde.get("media")]
+        if len(medias) != 1 or medias[0].get("private"):
+            raise ProposalError("Le média Gramps Web doit exister et être non privé.")
+        try:
+            chemin = _local_media(_attr_value(medias[0], A_FICHIER) or medias[0].get("path") or "",
+                                  self.data_dir, self.media_dir)
+            if chemin != Path(garde["photo"]):
+                raise ValueError("référence du média différente")
+        except (OSError, ValueError) as exc:
+            raise ProposalError("La référence du média Gramps Web diffère de la photographie revue.") from exc
+        todo, absents = media_pending(db, self.data_dir, {medias[0]["handle"]}, self.media_dir)
+        if absents or (todo and (len(todo) != 1 or Path(todo[0]["chemin"]) != Path(garde["photo"]))):
+            raise ProposalError("Le fichier local Gramps Web n'est pas disponible ou ne correspond pas.")
+        if todo:
+            raise ProposalError(
+                "Le média n'a aucune somme enregistrée dans Gramps Web : l'envoyer d'abord avec gramps_envoyer_medias."
+                if not todo[0]["checksum"] else
+                "La somme enregistrée dans Gramps Web diffère de la photographie revue : remplacement refusé.")
+        etat = self.etat_original(medias[0]["handle"], Path(garde["photo"]), garde["photo_sha256"])
+        if etat == "absent" and garde.get("envoi_original") is not True:
+            raise ProposalError("Le fichier original est absent du serveur Gramps Web : son envoi exige un accord "
+                                "explicite distinct.")
+        return etat
+
+    def etat_original(self, handle: str, chemin: Path, sha256: str) -> str:
+        """Compare le fichier du serveur à la photographie locale : « present » s'il est relu identique octet
+        pour octet, « absent » si l'objet existe avec la bonne somme mais sans fichier. Lecture seule."""
+        try:
+            local = chemin.read_bytes()
+        except OSError as exc:
+            raise ProposalError("Photographie locale illisible.") from exc
+        if hashlib.sha256(local).hexdigest() != sha256:
+            raise ProposalError("La photographie a changé depuis la revue.")
+        try:
+            objet = self.client.get("Media", handle)
+            if objet is None or objet.get("checksum") != hashlib.md5(local).hexdigest():
+                raise ProposalError("Le média a été modifié ou supprimé dans Gramps Web.")
+            distant = self.client.empreinte_fichier_media(handle, len(local))
+        except GrampsError as exc:
+            raise ProposalError(f"Présence du fichier sur le serveur Gramps Web non vérifiable : {exc}") from exc
+        if distant is None:
+            return "absent"
+        if distant["octets"] != len(local) or distant["sha256"] != sha256:
+            raise ProposalError("Le fichier présent sur le serveur Gramps Web diffère de la photographie revue.")
+        return "present"
+
+    def _envoyer_original_visage(self, garde: dict, db: GrampsDb) -> dict:
+        """Dépose l'original absent, sans remplacement possible, puis le relit pour confirmer l'identité."""
+        media = next(m for m in db.all("Media").values() if m.get("gramps_id") == garde["media"])
+        chemin = Path(garde["photo"])
+        try:
+            contenu = chemin.read_bytes()
+        except OSError as exc:
+            raise ProposalError("Photographie locale illisible ; aucun envoi.") from exc
+        if hashlib.sha256(contenu).hexdigest() != garde["photo_sha256"]:
+            raise ProposalError("La photographie a changé depuis la revue ; aucun envoi.")
+        md5 = hashlib.md5(contenu).hexdigest()
+        trace = {"media": garde["media"], "handle": media["handle"], "md5": md5, "octets": len(contenu)}
+        try:
+            self.client.upload_media_manquant(media["handle"], contenu, media.get("mime") or "", md5)
+        except ConflictError as exc:
+            raise ProposalError(f"{exc} Aucune transaction envoyée.") from exc
+        except GrampsError as exc:
+            raise ProposalError(f"Envoi de l'original non confirmé ({exc}). Aucune transaction envoyée ; la présence "
+                                "du fichier sera revérifiée au prochain essai.") from exc
+        if self.etat_original(media["handle"], chemin, garde["photo_sha256"]) != "present":
+            raise ProposalError("L'original envoyé n'a pas été retrouvé sur le serveur ; aucune transaction envoyée.")
+        return trace
+
+    def _verifier_effets_visage(self, garde: dict, db: GrampsDb, items: list[dict]) -> None:
+        """Accepte uniquement l'ajout d'une référence média aux personnes validées."""
+        medias = [m for m in db.all("Media").values() if m.get("gramps_id") == garde["media"]]
+        if len(medias) != 1:
+            raise ProposalError("Média Gramps Web introuvable.")
+        handle = medias[0]["handle"]
+        personnes = set(garde["personnes"])
+        for item in items:
+            if item.get("_class") != "Person" or item.get("type") != "update":
+                raise ProposalError("Effets annexes Gramps Web non maîtrisés, proposition refusée.")
+            ancien, nouveau = dict(item["old"]), dict(item["new"])
+            if ancien.get("gramps_id") not in personnes or nouveau.get("gramps_id") != ancien.get("gramps_id"):
+                raise ProposalError("Personne inattendue dans la proposition.")
+            anciennes = ancien.pop("media_list", [])
+            nouvelles = nouveau.pop("media_list", [])
+            if ancien != nouveau or any(ref not in nouvelles for ref in anciennes):
+                raise ProposalError("Modification annexe de personne ou de régions de média refusée.")
+            ajouts = list(nouvelles)
+            for ref in anciennes:
+                if ref not in ajouts:
+                    raise ProposalError("Suppression d'une référence média existante refusée.")
+                ajouts.remove(ref)
+            if len(ajouts) != 1 or ajouts[0].get("ref") != handle:
+                raise ProposalError("Références média inattendues dans la proposition.")
 
     # ------------------------------------------------------------------ vivants et privé (#264)
     def _proteger_dans(self, db: GrampsDb, tree: Tree, ctx, new: GrampsDb) -> tuple[GrampsDb, dict | None]:
@@ -939,13 +1067,16 @@ class GrampsBackend:
                     f"Conflit : {_label(it)} a été modifié dans Gramps Web depuis la proposition. "
                     "L'arbre a été rechargé : reformuler la proposition (nouveau diff, nouvel accord).")
 
-    def _write(self, items: list[dict], message: str, undo: bool = False) -> list[dict]:
+    def _write(self, items: list[dict], message: str, undo: bool = False,
+               *, conserver_incertain: bool = False) -> list[dict]:
         try:
             written = self.client.transaction(items, message, undo=undo)
         except ConflictError as exc:
             self.snapshot(fresh=True)
             raise ProposalError(f"{exc} L'arbre a été rechargé.") from exc
         except GrampsError as exc:
+            if conserver_incertain and (exc.status is None or exc.status >= 500):
+                raise
             raise ProposalError(str(exc)) from exc
         with self.verrou:  # base publiée avec l'écriture ; sa lecture (arbre) sera recalculée à la demande
             self._publier(apply_items(self.db, written if written else (
@@ -954,10 +1085,27 @@ class GrampsBackend:
                                          "new": i["old"]} for i in items])))
         return written or items
 
-    def apply(self, token: str) -> dict:
+    def apply(self, token: str, *, accord_local_visage: bool = False) -> dict:
         """Journal d'intention (#49) : « intention » écrite AVANT l'envoi, « envoyee » dès la réponse du serveur,
         puis l'état des étapes complémentaires (médias, miroir Git). Une transaction acceptée par Gramps Web est
         donc toujours retrouvable pour l'annulation, même si la suite échoue ou si le processus s'arrête."""
+        record = self.tokens.peek(token)
+        garde = record.get("garde_visage")
+        if not garde:
+            return self._apply_transaction(token)
+        if accord_local_visage is not True:
+            raise ProposalError("Cette proposition privée doit être approuvée dans le parcours local des visages.")
+        with self.verrou, ExitStack() as pile:
+            try:
+                pile.enter_context(_verrou_registre_visage(garde))
+                pile.enter_context(self.client.arbre_verrouille(garde["arbre_gramps"]))
+                verifier_garde_visage(garde)
+            except (ImportError, OSError, KeyError, TypeError, ValueError) as exc:
+                self.tokens.consume(token)
+                raise ProposalError("La photographie ou les décisions ont changé : reformuler la proposition.") from exc
+            return self._apply_transaction(token)
+
+    def _apply_transaction(self, token: str) -> dict:
         record = self.tokens.peek(token)
         kind = record.get("type")
         if kind in ("reglage", "annulation_reglage"):  # fiche du chercheur, signets (#282) : hors transaction Gramps
@@ -966,6 +1114,15 @@ class GrampsBackend:
         exiger_ecriture(self.client)  # avant de consommer le jeton : un refus de droits ne le brûle pas
         self.recover()
         db = self.snapshot(fresh=True)
+        etat_original = ""
+        if garde := record.get("garde_visage"):
+            tree, _ = gramps_to_tree(db)
+            try:
+                etat_original = self._verifier_contexte_visage(garde, db, tree)
+                self._verifier_effets_visage(garde, db, record["items"])
+            except ProposalError:
+                self.tokens.consume(token)
+                raise
         undo = kind == "annulation"
         try:
             self._check(db, record["items"], side="new" if undo else "old")
@@ -984,21 +1141,40 @@ class GrampsBackend:
             base["resume"] = record["resume"]
         self._log({**base, "etat": "intention", "items": record["items"]})
         self.tokens.consume(token)
+        original: dict | None = None
+        if etat_original == "absent":  # accord d'envoi porté par la garde ; jamais de remplacement (uploadmissing)
+            try:
+                original = self._envoyer_original_visage(garde, db)
+            except BaseException as exc:
+                self._log({"id": token, "etat": "refusee", "erreur": str(exc)[:500],
+                           "original": {"media": garde["media"], "etat": "non confirmé"}})
+                raise
+            self._log({"id": token, "etat": "intention", "original": {**original, "etat": "envoyé"}})
+        suite = " L'original a été envoyé au serveur avant cet échec et y reste, sans nouveau lien." if original else ""
         try:
-            written = self._write(record["items"], message, undo=undo)
+            if record.get("garde_visage"):
+                written = self._write(record["items"], message, undo=undo, conserver_incertain=True)
+            else:
+                written = self._write(record["items"], message, undo=undo)
         except ProposalError as exc:
             self._log({"id": token, "etat": "refusee", "erreur": str(exc)})
+            if suite:
+                raise ProposalError(str(exc) + suite) from exc
             raise
         except BaseException as exc:  # réseau coupé, interruption : issue inconnue, reprise par recover()
             self._log({"id": token, "etat": "indeterminee", "erreur": str(exc)[:500]})
+            if suite:
+                exc.add_note(suite.strip())
             raise
         self._log({"id": token, "etat": "envoyee", "items": written})
         out = {"transaction": token, "objets": summarize(written)}
         out.update({"annule": record["annule"]} if undo else
                    {"resume": record["resume"], "references_creees": record["references"]})
+        if original:
+            out["original_envoye"] = original
         etapes: dict[str, str] = {}
         apres_envoi: dict[str, dict] = {}
-        if not undo:
+        if not undo and not record.get("garde_visage"):
             medias = {i["handle"] for i in written if i["_class"] == "Media" and i["type"] != "delete"}
             if medias:  # fichiers des médias de la proposition acceptée (annoncés dans fichiers_a_envoyer)
                 try:
@@ -1013,6 +1189,11 @@ class GrampsBackend:
                     etapes["medias"] = "ok"
                 except Exception as exc:  # noqa: BLE001
                     etapes["medias"] = f"échec : {exc}"
+        if record.get("garde_visage"):
+            attendus = {(i["_class"], i["handle"]) for i in record["items"]}
+            recus = {(i.get("_class"), i.get("handle")) for i in written}
+            if recus != attendus:
+                etapes["effets_serveur"] = "objets supplémentaires ou manquants dans la réponse"
         try:
             commit = self.mirror.sync(self.load(fresh=False), message) if self.mirror else ""
             out["miroir_git"] = commit or None
@@ -1025,8 +1206,10 @@ class GrampsBackend:
                    **({"medias_apres_envoi": apres_envoi} if apres_envoi else {})})
         if echecs:
             out["avertissement"] = ("Transaction enregistrée dans Gramps Web et journalisée (annulable), mais "
-                                    f"étapes complémentaires en échec : {echecs}. Relancer : "
-                                    "gramps_envoyer_medias / gramps_synchroniser.")
+                                    f"étapes complémentaires en échec : {echecs}. " + (
+                                        "Vérifier le média et la transaction avant toute nouvelle action."
+                                        if record.get("garde_visage") else
+                                        "Relancer : gramps_envoyer_medias / gramps_synchroniser."))
         return out
 
     def recover(self) -> list[dict]:

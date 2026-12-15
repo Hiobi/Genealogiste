@@ -15,8 +15,17 @@ dependencies = [
     "pytesseract>=0.3.10",
 ]
 
+[project.optional-dependencies]
+visages = ["cryptography>=42", "opencv-python-headless>=4.8", "numpy>=1.26"]
+visages-dlib = ["cryptography>=42", "dlib>=19.24,<21", "numpy>=1.26"]
+
 [project.scripts]
 genealogiste-mcp = "genealogiste_mcp.server:main"
+genealogiste-visages = "genealogiste_mcp.visages_cli:main"
+genealogiste-visages-purger = "genealogiste_mcp.visages_cli:purger_main"
+genealogiste-visages-revoquer = "genealogiste_mcp.visages_cli:revoquer_main"
+genealogiste-visages-evaluer = "genealogiste_mcp.visages_evaluation_cli:main"
+genealogiste-visages-banc = "genealogiste_mcp.visages_banc:main"
 
 [dependency-groups]
 dev = [
