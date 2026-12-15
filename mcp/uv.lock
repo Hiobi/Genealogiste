@@ -400,7 +400,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/25/1e/17570a07f9db19014
 
 [[package]]
 name = "genealogiste-mcp"
-version = "0.36.2"
+version = "0.37.0"
 source = { editable = "." }
 dependencies = [
     { name = "anyio" },

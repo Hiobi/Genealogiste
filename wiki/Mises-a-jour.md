@@ -125,6 +125,12 @@ Le détail est dans chaque note de version.
   `archives_naviguer` liste les vues du manifeste ; `archive_image` et `piece_archiver` reprennent les images
   déjà en cache. Mention « AGR Copyright » dans la réponse et la fiche de la pièce : publication soumise à
   redevance. Le client HTTP espace aussi la requête qui suit une redirection (#422) ; reconnecter le serveur MCP.
+- [0.37.0](https://github.com/Hiobi/Genealogiste/releases/tag/v0.37.0) : **reconnaissance faciale assistée,
+  expérimentale et locale** (#453, PR #456). Lanceurs en ligne de commande, hors MCP, à installer à part (voir
+  `docs/visages-experimental.md`) : calcul dans un processus sans réseau, registre et index chiffrés, chaque
+  visage revu par vous avant toute proposition de rattachement (fichier ou Gramps Web). Aucune mesure de qualité
+  sur photographies anciennes n'est encore publiée. Correctif GEDCOM : la région d'un média lié (`CROP`, `TITL`)
+  n'est plus perdue à la réécriture. Aucun outil MCP ajouté ; reconnecter le serveur MCP.
 - [0.36.2](https://github.com/Hiobi/Genealogiste/releases/tag/v0.36.2) : **`arbre_proposer` plus rapide** (#447,
   PR #451). Statuts de preuve et contrôles de cohérence repris pour les personnes inchangées, plus de copies
   complètes de l'arbre pour comparer. Banc (2 100 personnes) : `arbre_proposer` 7,4 → 4,9 s,
