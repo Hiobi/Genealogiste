@@ -15,6 +15,7 @@ import re
 import secrets
 import threading
 import time
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 from ..coherence import check_tree, lignes_doublons
@@ -33,6 +34,33 @@ CONSIGNE = "Présenter ce diff à l'utilisateur et n'appeler arbre_appliquer qu'
 
 def _digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+@contextmanager
+def _verrou_registre_visage(garde: dict):
+    """Empêche la révocation d'une décision entre sa vérification et le commit."""
+    import fcntl
+
+    chemin = Path(garde["registre"]).with_suffix(".lock")
+    fd = os.open(chemin, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH)
+        yield
+    finally:
+        os.close(fd)
+
+
+def verifier_garde_visage(garde: dict) -> None:
+    """Recontrôle les fichiers locaux d'une identification déjà revue."""
+    from ..chemins import localiser
+
+    if localiser(garde["racines"], garde["reference_media"]) != Path(garde["photo"]):
+        raise ValueError("référence du média modifiée")
+    for nom in ("photo", "registre"):
+        with open(garde[nom], "rb") as fichier:
+            obtenu = hashlib.file_digest(fichier, "sha256").hexdigest()
+        if obtenu != garde[f"{nom}_sha256"]:
+            raise ValueError("contenu modifié")
 
 
 class ProposalError(RuntimeError):
@@ -143,7 +171,8 @@ class TokenStore:
         self.purger_expirees()
         out = []
         for _, r in self._lire_tous():
-            out.append({"jeton": r["jeton"], "type": r.get("type", "modification"), "resume": r.get("resume", []),
+            resume = ["Proposition privée de rattachement d'une photographie"] if r.get("garde_visage") else r.get("resume", [])
+            out.append({"jeton": r["jeton"], "type": r.get("type", "modification"), "resume": resume,
                         "age_minutes": round((time.time() - r["cree"]) / 60, 1)})
         return out
 
@@ -302,7 +331,7 @@ class Proposals:
                                 "référence est dans Gramps Web : GENEALOGISTE_BACKEND=gramps.")
 
     def propose(self, operations: list[dict], titre: str, justification: str,
-                sources: list[str] | None = None) -> dict:
+                sources: list[str] | None = None, *, garde_visage: dict | None = None) -> dict:
         self._frozen()
         before = self.store.text()  # un seul instantané : diff et empreinte portent sur le même état (#38)
         tree = read_gedcom(before)[0]
@@ -316,9 +345,12 @@ class Proposals:
                 f"format_texte markdown : {len(ctx.tree.styles)} note(s) mise(s) en forme (gras, italique, liens) "
                 "enregistrée(s) en texte brut, sans leur mise en forme : le backend fichier (GEDCOM) ne la conserve "
                 "pas ; seul le backend gramps l'écrit dans Gramps Web.")
-        self.tokens.create({
+        record = {
             "jeton": token, "type": "modification", "empreinte_base": _digest(before), "resultat": after,
-            "message": message, "operations": operations, "resume": ctx.summary, "references": ctx.refs})
+            "message": message, "operations": operations, "resume": ctx.summary, "references": ctx.refs}
+        if garde_visage is not None:
+            record["garde_visage"] = garde_visage
+        self.tokens.create(record)
         return {
             "jeton": token, "expire_dans_minutes": TTL_SECONDS // 60, "resume": ctx.summary,
             "references_creees": ctx.refs, "diff": tree_diff(before, after, cibles=targets(ctx, operations),
@@ -352,7 +384,7 @@ class Proposals:
     def apply(self, token: str) -> dict:
         """Sous verrou : vérification, écriture atomique, commit, puis seulement consommation du jeton (#38, #44).
         Si le commit échoue, l'arbre précédent est restauré et le jeton reste valable (reprise possible)."""
-        with verrou(self.store.dir):
+        with verrou(self.store.dir), ExitStack() as pile:
             record = self.tokens.peek(token)
             exiger_type(record, "modification", "annulation")
             self._frozen()
@@ -360,6 +392,19 @@ class Proposals:
             if _digest(avant) != record["empreinte_base"]:
                 self.tokens.consume(token)
                 raise ProposalError("L'arbre a changé depuis la proposition : la reformuler sur l'état actuel.")
+            if garde := record.get("garde_visage"):
+                from ..visages_git import TreeStoreSansReseau
+
+                if not isinstance(self.store, TreeStoreSansReseau):
+                    raise ProposalError("Rattachement refusé : Git doit s'exécuter dans le processus local isolé.")
+                if self.store.remote:
+                    raise ProposalError("Rattachement local refusé : un envoi Git distant est configuré.")
+                try:
+                    pile.enter_context(_verrou_registre_visage(garde))
+                    verifier_garde_visage(garde)
+                except (ImportError, OSError, KeyError, TypeError, ValueError) as exc:
+                    self.tokens.consume(token)
+                    raise ProposalError("La photographie ou les décisions ont changé : reformuler la proposition.") from exc
             if record.get("type") == "annulation":
                 try:
                     commit = self.store.revert(record["commit"])

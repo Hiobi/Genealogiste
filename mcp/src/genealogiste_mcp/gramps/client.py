@@ -11,9 +11,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import threading
 import time
 from collections.abc import Callable
+from contextlib import contextmanager
 
 import httpx
 
@@ -87,6 +89,7 @@ class GrampsClient:
         self.tree_id = ""  # arbre du compte (revendication « tree » du jeton Gramps Web)
         # Jetons partagés entre fils (lectures parallèles, outils d'arbre) : un seul renouvellement à la fois (#447)
         self._verrou_jeton = threading.RLock()
+        self._arbre_requis = ""
 
     # ------------------------------------------------------------------ authentification
     def _poster_jeton(self, chemin: str, **kw) -> httpx.Response:
@@ -130,6 +133,7 @@ class GrampsClient:
             if r.status_code == 200:
                 self._access = r.json().get("access_token", "")
                 self._exp = self._expiration()
+                self.tree_id = jwt_claims(self._access).get("tree") or ""
                 return
         self._login()
 
@@ -139,7 +143,23 @@ class GrampsClient:
                 self._login()
             elif self._horloge() > self._exp:
                 self._renew()
+            if self._arbre_requis and jwt_claims(self._access).get("tree") != self._arbre_requis:
+                raise GrampsError("L'arbre du compte Gramps Web a changé pendant l'opération.")
             return {"Authorization": f"Bearer {self._access}"}
+
+    @contextmanager
+    def arbre_verrouille(self, identifiant: str):
+        """Épingle l'arbre du jeton pendant une opération, y compris à son renouvellement."""
+        if not identifiant:
+            raise GrampsError("Identifiant d'arbre Gramps Web absent.")
+        with self._verrou_jeton:
+            precedent = self._arbre_requis
+            self._arbre_requis = identifiant
+            try:
+                self._headers()
+                yield
+            finally:
+                self._arbre_requis = precedent
 
     def request(self, method: str, path: str, headers: dict | None = None, **kw) -> httpx.Response:
         """Seuls les GET sont repris : 401 une fois, panne réseau/502/503/504 sur trois essais.
@@ -250,6 +270,59 @@ class GrampsClient:
         if r.status_code == 412:
             raise ConflictError("Conflit : le fichier du média a été modifié dans Gramps Web depuis la lecture.")
         self._ok(self._refus_ecriture(r, f"envoi du fichier du média {handle}"), f"envoi du fichier du média {handle}")
+
+    def empreinte_fichier_media(self, handle: str, limite: int) -> dict | None:
+        """Relit le fichier d'un média (GET /media/{handle}/file) sans le conserver : sommes et taille.
+
+        ``None`` si le serveur répond 404. Lecture abandonnée au-delà de ``limite`` octets. Une redirection ou
+        toute autre réponse est une erreur : la présence n'est alors pas établie."""
+        renouvele = False
+        essai = 1
+        while True:
+            try:
+                with self.client.stream("GET", f"{self.base}/media/{handle}/file", headers=self._headers()) as r:
+                    if r.status_code == 401 and not renouvele:
+                        renouvele = True
+                        self._renew()
+                        continue
+                    if r.status_code in (502, 503, 504) and essai < READ_ATTEMPTS:
+                        self.sleep(2 ** essai)
+                        essai += 1
+                        continue
+                    if r.status_code == 404:
+                        return None
+                    if r.status_code != 200:
+                        raise GrampsError(f"Gramps Web lecture du fichier du média {handle} : HTTP {r.status_code}",
+                                          r.status_code)
+                    md5, sha256, octets = hashlib.md5(), hashlib.sha256(), 0
+                    for bloc in r.iter_bytes():
+                        octets += len(bloc)
+                        if octets > limite:
+                            raise GrampsError(f"Le fichier du média {handle} sur Gramps Web dépasse la taille attendue.")
+                        md5.update(bloc)
+                        sha256.update(bloc)
+                    return {"md5": md5.hexdigest(), "sha256": sha256.hexdigest(), "octets": octets,
+                            "etag": r.headers.get("ETag", "").strip('"')}
+            except httpx.HTTPError as exc:
+                if essai < READ_ATTEMPTS:
+                    self.sleep(2 ** essai)
+                    essai += 1
+                    continue
+                raise GrampsError(f"Gramps Web injoignable ({type(exc).__name__})") from exc
+
+    def upload_media_manquant(self, handle: str, data: bytes, mime: str, checksum: str) -> None:
+        """Dépose le fichier absent d'un média dont la somme est déjà enregistrée (``uploadmissing=1``).
+
+        Le serveur refuse (409) un contenu de somme différente ou un fichier déjà présent, et (412) un objet
+        dont la somme a changé : rien n'est remplacé et l'objet Media n'est pas modifié. Jamais rejoué."""
+        if not checksum or hashlib.md5(data).hexdigest() != checksum:
+            raise GrampsError("Envoi refusé : le contenu ne correspond pas à la somme enregistrée du média.")
+        r = self.request("PUT", f"/media/{handle}/file", params={"uploadmissing": "1"}, content=data,
+                         headers={"Content-Type": mime or "application/octet-stream", "If-Match": f'"{checksum}"'})
+        if r.status_code in (409, 412):
+            raise ConflictError(f"Conflit (HTTP {r.status_code}) : fichier déjà présent ou média modifié dans "
+                                "Gramps Web ; rien n'a été remplacé.")
+        self._ok(r, f"envoi du fichier absent du média {handle}")
 
     def tree(self) -> str:
         """Identifiant de l'arbre Gramps Web du compte (connexion si nécessaire)."""

@@ -38,6 +38,18 @@ test-gramps: ## Tests d'intégration sur un Gramps Web jetable (Docker, données
 	  $(UV) run pytest -m gramps_live tests/test_gramps_live.py; \
 	  status=$$?; $(GW_TEST) down -v; exit $$status
 
+GW_VISAGES_PORT ?= 5057
+
+test-gramps-visages: ## Recette des rattachements de visages sur un Gramps Web jetable et isolé
+	@set -eu; project=genealogiste-visages-$$$$; \
+	  nettoyage() { GRAMPSWEB_TEST_PORT=$(GW_VISAGES_PORT) docker compose -p "$$project" -f docker-compose.test.yml down -v; }; \
+	  trap nettoyage EXIT INT TERM; \
+	  GRAMPSWEB_TEST_PORT=$(GW_VISAGES_PORT) docker compose -p "$$project" -f docker-compose.test.yml up -d --wait; \
+	  GRAMPSWEB_TEST_PORT=$(GW_VISAGES_PORT) docker compose -p "$$project" -f docker-compose.test.yml exec -T grampsweb \
+	    python3 -m gramps_webapi user add sosa-test sosa-test --role 3; \
+	  GENEALOGISTE_TEST_GRAMPS_URL=http://127.0.0.1:$(GW_VISAGES_PORT) \
+	    $(UV) run pytest -m gramps_live tests/test_visages_gramps_live.py
+
 test-gramps-matrice: ## test-gramps sur chaque image de compatibilite-gramps.json (ROLES="plancher plafond" pour filtrer)
 	python3 scripts/matrice_gramps.py web $(ROLES)
 
