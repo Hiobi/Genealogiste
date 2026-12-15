@@ -56,3 +56,23 @@ def test_unknown_tags_preserved():
     text = "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME A /B/\n1 _PERSO valeur\n2 _SOUS x\n0 TRLR\n"
     out = write_gedcom(read_gedcom(text)[0])
     assert "1 _PERSO valeur\n2 _SOUS x" in out
+
+
+def test_region_de_media_conservee_a_tous_les_niveaux():
+    """Un pointeur OBJE portant CROP ou TITL (région d'un visage, #453) survit à l'aller-retour, où qu'il soit."""
+    texte = ("0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Jean /Test/\n1 BIRT\n2 DATE 1 JAN 1900\n"
+             "2 OBJE @O1@\n3 CROP\n4 TOP 10\n2 SOUR @S1@\n3 OBJE @O1@\n4 CROP\n5 TOP 11\n3 OBJE @O2@\n"
+             "1 OBJE @O1@\n2 CROP\n3 TOP 12\n3 LEFT 5\n1 OBJE @O2@\n"
+             "0 @F1@ FAM\n1 HUSB @I1@\n1 OBJE @O1@\n2 TITL groupe\n"
+             "0 @S1@ SOUR\n1 TITL Album\n1 OBJE @O1@\n2 CROP\n3 TOP 13\n"
+             "0 @O1@ OBJE\n1 FILE photo.png\n2 FORM image/png\n0 @O2@ OBJE\n1 FILE autre.png\n2 FORM image/png\n0 TRLR\n")
+    arbre = read_gedcom(texte)[0]
+    # Les liens simples restent des liens du modèle, les pointeurs à région restent tels quels.
+    assert arbre.personnes["I1"].medias == ["O2"] and arbre.familles["F1"].medias == []
+    assert arbre.personnes["I1"].events("BIRT")[0].citations[0].medias == ["O2"]
+    sortie = write_gedcom(arbre)
+    for region in ("1 OBJE @O1@\n2 CROP\n3 TOP 12\n3 LEFT 5\n", "2 OBJE @O1@\n3 CROP\n4 TOP 10\n",
+                   "3 OBJE @O1@\n4 CROP\n5 TOP 11\n", "1 OBJE @O1@\n2 TITL groupe\n", "1 OBJE @O1@\n2 CROP\n3 TOP 13\n"):
+        assert sortie.count(region) == 1, region
+    assert sortie.count("1 OBJE @O2@\n") == 1 and sortie.count("3 OBJE @O2@\n") == 1
+    assert write_gedcom(read_gedcom(sortie)[0]) == sortie
