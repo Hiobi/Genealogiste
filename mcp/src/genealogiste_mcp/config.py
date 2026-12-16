@@ -118,6 +118,14 @@ class Config:
     # licence (base Cassini) ; défaut $XDG_DATA_HOME/genealogiste-referentiels, toujours hors du répertoire de données
     referentiels_dir_conf: Path | None = None
     tesseract: str = ""  # GENEALOGISTE_TESSERACT : binaire Tesseract hors du PATH (ou shim Docker)
+    # Reconnaissance de visages par les outils MCP (expérimental, docs/visages-experimental.md) : moteur et
+    # fichiers de modèles du manifeste, fournis par l'utilisateur ; registre et clé privés pour visages_suggerer.
+    # Le modèle de langage ne choisit jamais ces chemins.
+    visages_moteur: str = "opencv"  # GENEALOGISTE_VISAGES_MOTEUR : opencv, dlib ou arcface
+    visages_detection: Path | None = None  # GENEALOGISTE_VISAGES_DETECTION
+    visages_reconnaissance: Path | None = None  # GENEALOGISTE_VISAGES_RECONNAISSANCE
+    visages_registre: Path | None = None  # GENEALOGISTE_VISAGES_REGISTRE
+    visages_cle: Path | None = None  # GENEALOGISTE_VISAGES_CLE
     hotes_autorises: list[str] = field(default_factory=list)  # exceptions à la politique réseau (hôte[:port])
     cache_max_mo: float = 500.0  # GENEALOGISTE_CACHE_MAX_MO : plafond du cache SQLite (0 = aucun)
     cache_images_max_mo: float = 2000.0  # GENEALOGISTE_CACHE_IMAGES_MAX_MO : plafond de cache-images (0 = aucun)
@@ -539,6 +547,11 @@ def load_config() -> Config:
         cache_pdf_dir_conf=_dir(env("GENEALOGISTE_CACHE_PDF_DIR")),
         referentiels_dir_conf=_dir(env("GENEALOGISTE_REFERENTIELS_DIR")),
         tesseract=str(Path(env("GENEALOGISTE_TESSERACT")).expanduser()) if env("GENEALOGISTE_TESSERACT") else "",
+        visages_moteur=env("GENEALOGISTE_VISAGES_MOTEUR", "").strip().lower() or "opencv",
+        visages_detection=_dir(env("GENEALOGISTE_VISAGES_DETECTION")),
+        visages_reconnaissance=_dir(env("GENEALOGISTE_VISAGES_RECONNAISSANCE")),
+        visages_registre=_dir(env("GENEALOGISTE_VISAGES_REGISTRE")),
+        visages_cle=_dir(env("GENEALOGISTE_VISAGES_CLE")),
     )
     contact, motif = contact_valide(env("GENEALOGISTE_CONTACT"))
     if env("GENEALOGISTE_USER_AGENT"):

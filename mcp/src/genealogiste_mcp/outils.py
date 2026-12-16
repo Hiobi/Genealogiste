@@ -26,7 +26,8 @@ IDENTIFIANTS = "identifiants"  # usage d'identifiants de l'utilisateur
 #   d'archives et, avec enquete=<id>, le budget de l'enquête (#157) ; fixer ou relever ce budget, ou rouvrir une
 #   enquête bloquée, demande l'accord de l'utilisateur (CONDITIONS) ;
 # - proposition : prépare une modification sans l'écrire (diff + jeton, file de propositions) ;
-# - ecriture : arbre, Gramps Web, fichiers de l'utilisateur, suppression, envoi de ses fichiers, identifiants.
+# - ecriture : arbre, Gramps Web, fichiers de l'utilisateur, suppression, envoi de ses fichiers, identifiants,
+#   reconnaissance de visages (résultats biométriques transmis au modèle de langage).
 COLLECTE = "collecte"
 CLASSES = (LECTURE, COLLECTE, PROPOSITION, ECRITURE)
 
@@ -61,6 +62,13 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     "presse_importer": (ECRITURE, ECRITURE),
     "ark_resoudre": (RESEAU, COLLECTE),  # requête HEAD, cache
     "archive_image": (RESEAU, COLLECTE),  # téléchargement dans le cache d'images
+    # reconnaissance de visages à la demande (expérimental) : calcul local sans réseau, rien d'écrit. Classe
+    # « écriture » : la réponse envoie au modèle de langage des données biométriques dérivées (similarités entre
+    # visages, candidats) de personnes qui peuvent être vivantes ; l'accord demandé à chaque appel montre les
+    # photographies à l'utilisateur. Refusés en campagne sans surveillance. Indexation, décisions d'identité et
+    # rattachement restent hors MCP (lanceurs).
+    "visages_comparer": (LECTURE, ECRITURE),
+    "visages_suggerer": (LECTURE, ECRITURE),
     "pdf_markdown": (LECTURE, LECTURE),  # fichier local ; écrit seulement dans le cache cache-pdf
     "piece_archiver": (RESEAU, COLLECTE),  # pièce nouvelle + note : suffixe « (n) », rien d'écrasé
     "wikidata_personne": (RESEAU, COLLECTE),
@@ -237,8 +245,8 @@ RAISONS = {
     LECTURE: "sans écriture",
     COLLECTE: "réseau, cache, journal ou pièce nouvelle archivée, sans écriture dans l’arbre",
     PROPOSITION: "modification préparée sans écriture (diff et jeton à valider)",
-    ECRITURE: "arbre, Gramps Web, fichiers de l’utilisateur, suppression ou identifiants : "
-              "validation explicite requise (vérifiez le diff présenté)",
+    ECRITURE: "arbre, Gramps Web, fichiers de l’utilisateur, suppression, identifiants ou reconnaissance de "
+              "visages : validation explicite requise (vérifiez le diff ou les paramètres présentés)",
 }
 
 

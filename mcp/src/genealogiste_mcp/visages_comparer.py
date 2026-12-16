@@ -3,8 +3,9 @@
 Fait calculer les vecteurs par le processus isolé sans réseau, affiche les similarités brutes dans le
 terminal et s'arrête. Rien n'est écrit : ni vecteur, ni score, ni décision. Aucun seuil n'est appliqué et
 aucun verdict d'identité n'est rendu, puisque aucun moteur n'a été étalonné sur des photographies réelles.
-Les scores ne s'affichent que dans un terminal interactif : redirigés ou lus par un programme, ils
-quitteraient la session locale.
+Ce lanceur n'affiche les scores que dans un terminal interactif : ils restent ainsi sur le poste. L'outil MCP
+``visages_comparer`` (visages_outils) fait le même calcul à la demande d'un assistant, après accord, et lui
+transmet alors les scores.
 """
 
 from __future__ import annotations
@@ -34,23 +35,25 @@ def _terminal() -> bool:
     return sys.stdin.isatty() and sys.stdout.isatty()
 
 
-def analyser(chemins: list[Path], *, moteur: str, detection: Path,
+def calculer(entrees: list[tuple[list[Path], str]], *, moteur: str, detection: Path,
              reconnaissance: Path) -> tuple[list[Visage], list[int], Espace | None]:
-    """Vecteurs en mémoire de chaque visage détecté et signature visuelle de chaque photographie."""
+    """Vecteurs en mémoire de chaque visage détecté et signature visuelle de chaque photographie.
+
+    ``entrees`` : pour chaque photographie, les racines où la chercher et sa référence. Lève ValueError."""
     sha_detection, sha_reconnaissance = MODELES[moteur]
     visages: list[Visage] = []
     signatures: list[int] = []
     espace: Espace | None = None
-    for numero, chemin in enumerate(chemins, 1):
+    for numero, (racines, reference) in enumerate(entrees, 1):
         try:
-            photo = charger_photo([chemin.parent], chemin.name)
+            photo = charger_photo(list(racines), reference)
             reponse = executer({
-                "operation": "analyser", "racines": [str(chemin.parent)], "photo": chemin.name,
+                "operation": "analyser", "racines": list(map(str, racines)), "photo": reference,
                 "detection": str(detection), "sha_detection": sha_detection,
                 "reconnaissance": str(reconnaissance), "sha_reconnaissance": sha_reconnaissance,
                 "moteur": moteur, "masques": [], "cadres": []})
         except (RuntimeError, ValueError, OSError) as erreur:
-            raise SystemExit(f"Photographie n° {numero} : {erreur}") from None
+            raise ValueError(f"Photographie n° {numero} : {erreur}") from None
         try:
             if reponse["empreinte"] != photo.empreinte:
                 raise ValueError
@@ -63,10 +66,20 @@ def analyser(chemins: list[Path], *, moteur: str, detection: Path,
                 cadre = tuple(round(float(region[cle])) for cle in ("x", "y", "largeur", "hauteur"))
                 visages.append(Visage(numero, rang, cadre, Vecteur(espace, tuple(map(float, visage["vecteur"])))))
         except (KeyError, TypeError, ValueError):
-            raise SystemExit(f"Photographie n° {numero} : fichier modifié pendant l'analyse ou réponse invalide "
+            raise ValueError(f"Photographie n° {numero} : fichier modifié pendant l'analyse ou réponse invalide "
                              "du moteur") from None
         signatures.append(signature_visuelle(photo.image))
     return visages, signatures, espace
+
+
+def analyser(chemins: list[Path], *, moteur: str, detection: Path,
+             reconnaissance: Path) -> tuple[list[Visage], list[int], Espace | None]:
+    """Comme ``calculer``, pour des chemins de la ligne de commande ; une erreur arrête le programme."""
+    try:
+        return calculer([([chemin.parent], chemin.name) for chemin in chemins], moteur=moteur,
+                        detection=detection, reconnaissance=reconnaissance)
+    except ValueError as erreur:
+        raise SystemExit(str(erreur)) from None
 
 
 def rapport(chemins: list[Path], visages: list[Visage], signatures: list[int], espace: Espace | None, *,

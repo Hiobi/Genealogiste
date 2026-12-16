@@ -53,7 +53,8 @@ def analyser_media(config: Config, tree: Tree, index: IndexVisages, media: str,
     """Analyse un média explicitement sélectionné avec le backend fichier uniquement.
 
     Les résultats restent dans le processus local. L'appelant doit conduire la
-    revue humaine et ne jamais renvoyer vecteurs ou classements au modèle MCP.
+    revue humaine et ne jamais renvoyer de vecteur au modèle de langage ; seuls les outils de
+    visages_outils lui transmettent des classements, après accord de l'utilisateur.
     ``cadres`` ajoute des régions tracées par le relecteur (visage manqué, cadre corrigé) : elles suivent les
     régions détectées, avec un vecteur du même espace quand le moteur parvient à les aligner.
     """
