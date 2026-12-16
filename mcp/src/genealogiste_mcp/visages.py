@@ -343,24 +343,53 @@ def recouvrement(a: tuple[float, float, float, float], b: tuple[float, float, fl
 RECOUVREMENT_CADRE = 0.3  # en deçà, le visage trouvé n'est pas celui que le relecteur a encadré
 
 
+# YuNet ne voit plus un visage qui dépasse quelques centaines de points : un portrait serré numérisé en haute
+# définition lui échappe. La détection est donc refaite sur des copies réduites à ces grands côtés.
+COTES_DETECTION = (1280, 640, 320)
+RECOUVREMENT_MEME_VISAGE = 0.3
+INCLUSION_MEME_VISAGE = 0.6
+
+
+def cotes_detection(largeur: int, hauteur: int) -> list[int]:
+    """Grands côtés des copies réduites à analyser en plus de la photographie entière."""
+    return [cote for cote in COTES_DETECTION if cote < max(largeur, hauteur)]
+
+
+def fusionner_detections(regions: list[Region]) -> list[Region]:
+    """Garde, pour chaque visage vu à plusieurs échelles, la détection la plus sûre ; ordre de confiance décroissante."""
+    retenues: list[Region] = []
+    for region in sorted(regions, key=lambda r: (-(r.confiance or 0.0), r.y, r.x)):
+        cadre = (region.x, region.y, region.largeur, region.hauteur)
+        for gardee in retenues:
+            autre = (gardee.x, gardee.y, gardee.largeur, gardee.hauteur)
+            commun_l = min(cadre[0] + cadre[2], autre[0] + autre[2]) - max(cadre[0], autre[0])
+            commun_h = min(cadre[1] + cadre[3], autre[1] + autre[3]) - max(cadre[1], autre[1])
+            inclusion = (max(0.0, commun_l) * max(0.0, commun_h)) / min(cadre[2] * cadre[3], autre[2] * autre[3])
+            if recouvrement(cadre, autre) >= RECOUVREMENT_MEME_VISAGE or inclusion >= INCLUSION_MEME_VISAGE:
+                break
+        else:
+            retenues.append(region)
+    return retenues
+
+
 class DetectionYuNet:
     """Détection YuNet commune aux adaptateurs qui alignent le visage sur ses cinq repères.
 
     La classe dérivée fournit `_cv2`, `_np`, `_detecteur` et `extraire_region`."""
 
+    PRETRAITEMENT = "exif-rgb-yunet-echelles"
+
     def _image(self, photo: Photo):
         return self._cv2.cvtColor(self._np.asarray(photo.image), self._cv2.COLOR_RGB2BGR)
 
-    def detecter(self, photo: Photo) -> list[Region]:
-        image = self._image(photo)
-        self._detecteur.setInputSize(photo.image.size)
+    def _detecter_a_l_echelle(self, image, taille: tuple[int, int], facteur: float, largeur: int,
+                              hauteur: int) -> list[Region]:
+        """Détections d'une copie réduite d'un facteur donné, ramenées aux coordonnées de la photographie."""
+        self._detecteur.setInputSize(taille)
         _, visages = self._detecteur.detect(image)
-        if visages is None:
-            return []
         resultat = []
-        largeur, hauteur = photo.image.size
-        for face in visages:
-            x, y, w, h = map(float, face[:4])
+        for face in ([] if visages is None else visages):
+            x, y, w, h = (float(v) / facteur for v in face[:4])
             if not all(math.isfinite(v) for v in (x, y, w, h)) or w <= 0 or h <= 0:
                 raise ValueError("Détection de visage invalide")
             gauche, haut = max(0.0, x), max(0.0, y)
@@ -368,8 +397,19 @@ class DetectionYuNet:
             if droite <= gauche or bas <= haut:
                 continue
             resultat.append(Region(gauche, haut, droite - gauche, bas - haut,
-                                   tuple(map(float, face[4:14])), float(face[14])))
+                                   tuple(float(v) / facteur for v in face[4:14]), float(face[14])))
         return resultat
+
+    def detecter(self, photo: Photo) -> list[Region]:
+        image = self._image(photo)
+        largeur, hauteur = photo.image.size
+        regions = self._detecter_a_l_echelle(image, (largeur, hauteur), 1.0, largeur, hauteur)
+        for cote in cotes_detection(largeur, hauteur):
+            facteur = cote / max(largeur, hauteur)
+            taille = (max(1, round(largeur * facteur)), max(1, round(hauteur * facteur)))
+            reduite = self._cv2.resize(image, taille, interpolation=self._cv2.INTER_AREA)
+            regions += self._detecter_a_l_echelle(reduite, taille, facteur, largeur, hauteur)
+        return fusionner_detections(regions)
 
     def extraire_cadre(self, photo: Photo, cadre: tuple[int, int, int, int]) -> Vecteur | None:
         """L'alignement exige les repères de YuNet : le détecteur est relancé autour du cadre tracé.
@@ -421,7 +461,7 @@ class OpenCVSFace(DetectionYuNet):
         self._detecteur = cv2.FaceDetectorYN.create(str(detection), "", (320, 320), seuil_detection)
         self._reconnaisseur = cv2.FaceRecognizerSF.create(str(reconnaissance), "")
         self._espace = Espace("opencv-sface", cv2.__version__, sha_reconnaissance,
-                              f"exif-rgb-yunet:{sha_detection}", 128)
+                              f"{self.PRETRAITEMENT}:{sha_detection}", 128)
 
     @property
     def espace(self) -> Espace:

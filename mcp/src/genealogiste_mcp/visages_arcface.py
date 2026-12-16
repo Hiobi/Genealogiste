@@ -72,7 +72,7 @@ class OnnxArcFace(DetectionYuNet):
             raise ValueError("Modèle ArcFace de forme inattendue")
         self._entree = entrees[0].name
         self._espace = Espace("onnx-arcface", onnxruntime.__version__, sha_reconnaissance,
-                              f"exif-rgb-yunet-5points-{COTE}:{sha_detection}", 512)
+                              f"{self.PRETRAITEMENT}-5points-{COTE}:{sha_detection}", 512)
 
     @property
     def espace(self) -> Espace:
