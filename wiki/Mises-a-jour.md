@@ -125,6 +125,14 @@ Le détail est dans chaque note de version.
   `archives_naviguer` liste les vues du manifeste ; `archive_image` et `piece_archiver` reprennent les images
   déjà en cache. Mention « AGR Copyright » dans la réponse et la fiche de la pièce : publication soumise à
   redevance. Le client HTTP espace aussi la requête qui suit une redirection (#422) ; reconnecter le serveur MCP.
+- [0.39.0](https://github.com/Hiobi/Genealogiste/releases/tag/v0.39.0) : **visages, reconnaissance à la demande
+  de l'assistant** (PR #465), toujours expérimental. Deux outils MCP : `visages_comparer` (similarités brutes
+  entre les visages de 2 à 12 photographies locales) et `visages_suggerer` (personnes de l'arbre les plus proches
+  parmi les portraits déjà identifiés, backend fichier). Calcul local sans réseau, rien d'enregistré ; les scores,
+  cadres et noms de fichiers sont en revanche transmis au modèle de langage, d'où l'accord demandé à chaque appel
+  et la confirmation des droits. Modèles à fournir par `GENEALOGISTE_VISAGES_*`, bibliothèques du moteur à ajouter
+  à l'environnement du serveur (voir `docs/visages-experimental.md`). Indexation, décisions d'identité et
+  rattachement restent en terminal. Scores non étalonnés. Reconnecter le serveur MCP.
 - [0.38.1](https://github.com/Hiobi/Genealogiste/releases/tag/v0.38.1) : **visages, grands visages détectés**
   (PR #463). Le détecteur ne voyait pas les visages larges de plus de 400 points environ, donc les portraits
   serrés numérisés en haute définition. La détection est refaite sur des copies réduites et les doublons sont
