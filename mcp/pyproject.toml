@@ -18,6 +18,7 @@ dependencies = [
 [project.optional-dependencies]
 visages = ["cryptography>=42", "opencv-python-headless>=4.8", "numpy>=1.26"]
 visages-dlib = ["cryptography>=42", "dlib>=19.24,<21", "numpy>=1.26"]
+visages-arcface = ["cryptography>=42", "opencv-python-headless>=4.8", "numpy>=1.26", "onnxruntime>=1.17"]
 
 [project.scripts]
 genealogiste-mcp = "genealogiste_mcp.server:main"

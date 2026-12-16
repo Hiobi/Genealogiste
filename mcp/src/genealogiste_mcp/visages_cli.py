@@ -12,7 +12,13 @@ from dataclasses import replace
 from pathlib import Path
 
 from .config import Config, load_config
-from .visages import DLIB_REPERES_AUTORISE, DLIB_RESEAU_AUTORISE, SFACE_AUTORISE, YUNET_AUTORISE
+from .visages import (
+    ARCFACE_AUTORISE,
+    DLIB_REPERES_AUTORISE,
+    DLIB_RESEAU_AUTORISE,
+    SFACE_AUTORISE,
+    YUNET_AUTORISE,
+)
 from .visages_index import IndexVisages
 from .visages_interface import confirmer_diff, verifier_environnement_graphique
 from .visages_parcours import analyser_media, revoir_groupes, revoir_zones, zone_du_cadre
@@ -89,9 +95,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Revue locale expérimentale de photographies généalogiques")
     parser.add_argument("--media", required=True, help="identifiant du média dans l'arbre")
     parser.add_argument("--personne", action="append", default=[], help="personne déjà connue sur le média")
-    parser.add_argument("--moteur", choices=("opencv", "dlib"), default="opencv")
+    parser.add_argument("--moteur", choices=("opencv", "dlib", "arcface"), default="opencv")
     parser.add_argument("--yunet", type=Path, help="fichier YuNet du manifeste")
     parser.add_argument("--sface", type=Path, help="fichier SFace du manifeste")
+    parser.add_argument("--arcface", type=Path, help="fichier ArcFace w600k_r50 du manifeste (avec --yunet)")
     parser.add_argument("--dlib-reperes", type=Path, help="fichier dlib des cinq repères")
     parser.add_argument("--dlib-reseau", type=Path, help="fichier dlib ResNet")
     parser.add_argument("--registre", required=True, type=Path, help="répertoire privé existant")
@@ -110,6 +117,9 @@ def main() -> None:
     if arguments.moteur == "opencv":
         detection, reconnaissance = arguments.yunet, arguments.sface
         sha_detection, sha_reconnaissance = YUNET_AUTORISE, SFACE_AUTORISE
+    elif arguments.moteur == "arcface":
+        detection, reconnaissance = arguments.yunet, arguments.arcface
+        sha_detection, sha_reconnaissance = YUNET_AUTORISE, ARCFACE_AUTORISE
     else:
         detection, reconnaissance = arguments.dlib_reperes, arguments.dlib_reseau
         sha_detection, sha_reconnaissance = DLIB_REPERES_AUTORISE, DLIB_RESEAU_AUTORISE

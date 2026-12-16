@@ -22,6 +22,9 @@ YUNET_AUTORISE = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552f
 SFACE_AUTORISE = "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79"
 DLIB_REPERES_AUTORISE = "c4b1e9804792707d3a405c2c16a80a20269e6675021f64a41d30fffafbc41888"
 DLIB_RESEAU_AUTORISE = "55533b28a95800a551ba546ba62fe69625c7e95a7061c338adffead08719da30"
+# InsightFace « buffalo_l », fichier w600k_r50.onnx (ArcFace ResNet-50, WebFace600K) : poids réservés à la
+# recherche non commerciale.
+ARCFACE_AUTORISE = "4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43"
 
 
 @dataclass(frozen=True)
@@ -340,7 +343,59 @@ def recouvrement(a: tuple[float, float, float, float], b: tuple[float, float, fl
 RECOUVREMENT_CADRE = 0.3  # en deçà, le visage trouvé n'est pas celui que le relecteur a encadré
 
 
-class OpenCVSFace:
+class DetectionYuNet:
+    """Détection YuNet commune aux adaptateurs qui alignent le visage sur ses cinq repères.
+
+    La classe dérivée fournit `_cv2`, `_np`, `_detecteur` et `extraire_region`."""
+
+    def _image(self, photo: Photo):
+        return self._cv2.cvtColor(self._np.asarray(photo.image), self._cv2.COLOR_RGB2BGR)
+
+    def detecter(self, photo: Photo) -> list[Region]:
+        image = self._image(photo)
+        self._detecteur.setInputSize(photo.image.size)
+        _, visages = self._detecteur.detect(image)
+        if visages is None:
+            return []
+        resultat = []
+        largeur, hauteur = photo.image.size
+        for face in visages:
+            x, y, w, h = map(float, face[:4])
+            if not all(math.isfinite(v) for v in (x, y, w, h)) or w <= 0 or h <= 0:
+                raise ValueError("Détection de visage invalide")
+            gauche, haut = max(0.0, x), max(0.0, y)
+            droite, bas = min(float(largeur), x + w), min(float(hauteur), y + h)
+            if droite <= gauche or bas <= haut:
+                continue
+            resultat.append(Region(gauche, haut, droite - gauche, bas - haut,
+                                   tuple(map(float, face[4:14])), float(face[14])))
+        return resultat
+
+    def extraire_cadre(self, photo: Photo, cadre: tuple[int, int, int, int]) -> Vecteur | None:
+        """L'alignement exige les repères de YuNet : le détecteur est relancé autour du cadre tracé.
+
+        Le voisinage agrandi (la moitié du cadre de chaque côté) donne au détecteur le contexte qui lui manquait
+        sur la photographie entière. Sans visage recouvrant assez le cadre, aucun vecteur n'est produit.
+        """
+        x, y, largeur, hauteur = verifier_cadre(photo, cadre)
+        gauche, haut = max(0, x - largeur // 2), max(0, y - hauteur // 2)
+        droite = min(photo.image.width, x + largeur + largeur // 2)
+        bas = min(photo.image.height, y + hauteur + hauteur // 2)
+        voisinage = Photo(photo.image.crop((gauche, haut, droite, bas)), photo.empreinte,
+                          photo.dimensions_originales, photo.orientation_exif)
+        meilleure, meilleur = None, RECOUVREMENT_CADRE
+        for region in self.detecter(voisinage):
+            score = recouvrement((region.x + gauche, region.y + haut, region.largeur, region.hauteur), cadre)
+            if score >= meilleur:
+                meilleure, meilleur = region, score
+        if meilleure is None:
+            return None
+        reperes = tuple(v + (gauche if i % 2 == 0 else haut) for i, v in enumerate(meilleure.reperes))
+        return self.extraire_region(photo, Region(meilleure.x + gauche, meilleure.y + haut, meilleure.largeur,
+                                                  meilleure.hauteur, reperes, meilleure.confiance))
+
+
+class OpenCVSFace(DetectionYuNet):
     """Adaptateur optionnel YuNet/SFace, sans téléchargement de modèles.
 
     Seuls les deux fichiers figurant au manifeste sont acceptés. L'autorisation
@@ -371,52 +426,6 @@ class OpenCVSFace:
     @property
     def espace(self) -> Espace:
         return self._espace
-
-    def _image(self, photo: Photo):
-        return self._cv2.cvtColor(self._np.asarray(photo.image), self._cv2.COLOR_RGB2BGR)
-
-    def detecter(self, photo: Photo) -> list[Region]:
-        image = self._image(photo)
-        self._detecteur.setInputSize(photo.image.size)
-        _, visages = self._detecteur.detect(image)
-        if visages is None:
-            return []
-        resultat = []
-        largeur, hauteur = photo.image.size
-        for face in visages:
-            x, y, w, h = map(float, face[:4])
-            if not all(math.isfinite(v) for v in (x, y, w, h)) or w <= 0 or h <= 0:
-                raise ValueError("Détection de visage invalide")
-            gauche, haut = max(0.0, x), max(0.0, y)
-            droite, bas = min(float(largeur), x + w), min(float(hauteur), y + h)
-            if droite <= gauche or bas <= haut:
-                continue
-            resultat.append(Region(gauche, haut, droite - gauche, bas - haut,
-                                   tuple(map(float, face[4:14])), float(face[14])))
-        return resultat
-
-    def extraire_cadre(self, photo: Photo, cadre: tuple[int, int, int, int]) -> Vecteur | None:
-        """SFace s'aligne sur les repères de YuNet : le détecteur est relancé autour du cadre tracé.
-
-        Le voisinage agrandi (la moitié du cadre de chaque côté) donne au détecteur le contexte qui lui manquait
-        sur la photographie entière. Sans visage recouvrant assez le cadre, aucun vecteur n'est produit.
-        """
-        x, y, largeur, hauteur = verifier_cadre(photo, cadre)
-        gauche, haut = max(0, x - largeur // 2), max(0, y - hauteur // 2)
-        droite = min(photo.image.width, x + largeur + largeur // 2)
-        bas = min(photo.image.height, y + hauteur + hauteur // 2)
-        voisinage = Photo(photo.image.crop((gauche, haut, droite, bas)), photo.empreinte,
-                          photo.dimensions_originales, photo.orientation_exif)
-        meilleure, meilleur = None, RECOUVREMENT_CADRE
-        for region in self.detecter(voisinage):
-            score = recouvrement((region.x + gauche, region.y + haut, region.largeur, region.hauteur), cadre)
-            if score >= meilleur:
-                meilleure, meilleur = region, score
-        if meilleure is None:
-            return None
-        reperes = tuple(v + (gauche if i % 2 == 0 else haut) for i, v in enumerate(meilleure.reperes))
-        return self.extraire_region(photo, Region(meilleure.x + gauche, meilleure.y + haut, meilleure.largeur,
-                                                  meilleure.hauteur, reperes, meilleure.confiance))
 
     def extraire_region(self, photo: Photo, region: Region) -> Vecteur:
         largeur, hauteur = photo.image.size
