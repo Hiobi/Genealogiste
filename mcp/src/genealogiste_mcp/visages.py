@@ -232,6 +232,32 @@ def charger_photo(racines: list[Path], chemin: str, *, octets_max: int = 30_000_
     return Photo(corrigee, hashlib.sha256(donnees).hexdigest(), (largeur, hauteur), orientation)
 
 
+SIGNATURE_COTE = 16
+# Écart maximal, sur 256 bits, entre deux signatures tenues pour la même image. Valeur usuelle des empreintes par
+# gradients (10 % des bits), non étalonnée sur des photographies réelles.
+ECART_QUASI_DOUBLON = 26
+
+
+def signature_visuelle(image: Image.Image) -> int:
+    """Signature grossière du contenu d'une image, stable d'un format ou d'une taille de fichier à l'autre.
+
+    Niveaux de gris réduits à 17 × 16 points, un bit par comparaison de deux points voisins. Elle rapproche les
+    copies réenregistrées ou redimensionnées, pas les recadrages ni les retouches marquées ; elle ne décrit aucun
+    visage et ne sert qu'au contrôle des quasi-doublons."""
+    reduite = image.convert("L").resize((SIGNATURE_COTE + 1, SIGNATURE_COTE), Image.Resampling.BOX)
+    points = reduite.tobytes()
+    signature = 0
+    for ligne in range(SIGNATURE_COTE):
+        debut = ligne * (SIGNATURE_COTE + 1)
+        for colonne in range(SIGNATURE_COTE):
+            signature = signature << 1 | (points[debut + colonne] > points[debut + colonne + 1])
+    return signature
+
+
+def quasi_doublon(premiere: int, seconde: int) -> bool:
+    return (premiere ^ seconde).bit_count() <= ECART_QUASI_DOUBLON
+
+
 def masquer_photo(photo: Photo, masques: list[tuple[int, int, int, int]]) -> Photo:
     """Masque les zones choisies sur une copie orientée, sans toucher à l'original."""
     image = photo.image.copy()

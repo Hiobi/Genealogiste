@@ -65,6 +65,8 @@ La répartition en `developpement`, `etalonnage` et `test` est déterministe : e
 
 Le champ `capture` regroupe tout ce qui provient d'un même instant : copies, recadrages, retirages et clichés d'une même séance portent la même valeur. Le lanceur refuse ensuite toute paire au sein d'une même `capture`, toute paire à cheval sur deux lots, toute prise de vue servant à la fois de référence et de requête et tout candidat de galerie issu d'un autre lot.
 
+Le banc contrôle cette annotation avant tout calcul : deux fichiers au contenu identique, ou quasi identique (copie réenregistrée dans un autre format, redimensionnée), annotés dans deux `capture` différentes sont refusés, avec les deux numéros de ligne de la correspondance. Leur donner la même `capture` ou retirer la copie, puis refaire la répartition. Ce contrôle compare une signature grossière de l'image entière (256 bits, écart toléré de 26 bits, valeur non étalonnée) : il ne repère ni les recadrages, ni les retouches marquées, ni deux clichés distincts d'une même séance, qui restent à la charge de l'annotateur. Deux images réellement différentes mais presque uniformes peuvent être rapprochées à tort.
+
 Le fichier `lots.json` contient des pseudonymes de familles : il est privé et sert au banc pour savoir quelles zones comparer. Ajouter ou retirer une famille change la répartition : figer le corpus avant cette étape.
 
 ### 6. Développement et étalonnage
@@ -261,6 +263,7 @@ Toute photographie des lots traités doit y figurer. Les erreurs ne citent que l
 - Un échec du processus isolé sur une photographie (bibliothèque absente, isolation indisponible, délai dépassé, plantage) arrête le banc au lieu d'être compté comme échec du moteur ; aucun point de reprise n'existe, puisque les vecteurs ne sont pas conservés.
 - Le témoin « contexte seul » ne dit rien des paires : seuls ses rangs en galerie sont comparables à ceux d'un moteur. Le tirage des ex æquo fait de lui un plancher proche du hasard quand les dates discriminent peu.
 - La stabilité du regroupement n'essaie que trois ordres d'arrivée.
+- Le contrôle des quasi-doublons ne voit que les copies de l'image entière ; son écart toléré n'a été réglé sur aucune photographie réelle.
 - Le temps de revue et le nombre de corrections humaines demandent une étude avec des utilisateurs et ne sont pas mesurés ici.
 - La précision de détection ignore les photographies sans aucun visage annoté. Le regroupement n'a pas d'intervalle de confiance.
 - L'appariement des témoins non apparentés, l'indépendance réelle des deux lecteurs et l'unicité du test final reposent sur la discipline des opérateurs.

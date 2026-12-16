@@ -89,6 +89,25 @@ La commande `genealogiste-visages-purger` accepte `--registre`, `--cle` et une p
 
 `--expire JOURS` (au moins 1) efface les vecteurs calculés depuis plus longtemps que cette durée, d'après la date de calcul chiffrée avec chaque vecteur. Un vecteur sans date exploitable, notamment calculé avant l'introduction de cette date, est tenu pour expiré : il se recalcule depuis la photographie. Un portrait de référence dont le vecteur a expiré ne sert plus aux comparaisons tant que son cliché n'a pas été analysé de nouveau. Les décisions sont conservées, sauf avec `--avec-decisions`, qui retire les historiques (une zone, une personne) dont toutes les décisions sont plus anciennes que la durée. Un historique part en entier ou reste en entier, car en retirer une partie changerait la décision active. Un historique qui porte une référence de commit ou de transaction n'expire jamais : il est la seule trace locale d'un lien écrit dans l'arbre et de la référence qui permet de l'annuler ; seule une portée explicite (`--visage`, `--personne`, `--photo`, `--fonds`, `--tout`) le retire. Un refus expiré n'est plus opposé au candidat, qui peut être présenté de nouveau. Les exclusions de rapprochement ne sont pas datées et ne sont pas touchées par `--expire`.
 
+### Lancement des commandes
+
+Les lanceurs ne sont pas installés dans le `PATH` : depuis la racine du dépôt, les préfixer par `uv --directory mcp run --extra visages` (ou `--extra visages-dlib`), par exemple `uv --directory mcp run --extra visages genealogiste-visages-comparer …`. Aucun n'est exposé par le serveur MCP ni par une commande du plugin, et aucun ne doit être lancé par un assistant : leurs sorties resteraient dans une conversation transmise à un service distant.
+
+### Comparaison exploratoire de quelques photographies
+
+`genealogiste-visages-comparer` affiche les similarités brutes entre les visages de 2 à 12 photographies locales, pour se faire une idée du comportement d'un moteur avant toute revue :
+
+```sh
+genealogiste-visages-comparer --detection /chemin/yunet.onnx --reconnaissance /chemin/sface.onnx \
+  portrait-1950.jpg portrait-1967.jpg groupe.jpg
+```
+
+La commande demande d'abord de confirmer les droits sur toutes les personnes des clichés, vivants compris. Les vecteurs sont calculés dans le même processus isolé du réseau que la revue, avec les mêmes modèles vérifiés par empreinte (`--moteur dlib` pour dlib). Elle n'emploie ni registre, ni index, ni clé, ne lit pas l'arbre et n'écrit rien : vecteurs et scores disparaissent à la fin de la commande. Elle exige un terminal interactif et refuse toute redirection, pour que les scores ne soient ni conservés dans un fichier ni lus par un autre programme.
+
+Sont affichés : le nombre de visages détectés par photographie, le cadre de chaque visage, puis la similarité cosinus de chaque paire de visages pris sur deux photographies différentes, de la plus forte à la plus faible. `--meme-photo` ajoute les paires internes à un cliché, utiles comme repère de personnes différentes. Deux fichiers qui semblent être des copies d'une même image sont signalés et leurs scores marqués `*`, car ils ne disent rien de la ressemblance de deux prises de vue.
+
+Aucun seuil n'est appliqué et aucun verdict n'est rendu. Les scores ne sont pas étalonnés : ils baissent avec l'écart d'âge, la pose et la qualité du tirage, montent entre apparentés, et quelques paires ne constituent pas une mesure. Cette commande ne remplace ni la revue, ni le protocole d'évaluation, et ses scores ne doivent pas servir à fixer `--seuil`.
+
 ### Révocation et corrections
 
 Pour revenir sur une identification acceptée qui n'a pas encore été rattachée, relancer la revue du cliché et choisir « Rejeter » ou « Indéterminé » : la dernière décision fait foi et l'identification n'alimente plus la galerie de référence. `genealogiste-visages-purger --visage` efface en outre l'historique et le vecteur de la zone. Une proposition dont le diff est refusé est annulée aussitôt, son jeton ne reste pas en attente.
@@ -98,6 +117,8 @@ Un lien déjà écrit dans l'arbre n'est retiré ni par la revue ni par la purge
 Limites connues de la revue : un cadre corrigé sans recalcul, ou que le moteur ne parvient pas à aligner, ne devient pas une référence de comparaison ; les cadres se saisissent en coordonnées, sans tracé à la souris ; le recalcul relance l'analyse de toute la photographie ; accepter une personne sur une seconde zone d'un même cliché est refusé tant que la première n'est pas rejetée ou corrigée ; la purge par fonds compare des contenus et ne retrouve donc pas un cliché dont le fichier a changé depuis l'analyse.
 
 Une similarité n'est pas une probabilité d'identité. Les seuils et marges doivent être déterminés sur un ensemble de calibration distinct du test final. Les exclusions empêchent les regroupements explicitement refusés, mais la qualité du regroupement doit encore être mesurée. Les alertes chronologiques n'écartent pas une personne du classement et une photographie postérieure au décès peut représenter un portrait post mortem.
+
+Les seuils publiés avec les modèles (0,363 en similarité cosinus pour SFace, 0,6 en distance euclidienne pour dlib) ont été établis sur des photographies récentes et ne doivent pas être repris tels quels. Un essai informel sur un fonds familial, hors protocole et sur quelques dizaines de visages (issue #458), les a trouvés inadaptés aux tirages anciens : la plupart des paires d'une même personne à plusieurs années d'écart passaient sous le seuil, et des paires parent-enfant le dépassaient. Un score élevé y signalait une ressemblance (même séance, même famille), pas une identité. Cet essai n'est pas une mesure et ne valide aucune autre valeur.
 
 Aucune mesure n'a été réalisée sur des photographies réelles. Le protocole opératoire, les formats de fichiers et le lanceur `genealogiste-visages-evaluer` (règle de décision pré-enregistrée, répartition par familles, étalonnage, rapport agrégé à verdict « respecte », « ne respecte pas » ou « non concluant ») sont décrits dans [visages-protocole-evaluation.md](visages-protocole-evaluation.md).
 
