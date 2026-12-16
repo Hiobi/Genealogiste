@@ -1,12 +1,13 @@
 name: Recette archives
 
-# Recette de contrat hebdomadaire contre les services d'archives réels (#143) : quelques requêtes par
-# service, débit du plugin respecté, arrêt à toute protection anti-robot (jamais de contournement).
+# Recette de contrat contre les services d'archives réels (#143) : quelques requêtes par service, débit du
+# plugin respecté, arrêt à toute protection anti-robot (jamais de contournement).
+# Lancement à la demande seulement : depuis décembre 2026, la plupart des sites coupent la connexion aux
+# adresses des exécuteurs GitHub, et le résultat obtenu ici ne dit plus rien de ce que voit un utilisateur.
+# La recette de référence se lance depuis un poste ou un serveur (`make test-archives`).
 # En cas d'échec de contrat, ouvre ou complète l'issue « Recette archives en échec ».
 
 on:
-  schedule:
-    - cron: '41 5 * * 2'
   workflow_dispatch:
 
 permissions:
