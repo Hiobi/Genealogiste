@@ -39,7 +39,9 @@ from .visages import (
     charger_photo,
     comparer_galerie,
     contexte_chronologique,
+    quasi_doublon,
     regrouper,
+    signature_visuelle,
     similarite_cosinus,
 )
 from .visages_evaluation import (
@@ -212,9 +214,15 @@ class PhotoVerifiee:
     dimensions: tuple[int, int]
 
 
-def verifier_photos(racine: Path, photos: list[str], fichiers: dict[str, Fichier]) -> dict[str, PhotoVerifiee]:
-    """Décode chaque photographie avant tout calcul : présence, confinement à la racine, intégrité."""
+def verifier_photos(racine: Path, photos: list[str], fichiers: dict[str, Fichier],
+                    captures: dict[str, str]) -> dict[str, PhotoVerifiee]:
+    """Décode chaque photographie avant tout calcul : présence, confinement à la racine, intégrité, copies.
+
+    Deux fichiers au contenu identique ou quasi identique (copie réenregistrée, redimensionnée) doivent porter
+    la même `capture` : sinon leurs paires compteraient comme deux prises de vue distinctes et fausseraient les
+    taux. `captures` donne la prise de vue annotée de chaque photographie."""
     verifiees = {}
+    signatures: list[tuple[int, str, int, str]] = []
     for photo in photos:
         fichier = fichiers.get(photo)
         if fichier is None:
@@ -228,6 +236,14 @@ def verifier_photos(racine: Path, photos: list[str], fichiers: dict[str, Fichier
             raise ErreurEntree(f"correspondance, ligne {fichier.ligne} : empreinte SHA-256 différente de celle "
                                "déclarée")
         verifiees[photo] = PhotoVerifiee(fichier, chargee.empreinte, chargee.image.size)
+        signatures.append((fichier.ligne, chargee.empreinte, signature_visuelle(chargee.image), captures[photo]))
+    signatures.sort()
+    for (ligne_a, empreinte_a, signature_a, capture_a), (ligne_b, empreinte_b, signature_b, capture_b) in (
+            combinations(signatures, 2)):
+        if capture_a != capture_b and (empreinte_a == empreinte_b or quasi_doublon(signature_a, signature_b)):
+            raise ErreurEntree(f"correspondance, lignes {ligne_a} et {ligne_b} : photographies identiques ou quasi "
+                               "identiques annotées dans deux prises de vue différentes ; leur donner la même "
+                               "« capture » ou retirer la copie, puis refaire la répartition")
     return verifiees
 
 
@@ -547,7 +563,8 @@ def _moteur(arguments: argparse.Namespace, config: Config) -> None:
     regle, corpus, plan = _preparer(arguments, config)
     racine = verifier_racine(config, arguments.racine_photos)
     fichiers = charger_correspondance(lire_prive(config, arguments.correspondance, "correspondance"), corpus)
-    verifiees = verifier_photos(racine, plan.photos, fichiers)
+    verifiees = verifier_photos(racine, plan.photos, fichiers,
+                                {photo: corpus.zones[corpus.photos[photo][0]].capture for photo in plan.photos})
     analyse = analyser(corpus, plan, racine, verifiees, moteur=arguments.moteur, detection=arguments.detection,
                        reconnaissance=arguments.reconnaissance, zones=arguments.zones)
     lignes = scores_moteur(corpus, regle, plan, analyse, nom=arguments.nom, moteur=arguments.moteur,

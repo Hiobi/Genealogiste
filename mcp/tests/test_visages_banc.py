@@ -61,6 +61,12 @@ def annotations(*, dates=True):
     return lignes
 
 
+def image_distincte(rang: int) -> Image.Image:
+    """Motif pseudo-aléatoire propre à chaque rang : aucune image du corpus n'est la copie d'une autre."""
+    points = random.Random(f"image:{rang}").randbytes(12 * 9)
+    return Image.frombytes("L", (12, 9), points).resize((120, 90), Image.Resampling.NEAREST).convert("RGB")
+
+
 class FauxExecuter:
     """Remplace `visages_processus.executer` : un visage par zone annotée, vecteur propre à la personne.
 
@@ -110,7 +116,7 @@ class Corpus:
         self.fichiers = {}
         for rang, photo in enumerate(dict.fromkeys(zone["photo"] for zone in self.zones)):
             self.fichiers[photo] = f"albums/{rang:04d}.png"
-            Image.new("RGB", (120, 90), (rang % 251, 40, 90)).save(self.racine / self.fichiers[photo])
+            image_distincte(rang).save(self.racine / self.fichiers[photo])
         self.regle = self.prive / "regle.json"
         self.regle.write_text(json.dumps(regle()))
         self.annotations = ecrire(self.prive / "annotations.jsonl", self.lignes)
@@ -343,6 +349,39 @@ def test_photo_absente_ou_alteree_refusee_avant_tout_calcul(corpus, tmp_path, ca
     sans_fuite(corpus, str(erreur.value) + affiche.out + affiche.err)
     assert corpus.moteurs["opencv"].requetes == []
     assert not (corpus.prive / "scores-opencv.jsonl").exists()
+
+
+@pytest.mark.parametrize("copie", ["identique", "reenregistree"])
+def test_copie_annotee_dans_une_autre_prise_de_vue_refusee(corpus, capsys, copie):
+    """Une copie (même contenu, ou réenregistrée en JPEG) comptée comme une autre prise de vue fausserait les taux."""
+    premiere, seconde = [z for z in corpus.zones if corpus.lot(z) == "test" and z["personne"]][:2]
+    assert premiere["capture"] != seconde["capture"]
+    source = corpus.racine / corpus.fichiers[premiere["photo"]]
+    cible = corpus.racine / corpus.fichiers[seconde["photo"]]
+    if copie == "identique":
+        cible.write_bytes(source.read_bytes())
+    else:
+        cible = cible.with_suffix(".jpg")
+        Image.open(source).resize((240, 180)).save(cible, quality=85)
+        corpus.fichiers[seconde["photo"]] = f"albums/{cible.name}"
+        corpus.ecrire_correspondance()
+    lignes = sorted(list(corpus.fichiers).index(z["photo"]) + 2 for z in (premiere, seconde))
+    with pytest.raises(SystemExit) as erreur:
+        corpus.moteur()
+    assert f"correspondance, lignes {lignes[0]} et {lignes[1]} : photographies identiques ou quasi" in str(erreur.value)
+    affiche = capsys.readouterr()
+    sans_fuite(corpus, str(erreur.value) + affiche.out + affiche.err)
+    assert corpus.moteurs["opencv"].requetes == []
+    assert not (corpus.prive / "scores-opencv.jsonl").exists()
+
+
+def test_copie_dans_la_meme_prise_de_vue_acceptee(corpus):
+    """Copies déclarées dans une même `capture` : le protocole écarte déjà leurs paires, le banc les admet."""
+    (corpus.racine / "albums" / "copie.png").write_bytes((corpus.racine / "albums" / "0000.png").read_bytes())
+    fichiers = {"a": banc.Fichier(2, "albums/0000.png", None), "b": banc.Fichier(3, "albums/copie.png", None)}
+    assert set(banc.verifier_photos(corpus.racine, ["a", "b"], fichiers, {"a": "c1", "b": "c1"})) == {"a", "b"}
+    with pytest.raises(cli.ErreurEntree, match="lignes 2 et 3"):
+        banc.verifier_photos(corpus.racine, ["a", "b"], fichiers, {"a": "c1", "b": "c2"})
 
 
 def test_photo_modifiee_pendant_l_analyse(corpus):
