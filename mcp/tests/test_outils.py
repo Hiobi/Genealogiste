@@ -59,9 +59,11 @@ def test_decision_deduite_de_la_classe():
 
 
 def test_classe_coherente_avec_effet():
-    """Une écriture n'est jamais classée lecture ou proposition ; le réseau n'est jamais « lecture »."""
+    """Une écriture n'est jamais classée lecture ou proposition ; le réseau n'est jamais « lecture ».
+    Un outil sans écriture peut être classé « écriture » pour exiger l'accord (visages : résultats biométriques
+    transmis au modèle de langage), jamais l'inverse."""
     for nom, (effet, classe) in outils.OUTILS.items():
-        attendues = {outils.LECTURE: {outils.LECTURE}, outils.JOURNAL: {outils.LECTURE, outils.COLLECTE},
+        attendues = {outils.LECTURE: {outils.LECTURE, outils.ECRITURE}, outils.JOURNAL: {outils.LECTURE, outils.COLLECTE},
                      outils.RESEAU: {outils.COLLECTE, outils.ECRITURE},
                      outils.PROPOSITION: {outils.PROPOSITION},
                      outils.ECRITURE: {outils.COLLECTE, outils.ECRITURE},

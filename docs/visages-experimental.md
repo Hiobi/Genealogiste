@@ -1,6 +1,6 @@
 # Expérimentation locale sur les visages
 
-Les modules de reconnaissance constituent un socle expérimental, accessible par un lanceur local et non par les outils MCP. La revue affiche une zone et ses candidats, recueille une décision individuelle puis peut préparer un rattachement en mode fichier ou Gramps Web, soumis à un accord distinct. Les limites de sécurité et d'exploitation décrites ci-dessous restent à prendre en compte. Ne pas utiliser ces composants sur des albums personnels avant une évaluation sur corpus autorisé et une vérification des conditions d'accès et de conservation adaptées à l'usage.
+Les modules de reconnaissance constituent un socle expérimental, accessible par des lanceurs locaux. Deux outils MCP, soumis à l'accord de l'utilisateur à chaque appel, permettent en plus à l'assistant de lancer une comparaison ou une suggestion (voir « Reconnaissance à la demande de l'assistant ») ; l'indexation, les décisions d'identité et le rattachement à l'arbre ne passent que par les lanceurs. La revue affiche une zone et ses candidats, recueille une décision individuelle puis peut préparer un rattachement en mode fichier ou Gramps Web, soumis à un accord distinct. Les limites de sécurité et d'exploitation décrites ci-dessous restent à prendre en compte. Ne pas utiliser ces composants sur des albums personnels avant une évaluation sur corpus autorisé et une vérification des conditions d'accès et de conservation adaptées à l'usage.
 
 La fenêtre utilise Tkinter et nécessite un affichage X11 local de confiance. Les adresses d'affichage TCP, notamment les transferts SSH usuels, sont refusées. Le lanceur `genealogiste-visages` relie l'analyse à la revue. Il prend en charge le backend fichier et, après accord explicite sur la destination, un instantané Gramps Web conservé en mémoire. L'analyse des images reste effectuée dans le processus local isolé.
 
@@ -98,7 +98,7 @@ La commande `genealogiste-visages-purger` accepte `--registre`, `--cle` et une p
 
 ### Lancement des commandes
 
-Les lanceurs ne sont pas installés dans le `PATH` : depuis la racine du dépôt, les préfixer par `uv --directory mcp run --extra visages` (ou `--extra visages-dlib`), par exemple `uv --directory mcp run --extra visages genealogiste-visages-comparer …`. Aucun n'est exposé par le serveur MCP ni par une commande du plugin, et aucun ne doit être lancé par un assistant : leurs sorties resteraient dans une conversation transmise à un service distant.
+Les lanceurs ne sont pas installés dans le `PATH` : depuis la racine du dépôt, les préfixer par `uv --directory mcp run --extra visages` (ou `--extra visages-dlib`), par exemple `uv --directory mcp run --extra visages genealogiste-visages-comparer …`. Aucun lanceur n'est exposé par une commande du plugin, et aucun ne doit être lancé par un assistant : leurs sorties resteraient dans une conversation transmise à un service distant, sans l'accord que demandent les deux outils MCP décrits plus bas.
 
 ### Comparaison exploratoire de quelques photographies
 
@@ -114,6 +114,37 @@ La commande demande d'abord de confirmer les droits sur toutes les personnes des
 Sont affichés : le nombre de visages détectés par photographie, le cadre de chaque visage, puis la similarité cosinus de chaque paire de visages pris sur deux photographies différentes, de la plus forte à la plus faible. `--meme-photo` ajoute les paires internes à un cliché, utiles comme repère de personnes différentes. Deux fichiers qui semblent être des copies d'une même image sont signalés et leurs scores marqués `*`, car ils ne disent rien de la ressemblance de deux prises de vue.
 
 Aucun seuil n'est appliqué et aucun verdict n'est rendu. Les scores ne sont pas étalonnés : ils baissent avec l'écart d'âge, la pose et la qualité du tirage, montent entre apparentés, et quelques paires ne constituent pas une mesure. Cette commande ne remplace ni la revue, ni le protocole d'évaluation, et ses scores ne doivent pas servir à fixer `--seuil`.
+
+### Reconnaissance à la demande de l'assistant
+
+Deux outils du serveur MCP laissent l'assistant lancer la reconnaissance quand l'utilisateur la demande dans la conversation :
+
+| Outil | Rôle |
+|---|---|
+| `visages_comparer` | similarités brutes entre les visages de 2 à 12 photographies locales, comme `genealogiste-visages-comparer` |
+| `visages_suggerer` | pour chaque visage d'une photographie, personnes de l'arbre les plus proches parmi les portraits déjà identifiés par le relecteur |
+
+**Ce qui quitte le poste.** La réponse d'un outil MCP est lue par l'assistant, donc transmise au fournisseur du modèle de langage : similarités, cadres des visages, noms des fichiers et, pour la suggestion, identifiants des personnes candidates. Ce sont des données biométriques dérivées. Les vecteurs et les images ne sont jamais renvoyés. C'est la différence avec les lanceurs, dont les scores restent à l'écran. Pour garder les scores sur le poste, utiliser les lanceurs et laisser ces outils non configurés.
+
+**Accord à chaque appel.** Les deux outils sont classés « écriture » dans le catalogue : Claude Code demande l'accord avant chaque exécution et montre les photographies demandées. L'outil exige en plus `droits_confirmes=true`, que l'assistant ne doit passer qu'après avoir demandé à l'utilisateur s'il a les droits sur toutes les personnes photographiées, vivants compris. Ils sont refusés avec `GENEALOGISTE_ECRITURE=interdite` et dans le profil de campagne sans surveillance.
+
+**Ce qui ne change pas.** Le calcul se fait dans le même processus isolé du réseau, avec les mêmes modèles vérifiés par empreinte. Rien n'est écrit : ni vecteur, ni score, ni décision, ni index. Les photographies sont des fichiers des répertoires de médias et de pièces configurés, jamais un chemin extérieur ni une adresse distante. Aucun seuil n'est appliqué et aucun verdict n'est rendu ; chaque réponse rappelle que les scores ne sont pas étalonnés et qu'une identité ne se conclut pas sur un score. Indexer une photographie, enregistrer une décision, rattacher un média à l'arbre, purger et révoquer restent des gestes du relecteur par les lanceurs.
+
+**Suggestion.** `visages_suggerer` lit le registre et l'index constitués par `genealogiste-visages` (backend fichier seulement). La galerie ne contient que les portraits dont l'identité acceptée est toujours en vigueur, hors personnes présumées vivantes ou privées, et dont l'original n'a pas changé ; les refus enregistrés sur la zone examinée sont respectés. Le premier candidat n'est que le moins éloigné de cette galerie : la personne cherchée peut en être absente. La photographie examinée n'est pas indexée.
+
+**Configuration.** L'assistant ne choisit ni le moteur ni les fichiers :
+
+| Variable | Rôle |
+|---|---|
+| `GENEALOGISTE_VISAGES_MOTEUR` | `opencv` (défaut), `dlib` ou `arcface` |
+| `GENEALOGISTE_VISAGES_DETECTION` | fichier de détection ou de repères du manifeste (YuNet, ou repères dlib) |
+| `GENEALOGISTE_VISAGES_RECONNAISSANCE` | fichier de reconnaissance du manifeste (SFace, ArcFace ou ResNet dlib) |
+| `GENEALOGISTE_VISAGES_REGISTRE` | répertoire privé du registre et de l'index, pour `visages_suggerer` |
+| `GENEALOGISTE_VISAGES_CLE` | fichier de la clé du registre, pour `visages_suggerer` |
+
+Sans les deux fichiers de modèles, les outils répondent par une erreur et ne calculent rien. Les bibliothèques du moteur doivent être présentes dans l'environnement du serveur, qui est lancé sans option : les y ajouter une fois par `uv --directory <répertoire du plugin>/mcp sync --locked --inexact --extra visages` (ou `visages-dlib`, `visages-arcface`), puis reconnecter le serveur. Cette étape est à refaire après une mise à jour du plugin, installé dans un nouveau répertoire.
+
+**Limites.** Vérifié de bout en bout avec les fichiers réels YuNet et ArcFace sur un seul portrait du domaine public et ses copies : c'est un contrôle de fonctionnement, pas une mesure de qualité. Rien n'empêche l'assistant de mal interpréter un score malgré les avertissements renvoyés : la conclusion reste celle de l'utilisateur.
 
 ### Révocation et corrections
 

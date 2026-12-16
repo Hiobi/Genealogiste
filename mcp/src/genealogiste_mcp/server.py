@@ -729,6 +729,46 @@ def pdf_markdown(chemin: str, langue: str = "fra", forcer_ocr: bool = False, rec
 
 
 @mcp.tool()
+def visages_comparer(photos: list[str], droits_confirmes: bool = False, meme_photo: bool = False) -> dict:
+    """EXPÉRIMENTAL. Similarités brutes entre les visages de 2 à 12 photographies locales (fichiers des
+    répertoires de médias ou de pièces). Calcul local dans un processus sans réseau ; rien n'est enregistré.
+    Avant l'appel, demander à l'utilisateur s'il a les droits sur toutes les personnes photographiées, vivants
+    compris, et ne passer droits_confirmes=true qu'après sa réponse. La réponse (similarités cosinus, cadres,
+    noms de fichiers ; jamais de vecteur ni d'image) quitte le poste vers le fournisseur du modèle de langage.
+    Scores non étalonnés, aucun seuil validé : ne jamais conclure à une identité ni proposer une écriture dans
+    l'arbre sur un score seul ; présenter les scores comme un indice à recouper. meme_photo=true : comparer aussi
+    les visages d'une même photographie. « copies » : photographies qui semblent être la même image."""
+    from . import visages_outils
+
+    try:
+        return visages_outils.comparer(app().config, photos, droits_confirmes=droits_confirmes,
+                                       meme_photo=meme_photo)
+    except ValueError as e:
+        return {"erreur": str(e)}
+
+
+@mcp.tool()
+def visages_suggerer(photo: str, droits_confirmes: bool = False, limite: int = 5) -> dict:
+    """EXPÉRIMENTAL. Pour chaque visage d'une photographie locale, personnes de l'arbre les plus proches parmi
+    les portraits déjà identifiés par l'utilisateur (galerie du lanceur genealogiste-visages ; vivants et privés
+    exclus). Backend fichier seulement. Calcul local sans réseau ; rien n'est enregistré, ni indexé.
+    Avant l'appel, demander à l'utilisateur s'il a les droits sur toutes les personnes photographiées, vivants
+    compris, et ne passer droits_confirmes=true qu'après sa réponse. La réponse (identifiants de personnes,
+    similarités, cadres ; jamais de vecteur ni d'image) quitte le poste vers le fournisseur du modèle de langage.
+    Scores non étalonnés : le premier candidat n'est que le moins éloigné de la galerie, la personne cherchée peut
+    en être absente. Ne jamais conclure ni écrire dans l'arbre sur ce classement : le présenter à l'utilisateur
+    comme une piste à recouper ; la décision d'identité s'enregistre par le lanceur genealogiste-visages."""
+    from . import visages_outils
+
+    try:
+        config = app().config  # arbre lu seulement avec le backend fichier : aucune requête Gramps Web ici
+        return visages_outils.suggerer(config, app().tree() if config.backend == "fichier" else None, photo,
+                                       droits_confirmes=droits_confirmes, limite=limite)
+    except ValueError as e:
+        return {"erreur": str(e)}
+
+
+@mcp.tool()
 def archives_planche(source: str, de: int, a: int = 0, pas: int = 1, bandeau: str = "", largeur: int = 1200,
                      gris: bool = True, miniatures: bool = False) -> dict:
     """Planche-contact d'un registre (AD59, services Mnesys) : UNE image composite de 4 à 12 vues (numéro de vue incrusté) pour

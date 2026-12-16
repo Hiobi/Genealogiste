@@ -550,10 +550,17 @@ def test_modules_de_calcul_sans_client_reseau():
             fichier.name
 
 
-def test_aucun_outil_mcp_pour_les_visages():
-    assert not [nom for nom in outils.OUTILS if "visage" in nom]
-    assert "visage" not in (RACINE / "hooks/hooks.json").read_text(encoding="utf-8")
-    assert "visage" not in (RACINE / "mcp/src/genealogiste_mcp/server.py").read_text(encoding="utf-8")
-    assert "visage" not in (RACINE / "mcp/src/genealogiste_mcp/outils.py").read_text(encoding="utf-8")
+def test_seuls_outils_mcp_de_visages_comparer_et_suggerer_sur_accord():
+    """Deux outils sans écriture, soumis à l'accord de l'utilisateur à chaque appel et refusés sans surveillance.
+    Indexation, décisions d'identité, rattachement, purge et révocation restent hors MCP."""
+    assert sorted(nom for nom in outils.OUTILS if "visage" in nom) == ["visages_comparer", "visages_suggerer"]
+    for nom in ("visages_comparer", "visages_suggerer"):
+        assert outils.OUTILS[nom][1] == outils.ECRITURE and outils.decision(nom) == outils.ASK
+        assert nom not in outils.CONDITIONS
+        assert outils.PREFIXE_PLUGIN + nom in outils.profil_sans_surveillance()["permissions"]["deny"]
+    serveur = (RACINE / "mcp/src/genealogiste_mcp/server.py").read_text(encoding="utf-8")
+    assert serveur.count("visages_outils.") == 2
+    assert not [mot for mot in ("visages_registre", "visages_index", "visages_parcours", "visages_rattachement",
+                                "visages_gramps", "enregistrer_decision") if mot in serveur]
     scripts = (RACINE / "mcp/pyproject.toml").read_text(encoding="utf-8")
     assert 'genealogiste-visages = "genealogiste_mcp.visages_cli:main"' in scripts
