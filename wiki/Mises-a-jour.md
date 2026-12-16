@@ -125,6 +125,7 @@ Le détail est dans chaque note de version.
   `archives_naviguer` liste les vues du manifeste ; `archive_image` et `piece_archiver` reprennent les images
   déjà en cache. Mention « AGR Copyright » dans la réponse et la fiche de la pièce : publication soumise à
   redevance. Le client HTTP espace aussi la requête qui suit une redirection (#422) ; reconnecter le serveur MCP.
+- [0.40.0](https://github.com/Hiobi/Genealogiste/releases/tag/v0.40.0) : **visages, un dossier ou une liste en un seul accord**. Nouvel outil `visages_comparer_dossier` : un dossier entier (200 images au plus, sous-dossiers en option), réponse bornée aux paires les plus proches et aux plus proches voisins de chaque visage, copies d'une même image écartées, aucun regroupement ni seuil. `visages_suggerer` accepte une liste de 1 à 200 photographies. Scores toujours bruts et non étalonnés ; voir `docs/visages-experimental.md`.
 - [0.39.0](https://github.com/Hiobi/Genealogiste/releases/tag/v0.39.0) : **visages, reconnaissance à la demande
   de l'assistant** (PR #465), toujours expérimental. Deux outils MCP : `visages_comparer` (similarités brutes
   entre les visages de 2 à 12 photographies locales) et `visages_suggerer` (personnes de l'arbre les plus proches
