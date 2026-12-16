@@ -43,9 +43,13 @@ mercredi et sur demande (`Run workflow`). Il n'est pas déclaré requis pour les
 reste en attente sur les PR qu'il ignore. Versions, plage et limites : [Gramps Web](gramps-web.md#compatibilité-des-versions)
 et [Gramps Desktop](gramps.md).
 
-## Recette archives planifiée (#143)
+## Recette archives (#143)
 
-`.github/workflows/recette-archives.yml`, chaque mardi et à la demande. `make test-archives` lance
+À lancer depuis un poste ou un serveur, par `make test-archives` ; le workflow
+`.github/workflows/recette-archives.yml` ne tourne plus qu'à la demande. Sa planification hebdomadaire a été retirée
+en décembre 2026 : depuis les exécuteurs GitHub, la plupart des sites coupaient la connexion (14 services sur 15 en
+échec les 8 et 16 décembre), alors que la même recette passait le même jour depuis un poste pour 14 services. Un
+résultat obtenu sur GitHub ne renseigne donc que sur l'accueil fait à ces adresses. `make test-archives` lance
 `tests/test_archives_live.py` (marqueur `archives_live`, jamais exécuté par `make test`) : pour chaque service
 du référentiel doté d'un champ `recette` (`source` : ARK ou URL de registre de référence, `page`), l'ARK est
 résolu sans requête, une fenêtre de 3 vues est listée et une vue téléchargée en 400 px. Quelques requêtes
@@ -61,8 +65,9 @@ Le résultat de chaque service est inscrit dans `mcp/src/genealogiste_mcp/refere
 (`ECRIRE=0` pour ne rien écrire) et exposé par `archives_service` (champ `recette`). Le workflow ne pousse
 rien : il publie le fichier en artefact ; le mettre à jour dans le dépôt reste un commit relu.
 
-Lancer la même recette depuis le VPS (`make test-archives ECRIRE=0`) distingue « site changé » (`echec`
-partout) de « adresse bloquée » (`protection` depuis le VPS, `ok` ailleurs).
+Comparer deux environnements (poste, VPS, exécuteur GitHub lancé à la demande) avec `make test-archives ECRIRE=0`
+distingue « site changé » (`echec` partout) de « adresse bloquée » (échec ou `protection` d'un seul côté). Une
+connexion coupée sans réponse est comptée `echec`, pas `protection` : seule cette comparaison la qualifie.
 
 ## Recette des services de contexte (#323)
 
