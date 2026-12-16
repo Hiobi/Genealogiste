@@ -125,6 +125,14 @@ Le détail est dans chaque note de version.
   `archives_naviguer` liste les vues du manifeste ; `archive_image` et `piece_archiver` reprennent les images
   déjà en cache. Mention « AGR Copyright » dans la réponse et la fiche de la pièce : publication soumise à
   redevance. Le client HTTP espace aussi la requête qui suit une redirection (#422) ; reconnecter le serveur MCP.
+- [0.38.0](https://github.com/Hiobi/Genealogiste/releases/tag/v0.38.0) : **visages, suites d'un premier essai
+  réel** (#458, PR #459 et #460), toujours expérimental et hors MCP. `genealogiste-visages-comparer` affiche les
+  similarités brutes entre les visages de quelques photographies, sans registre ni rien d'enregistré, dans un
+  terminal interactif seulement. Le banc refuse les copies d'une même image annotées comme deux prises de vue.
+  Troisième moteur, ArcFace sous ONNX Runtime (option `visages-arcface`, poids à fournir, réservés à la recherche
+  non commerciale). Les seuils publiés avec les modèles ne valent pas pour les tirages anciens ; aucune mesure de
+  qualité n'est publiée. La recette des services d'archives ne tourne plus sur GitHub (PR #461). Aucun outil MCP
+  ajouté ; reconnecter le serveur MCP.
 - [0.37.0](https://github.com/Hiobi/Genealogiste/releases/tag/v0.37.0) : **reconnaissance faciale assistée,
   expérimentale et locale** (#453, PR #456). Lanceurs en ligne de commande, hors MCP, à installer à part (voir
   `docs/visages-experimental.md`) : calcul dans un processus sans réseau, registre et index chiffrés, chaque
