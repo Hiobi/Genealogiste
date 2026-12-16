@@ -80,7 +80,7 @@ Le seuil est étalonné par le lanceur sur le **seul lot `etalonnage`** : c'est 
 Produire, pour chaque moteur autorisé et chaque témoin (dlib, contexte seul, variante sur cadres annotés), un fichier de scores couvrant **exactement les mêmes paires, requêtes et photographies** des lots `etalonnage` et `test`. Le lanceur refuse un protocole non constant. Un visage non détecté ou non extrait reste dans le fichier avec `"score": null` ou `"candidats": []` : il compte comme un échec de bout en bout.
 
 ```sh
-# Un moteur (opencv : YuNet et SFace ; dlib : repères et réseau ResNet), modèles fournis localement
+# Un moteur (opencv : YuNet et SFace ; dlib : repères et réseau ResNet ; arcface : YuNet et ArcFace), modèles fournis localement
 uv --directory mcp run genealogiste-visages-banc moteur --moteur opencv \
   --regle /chemin/prive/regle.json --annotations /chemin/prive/annotations.jsonl --lots /chemin/prive/lots.json \
   --correspondance /chemin/prive/correspondance.jsonl --racine-photos /chemin/prive/photos \

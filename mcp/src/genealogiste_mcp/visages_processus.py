@@ -57,6 +57,7 @@ def executer(requete: dict, *, delai: float = 120) -> dict:
         from pathlib import Path
 
         from .visages import (
+            ARCFACE_AUTORISE,
             DLIB_REPERES_AUTORISE,
             DLIB_RESEAU_AUTORISE,
             SFACE_AUTORISE,
@@ -71,10 +72,12 @@ def executer(requete: dict, *, delai: float = 120) -> dict:
                 raise ValueError(f"Fichier de modèle {nom} absent ou illisible") from exc
         moteur = requete.get("moteur", "opencv")
         autorises = {"opencv": (YUNET_AUTORISE, SFACE_AUTORISE),
-                     "dlib": (DLIB_REPERES_AUTORISE, DLIB_RESEAU_AUTORISE)}
+                     "dlib": (DLIB_REPERES_AUTORISE, DLIB_RESEAU_AUTORISE),
+                     "arcface": (YUNET_AUTORISE, ARCFACE_AUTORISE)}
         if (requete["sha_detection"], requete["sha_reconnaissance"]) != autorises.get(moteur):
             raise ValueError("Modèle non autorisé par le manifeste local")
-        option, modules = {"opencv": ("visages", ("cv2", "numpy")), "dlib": ("visages-dlib", ("dlib", "numpy"))}[moteur]
+        option, modules = {"opencv": ("visages", ("cv2", "numpy")), "dlib": ("visages-dlib", ("dlib", "numpy")),
+                           "arcface": ("visages-arcface", ("cv2", "numpy", "onnxruntime"))}[moteur]
         if any(find_spec(module) is None for module in modules):
             raise RuntimeError(f"Bibliothèques du moteur absentes : installer l'option « {option} »")
     # Erreurs levées hors des blocs except : l'exception d'origine porte la sortie de l'enfant, vecteurs compris.
@@ -128,6 +131,10 @@ def _enfant() -> None:
             from .visages_dlib import DlibResnet
 
             classe = DlibResnet
+        elif requete["moteur"] == "arcface":
+            from .visages_arcface import OnnxArcFace
+
+            classe = OnnxArcFace
         else:
             raise ValueError("Moteur inconnu")
         moteur = classe(Path(requete["detection"]), requete["sha_detection"],

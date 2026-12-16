@@ -30,6 +30,7 @@ from pathlib import Path, PurePosixPath
 
 from .config import Config, load_config
 from .visages import (
+    ARCFACE_AUTORISE,
     DLIB_REPERES_AUTORISE,
     DLIB_RESEAU_AUTORISE,
     SFACE_AUTORISE,
@@ -71,7 +72,8 @@ from .visages_evaluation_cli import (
 from .visages_processus import executer
 
 FORMAT_CORRESPONDANCE = "genealogiste-visages-correspondance/1"
-MODELES = {"opencv": (YUNET_AUTORISE, SFACE_AUTORISE), "dlib": (DLIB_REPERES_AUTORISE, DLIB_RESEAU_AUTORISE)}
+MODELES = {"opencv": (YUNET_AUTORISE, SFACE_AUTORISE), "dlib": (DLIB_REPERES_AUTORISE, DLIB_RESEAU_AUTORISE),
+           "arcface": (YUNET_AUTORISE, ARCFACE_AUTORISE)}
 # « detection » : bout en bout, la zone annotée reçoit le vecteur de la détection automatique associée (IoU ≥ 0,5).
 # « cadres » : variante déclarée, extraction sur le cadre annoté ; elle écarte les échecs de détection.
 ZONES = ("detection", "cadres")
@@ -391,7 +393,8 @@ def _fils_disponibles() -> int:
 
 
 def _gpu(moteur: str) -> bool:
-    """YuNet et SFace tournent sur CPU ; dlib peut avoir été compilé avec CUDA."""
+    """YuNet, SFace et ArcFace (ONNX Runtime, fournisseur CPU imposé) tournent sur CPU ; dlib peut avoir été
+    compilé avec CUDA."""
     if moteur != "dlib":
         return False
     try:
@@ -583,7 +586,7 @@ def _contexte(arguments: argparse.Namespace, config: Config) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Point d'entrée : `moteur` (opencv ou dlib) ou `contexte` (témoin sans visage)."""
+    """Point d'entrée : `moteur` (opencv, dlib ou arcface) ou `contexte` (témoin sans visage)."""
     analyseur = argparse.ArgumentParser(
         prog="genealogiste-visages-banc",
         description="Banc local, hors ligne, produisant les fichiers de scores d'un corpus privé autorisé.")
