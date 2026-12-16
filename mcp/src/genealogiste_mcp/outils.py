@@ -68,6 +68,7 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     # photographies à l'utilisateur. Refusés en campagne sans surveillance. Indexation, décisions d'identité et
     # rattachement restent hors MCP (lanceurs).
     "visages_comparer": (LECTURE, ECRITURE),
+    "visages_comparer_dossier": (LECTURE, ECRITURE),  # un dossier entier, un seul accord
     "visages_suggerer": (LECTURE, ECRITURE),
     "pdf_markdown": (LECTURE, LECTURE),  # fichier local ; écrit seulement dans le cache cache-pdf
     "piece_archiver": (RESEAU, COLLECTE),  # pièce nouvelle + note : suffixe « (n) », rien d'écrasé

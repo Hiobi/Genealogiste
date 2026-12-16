@@ -748,10 +748,34 @@ def visages_comparer(photos: list[str], droits_confirmes: bool = False, meme_pho
 
 
 @mcp.tool()
-def visages_suggerer(photo: str, droits_confirmes: bool = False, limite: int = 5) -> dict:
+def visages_comparer_dossier(dossier: str, droits_confirmes: bool = False, recursif: bool = False,
+                             paires: int = 50, voisins: int = 3) -> dict:
+    """EXPÉRIMENTAL. Comme visages_comparer, pour toutes les images d'un dossier local (200 au plus) en un seul
+    appel, donc un seul accord de l'utilisateur. dossier : dossier des répertoires de médias ou de pièces ;
+    recursif=true : sous-dossiers compris. Durée : quelques secondes par image. Le tableau complet n'est pas
+    rendu : « paires » plus fortes similarités entre deux photographies (0 à 200, paires_total = nombre réel) et,
+    pour chaque visage, ses « voisins » plus proches (0 à 10). Aucun seuil ni regroupement. Les copies d'une même
+    image sont listées et écartées ; « ignorees » : fichiers illisibles. Mêmes règles que visages_comparer :
+    demander d'abord à l'utilisateur s'il a les droits sur toutes les personnes photographiées, vivants compris ;
+    la réponse quitte le poste (jamais de vecteur ni d'image) ; scores non étalonnés, un voisin le plus proche
+    n'est pas une identité, ne jamais conclure ni écrire dans l'arbre sur un score."""
+    from . import visages_outils
+
+    try:
+        return visages_outils.comparer_dossier(app().config, dossier, droits_confirmes=droits_confirmes,
+                                               recursif=recursif, paires=paires, voisins=voisins)
+    except ValueError as e:
+        return {"erreur": str(e)}
+
+
+@mcp.tool()
+def visages_suggerer(photo: str = "", droits_confirmes: bool = False, limite: int = 5,
+                     photos: list[str] | None = None) -> dict:
     """EXPÉRIMENTAL. Pour chaque visage d'une photographie locale, personnes de l'arbre les plus proches parmi
     les portraits déjà identifiés par l'utilisateur (galerie du lanceur genealogiste-visages ; vivants et privés
     exclus). Backend fichier seulement. Calcul local sans réseau ; rien n'est enregistré, ni indexé.
+    photo : une photographie ; ou photos : liste de 1 à 200 photographies traitées en un seul appel, donc un seul
+    accord (réponse : une entrée par fichier, avec son erreur si elle n'a pas pu être analysée).
     Avant l'appel, demander à l'utilisateur s'il a les droits sur toutes les personnes photographiées, vivants
     compris, et ne passer droits_confirmes=true qu'après sa réponse. La réponse (identifiants de personnes,
     similarités, cadres ; jamais de vecteur ni d'image) quitte le poste vers le fournisseur du modèle de langage.
@@ -760,12 +784,19 @@ def visages_suggerer(photo: str, droits_confirmes: bool = False, limite: int = 5
     comme une piste à recouper ; la décision d'identité s'enregistre par le lanceur genealogiste-visages."""
     from . import visages_outils
 
+    if bool(photo) == bool(photos):
+        return {"erreur": "Indiquer soit photo, soit photos"}
     try:
         config = app().config  # arbre lu seulement avec le backend fichier : aucune requête Gramps Web ici
-        return visages_outils.suggerer(config, app().tree() if config.backend == "fichier" else None, photo,
-                                       droits_confirmes=droits_confirmes, limite=limite)
+        reponse = visages_outils.suggerer(config, app().tree() if config.backend == "fichier" else None,
+                                          [photo] if photo else photos, droits_confirmes=droits_confirmes,
+                                          limite=limite)
     except ValueError as e:
         return {"erreur": str(e)}
+    if photo:  # forme d'origine pour une seule photographie
+        reponse.update(reponse.pop("photos")[0])
+        return {cle: reponse[cle] for cle in ("moteur", "fichier", "visages", "galerie", "avertissements")}
+    return reponse
 
 
 @mcp.tool()

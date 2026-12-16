@@ -117,18 +117,21 @@ Aucun seuil n'est appliqué et aucun verdict n'est rendu. Les scores ne sont pas
 
 ### Reconnaissance à la demande de l'assistant
 
-Deux outils du serveur MCP laissent l'assistant lancer la reconnaissance quand l'utilisateur la demande dans la conversation :
+Trois outils du serveur MCP laissent l'assistant lancer la reconnaissance quand l'utilisateur la demande dans la conversation :
 
 | Outil | Rôle |
 |---|---|
 | `visages_comparer` | similarités brutes entre les visages de 2 à 12 photographies locales, comme `genealogiste-visages-comparer` |
-| `visages_suggerer` | pour chaque visage d'une photographie, personnes de l'arbre les plus proches parmi les portraits déjà identifiés par le relecteur |
+| `visages_comparer_dossier` | visages les plus proches entre toutes les images d'un dossier (200 au plus), en un seul appel |
+| `visages_suggerer` | pour chaque visage d'une photographie, ou de chacune d'une liste de 200 au plus, personnes de l'arbre les plus proches parmi les portraits déjà identifiés par le relecteur |
 
 **Ce qui quitte le poste.** La réponse d'un outil MCP est lue par l'assistant, donc transmise au fournisseur du modèle de langage : similarités, cadres des visages, noms des fichiers et, pour la suggestion, identifiants des personnes candidates. Ce sont des données biométriques dérivées. Les vecteurs et les images ne sont jamais renvoyés. C'est la différence avec les lanceurs, dont les scores restent à l'écran. Pour garder les scores sur le poste, utiliser les lanceurs et laisser ces outils non configurés.
 
-**Accord à chaque appel.** Les deux outils sont classés « écriture » dans le catalogue : Claude Code demande l'accord avant chaque exécution et montre les photographies demandées. L'outil exige en plus `droits_confirmes=true`, que l'assistant ne doit passer qu'après avoir demandé à l'utilisateur s'il a les droits sur toutes les personnes photographiées, vivants compris. Ils sont refusés avec `GENEALOGISTE_ECRITURE=interdite` et dans le profil de campagne sans surveillance.
+**Accord à chaque appel.** Les trois outils sont classés « écriture » dans le catalogue : Claude Code demande l'accord avant chaque exécution et montre les photographies demandées. L'outil exige en plus `droits_confirmes=true`, que l'assistant ne doit passer qu'après avoir demandé à l'utilisateur s'il a les droits sur toutes les personnes photographiées, vivants compris. Ils sont refusés avec `GENEALOGISTE_ECRITURE=interdite` et dans le profil de campagne sans surveillance.
 
 **Ce qui ne change pas.** Le calcul se fait dans le même processus isolé du réseau, avec les mêmes modèles vérifiés par empreinte. Rien n'est écrit : ni vecteur, ni score, ni décision, ni index. Les photographies sont des fichiers des répertoires de médias et de pièces configurés, jamais un chemin extérieur ni une adresse distante. Aucun seuil n'est appliqué et aucun verdict n'est rendu ; chaque réponse rappelle que les scores ne sont pas étalonnés et qu'une identité ne se conclut pas sur un score. Indexer une photographie, enregistrer une décision, rattacher un média à l'arbre, purger et révoquer restent des gestes du relecteur par les lanceurs.
+
+**Lots.** Un appel vaut un accord, quel que soit le nombre de photographies : pour un fonds entier, `visages_comparer_dossier` prend un dossier (`recursif=true` pour ses sous-dossiers) et `visages_suggerer` une liste (`photos`). Le dossier est désigné dans la demande d'accord ; ses fichiers n'y sont pas énumérés. Le tableau complet des similarités, qui croît comme le carré du nombre de visages, n'est pas renvoyé : seulement les `paires` plus fortes similarités entre deux photographies (50 par défaut, 200 au plus, `paires_total` donne le nombre réel) et, pour chaque visage, ses `voisins` les plus proches (3 par défaut, 10 au plus). Aucun regroupement n'est proposé : un groupe supposerait un seuil, et aucun n'est validé. Le voisin le plus proche n'est que le moins éloigné du dossier. Les copies d'une même image sont listées et leurs paires écartées ; un fichier illisible est signalé dans `ignorees` sans arrêter le lot. Fichiers cachés et liens symboliques sont ignorés. Compter quelques secondes par image : le modèle est rechargé pour chacune dans un nouveau processus isolé.
 
 **Suggestion.** `visages_suggerer` lit le registre et l'index constitués par `genealogiste-visages` (backend fichier seulement). La galerie ne contient que les portraits dont l'identité acceptée est toujours en vigueur, hors personnes présumées vivantes ou privées, et dont l'original n'a pas changé ; les refus enregistrés sur la zone examinée sont respectés. Le premier candidat n'est que le moins éloigné de cette galerie : la personne cherchée peut en être absente. La photographie examinée n'est pas indexée.
 
@@ -144,7 +147,7 @@ Deux outils du serveur MCP laissent l'assistant lancer la reconnaissance quand l
 
 Sans les deux fichiers de modèles, les outils répondent par une erreur et ne calculent rien. Les bibliothèques du moteur doivent être présentes dans l'environnement du serveur, qui est lancé sans option : les y ajouter une fois par `uv --directory <répertoire du plugin>/mcp sync --locked --inexact --extra visages` (ou `visages-dlib`, `visages-arcface`), puis reconnecter le serveur. Cette étape est à refaire après une mise à jour du plugin, installé dans un nouveau répertoire.
 
-**Limites.** Vérifié de bout en bout avec les fichiers réels YuNet et ArcFace sur un seul portrait du domaine public et ses copies : c'est un contrôle de fonctionnement, pas une mesure de qualité. Rien n'empêche l'assistant de mal interpréter un score malgré les avertissements renvoyés : la conclusion reste celle de l'utilisateur.
+**Limites.** Vérifié de bout en bout avec les fichiers réels YuNet et ArcFace sur un seul portrait du domaine public et ses copies : c'est un contrôle de fonctionnement, pas une mesure de qualité. Le lot réel le plus grand essayé compte cinq images (9 secondes) ; un dossier de 200 images n'a pas été essayé, ni la tenue du délai d'appel du client sur une telle durée. Rien n'empêche l'assistant de mal interpréter un score malgré les avertissements renvoyés : la conclusion reste celle de l'utilisateur.
 
 ### Révocation et corrections
 

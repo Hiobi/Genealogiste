@@ -2,9 +2,11 @@
 
 import json
 import os
+import random
 from dataclasses import replace
 
 import pytest
+from PIL import Image
 from visages_faux import CADRE_A, CADRE_C, CADRE_D, creer_scene, interdire_reseau, valeurs_sensibles
 
 from genealogiste_mcp import server, visages_outils
@@ -153,3 +155,83 @@ def test_ecriture_interdite_refuse_les_deux_outils():
 
     assert all(outils.branche_ecriture(nom, {}) for nom in ("visages_comparer", "visages_suggerer"))
     assert visages_outils.CANDIDATS_MAX == 20
+
+
+# --- Lots : un dossier ou une liste en un seul appel ------------------------------------------------------------
+
+def bruit(chemin, graine: str) -> None:
+    points = random.Random(graine).randbytes(12 * 9)
+    Image.frombytes("L", (12, 9), points).resize((120, 90), Image.Resampling.NEAREST).save(chemin)
+
+
+def test_dossier_entier_en_un_appel_extrait_borne(scene, monkeypatch):
+    # les clichés de la scène sont des aplats, tous « copies » les uns des autres pour la signature visuelle
+    monkeypatch.setattr(visages_outils, "quasi_doublon", lambda a, b: False)
+    (scene.config.data_dir / "notes.txt").write_text("pas une image")
+    (scene.config.data_dir / "abimee.png").write_bytes(b"pas une image")
+    avant = etat_prive(scene)
+    reponse = server.visages_comparer_dossier(".", droits_confirmes=True, paires=3, voisins=1)
+    assert [photo["fichier"] for photo in reponse["photos"]] == ["album.png", "groupe.png", "portrait-i1.png",
+                                                                 "portrait-i3.png"]
+    assert [photo["visages"] for photo in reponse["photos"]] == [1, 4, 1, 1]
+    assert [ignoree["fichier"] for ignoree in reponse["ignorees"]] == ["abimee.png"]
+    # 7 visages : 21 paires, moins les 6 internes au groupe
+    assert reponse["paires_total"] == 15 and len(reponse["paires"]) == 3
+    assert (reponse["paires"][0]["a"], reponse["paires"][0]["b"], reponse["paires"][0]["similarite"]) == ("1.1", "2.4", 1.0)
+    voisins = {visage["visage"]: visage["voisins"] for visage in reponse["visages"]}
+    assert all(len(liste) == 1 for liste in voisins.values())
+    assert voisins["3.1"][0]["visage"] == "2.1" and voisins["2.4"][0]["visage"] == "1.1"
+    assert any("Extrait : 3 paires sur 15" in ligne for ligne in reponse["avertissements"])
+    sans_donnee_biometrique(reponse)
+    assert etat_prive(scene) == avant and scene.tentatives == []
+    scene.verifier_originaux()
+
+
+def test_dossier_copies_ecartees_sous_dossiers_et_bornes(scene, tmp_path):
+    lot = scene.config.data_dir / "lot"
+    (lot / "sous").mkdir(parents=True)
+    (lot / ".cache").mkdir()
+    for nom in ("album.png", "groupe.png"):
+        bruit(lot / nom, nom)
+    (lot / "sous" / "album.png").write_bytes((lot / "album.png").read_bytes())
+    (lot / ".cache" / "groupe.png").write_bytes((scene.config.data_dir / "groupe.png").read_bytes())
+    assert len(server.visages_comparer_dossier("lot", droits_confirmes=True)["photos"]) == 2
+    reponse = server.visages_comparer_dossier("lot", droits_confirmes=True, recursif=True)
+    assert [photo["fichier"] for photo in reponse["photos"]] == ["album.png", "groupe.png", "sous/album.png"]
+    assert reponse["copies"] == [[1, 3]] and reponse["paires_total"] == 8
+    assert not [paire for paire in reponse["paires"] if {paire["a"][0], paire["b"][0]} == {"1", "3"}]
+    requetes = len(scene.moteur.requetes)
+    for appel in (lambda: server.visages_comparer_dossier("lot"),
+                  lambda: server.visages_comparer_dossier("absent", droits_confirmes=True),
+                  lambda: server.visages_comparer_dossier(str(tmp_path), droits_confirmes=True),
+                  lambda: server.visages_comparer_dossier("lot/sous", droits_confirmes=True),
+                  lambda: server.visages_comparer_dossier("lot", droits_confirmes=True, paires=201),
+                  lambda: server.visages_comparer_dossier("lot", droits_confirmes=True, voisins=-1)):
+        assert "erreur" in appel()
+    assert len(scene.moteur.requetes) == requetes
+
+
+def test_dossier_trop_volumineux_refuse_avant_le_calcul(scene, monkeypatch):
+    monkeypatch.setattr(visages_outils, "LOT_MAX", 3)
+    assert "3 au plus" in server.visages_comparer_dossier(".", droits_confirmes=True)["erreur"]
+    assert scene.moteur.requetes == []
+
+
+def test_suggerer_une_liste_en_un_appel(scene):
+    scene.constituer_galerie()
+    (scene.config.data_dir / "abimee.png").write_bytes(b"pas une image")
+    avant = etat_prive(scene)
+    reponse = server.visages_suggerer(photos=["groupe.png", "abimee.png", "album.png", "portrait-i1.png"],
+                                      droits_confirmes=True, limite=1)
+    assert [photo["fichier"] for photo in reponse["photos"]] == ["groupe.png", "abimee.png", "album.png",
+                                                                 "portrait-i1.png"]
+    assert "erreur" in reponse["photos"][1] and "visages" not in reponse["photos"][1]
+    assert reponse["photos"][0]["visages"][0]["candidats"][0]["personne"] == "I1"
+    # un portrait de la galerie n'est pas comparé à lui-même
+    assert [c["personne"] for c in reponse["photos"][3]["visages"][0]["candidats"]] == ["I3"]
+    assert reponse["galerie"] == {"personnes": 2, "portraits": 2}
+    sans_donnee_biometrique(reponse)
+    assert etat_prive(scene) == avant
+    assert "erreur" in server.visages_suggerer(droits_confirmes=True)
+    assert "erreur" in server.visages_suggerer("groupe.png", photos=["album.png"], droits_confirmes=True)
+    assert "erreur" in server.visages_suggerer(photos=["groupe.png", "groupe.png"], droits_confirmes=True)
