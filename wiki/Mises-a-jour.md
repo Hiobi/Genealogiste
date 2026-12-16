@@ -125,6 +125,11 @@ Le détail est dans chaque note de version.
   `archives_naviguer` liste les vues du manifeste ; `archive_image` et `piece_archiver` reprennent les images
   déjà en cache. Mention « AGR Copyright » dans la réponse et la fiche de la pièce : publication soumise à
   redevance. Le client HTTP espace aussi la requête qui suit une redirection (#422) ; reconnecter le serveur MCP.
+- [0.38.1](https://github.com/Hiobi/Genealogiste/releases/tag/v0.38.1) : **visages, grands visages détectés**
+  (PR #463). Le détecteur ne voyait pas les visages larges de plus de 400 points environ, donc les portraits
+  serrés numérisés en haute définition. La détection est refaite sur des copies réduites et les doublons sont
+  fusionnés. Les vecteurs déjà indexés avec les moteurs `opencv` et `arcface` sont à recalculer. Seuil de
+  confiance du détecteur inchangé ; aucune mesure de qualité publiée. Reconnecter le serveur MCP.
 - [0.38.0](https://github.com/Hiobi/Genealogiste/releases/tag/v0.38.0) : **visages, suites d'un premier essai
   réel** (#458, PR #459 et #460), toujours expérimental et hors MCP. `genealogiste-visages-comparer` affiche les
   similarités brutes entre les visages de quelques photographies, sans registre ni rien d'enregistré, dans un
