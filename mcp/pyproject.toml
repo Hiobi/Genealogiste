@@ -26,6 +26,7 @@ genealogiste-visages-purger = "genealogiste_mcp.visages_cli:purger_main"
 genealogiste-visages-revoquer = "genealogiste_mcp.visages_cli:revoquer_main"
 genealogiste-visages-evaluer = "genealogiste_mcp.visages_evaluation_cli:main"
 genealogiste-visages-banc = "genealogiste_mcp.visages_banc:main"
+genealogiste-visages-comparer = "genealogiste_mcp.visages_comparer:main"
 
 [dependency-groups]
 dev = [
