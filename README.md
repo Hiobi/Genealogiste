@@ -133,6 +133,11 @@ dossier existant, base depuis zéro, arbre GEDCOM ou Gramps Web. Obsidian n’es
   `presse_recherche` interroge Europeana (notices de documents patrimoniaux, pas le texte des journaux) ; la clé
   part dans un en-tête, jamais dans une URL, un journal ni le cache
   ([démarche, emplacements et limites](docs/contexte-historique.md#clé-personnelle-europeana)).
+- Courrier aux mairies et aux archives : `courrier_proposer` prépare le brouillon d’une demande dans une note
+  Obsidian (`courriers/`), `courrier_envoyer` l’envoie depuis votre boîte par SMTP, un courrier à la fois et après
+  votre accord, puis note la date d’envoi. Réglages `GENEALOGISTE_SMTP_*` dans votre `.env` local : le mot de passe
+  n’est jamais transmis au modèle, affiché ni journalisé ; aucun courrier au sujet d’une personne présumée vivante
+  ([usage et réglages](docs/courrier.md), [garanties](docs/securite.md#courrier-smtp--identifiants-hors-du-modèle)).
 - Pour une recherche sans surveillance (`/genealogiste:campagne`, tâche planifiée), `GENEALOGISTE_ECRITURE=interdite`
   fait refuser par le serveur lui-même toute écriture, quel que soit le mode de permission du client ; les
   conclusions attendent dans la file de propositions ([campagne sans surveillance](docs/campagne.md)).

@@ -1,6 +1,7 @@
 ---
 type: courrier
 personne:
+personne_id:
 destinataire:
 objet:
 envoye_le:

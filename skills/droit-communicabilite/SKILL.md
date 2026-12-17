@@ -8,6 +8,12 @@ description: Droit des archives et protection des données en généalogie — d
 Outil : `communicabilite(document, date_document, date_naissance, date_deces, lieu, personne)` (avec `lieu` : communicable **et** en ligne ? sinon modèle de courrier) ; statut vivant :
 `arbre_vivant`.
 
+Demande par courrier électronique à la mairie ou au service : `courrier_proposer(personne, destinataire, objet,
+corps)` enregistre le brouillon dans une note (rien n'est envoyé), puis `courrier_envoyer(id)` l'envoie après
+l'accord explicite de l'utilisateur, un courrier à la fois. Adresse fournie par l'utilisateur ou relevée sur le
+site officiel du service, jamais devinée ; jamais pour une personne présumée vivante ; ne jamais lire le `.env` ni
+demander le mot de passe SMTP.
+
 ## Délais (Code du patrimoine, art. L213-2) — à vérifier auprès du service
 
 | Document | Délai |
