@@ -161,7 +161,7 @@ formes sont **lues sans limite de durée** (sauvegardes, anciens vaults) :
 │                                #   courriers sans réponse, fiches récentes
 ├── modeles/Recherche.md         # fiche de recherche (question, sources consultées y compris négatives,
 │                                #   analyse, conclusion, prochaine source) : type: recherche
-├── modeles/Courrier.md          # demande à un service d'archives : type: courrier, envoye_le, reponse_le
+├── modeles/Courrier.md          # demande à un service d'archives : type: courrier, envoye_le, reponse_le, personne_id
 └── .kit.json                    # empreintes des fichiers déposés
 <vault>/.obsidian/snippets/genealogiste.css
 ```
@@ -234,6 +234,7 @@ les relire avant tout partage.
 | `notes_generer(id \| "tout")` | crée ou met à jour les fiches (sections générées et frontmatter seulement) ; réconcilie les patronymes et actualise un index existant, `tout` crée aussi `index.md` |
 | `notes_lire(id)` | fiche complète, texte libre compris (générée si absente) |
 | `notes_ajouter(id, texte, section)` | entrée datée dans le texte libre |
+| `courrier_proposer(…)`, `courrier_envoyer(id)` | brouillon d'une demande dans `courriers/`, puis envoi SMTP après accord ([courrier.md](courrier.md)) |
 
 ## Personnes vivantes
 

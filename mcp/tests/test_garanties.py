@@ -21,11 +21,16 @@ from genealogiste_mcp.privacy import hidden_ids, identifying_patterns, residues
 VIVANT = {"nom": "Lucas MARTIN", "prenom": "Lucas", "texte": "Lucas MARTIN", "requete": 'SELECT ?p { ?p ?l "Lucas Martin" }',
           "personne": "I9"}
 FACTICES = {"ark": "bpt6k1", "cle": "Martin-1", "job": "1", "texte": "registre", "nom": "Durand",
-            "requete": "SELECT ?p {}", "service": "AD59", "commune": "Somain", "annee": 1860}
+            "requete": "SELECT ?p {}", "service": "AD59", "commune": "Somain", "annee": 1860,
+            "destinataire": "Mairie <etat-civil@mairie.example>", "objet": "Demande de copie d'acte",
+            "corps": "Madame, Monsieur, je sollicite une copie d'acte."}
+# Gardés par un test dédié : matchid_appariement_csv exclut les lignes vivantes du CSV au lieu de refuser ;
+# courrier_envoyer ne reçoit que l'id d'une note, dont il lit la personne et le texte (test_courrier).
+HORS_PROPRIETE = {"matchid_appariement_csv", "courrier_envoyer"}
 
 
 def _appels():
-    for nom in sorted(outils.GARDE_VIVANTS - {"matchid_appariement_csv"}):
+    for nom in sorted(outils.GARDE_VIVANTS - HORS_PROPRIETE):
         sig = inspect.signature(getattr(server, nom))
         for param in sig.parameters.keys() & VIVANT.keys():
             kwargs = {p: FACTICES[p] for p, v in sig.parameters.items()
@@ -49,7 +54,7 @@ def test_aucune_requete_pour_un_vivant(app_famille, nom, kwargs):
 def test_catalogue_couvre_tous_les_parametres_de_personne():
     assert list(_appels()), "aucun outil gardé"
     couverts = {n for n, *_ in (p.values for p in _appels())}
-    assert couverts == outils.GARDE_VIVANTS - {"matchid_appariement_csv"}
+    assert couverts == outils.GARDE_VIVANTS - HORS_PROPRIETE
 
 
 @pytest.fixture

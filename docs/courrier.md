@@ -1,0 +1,105 @@
+# Courrier aux mairies et aux archives
+
+Deux outils MCP (#470) pour les demandes qui ne se font pas en ligne : copie d'un acte encore en mairie, recherche
+dans un fonds non numérisé, demande de dérogation. Le brouillon est une note Obsidian ; l'envoi part de **votre**
+boîte, par SMTP, **un courrier à la fois et après votre accord**.
+
+| Outil | Classe | Effet |
+|---|---|---|
+| `courrier_proposer(personne, destinataire, objet, corps)` | proposition (sans confirmation) | crée la note `<notes>/courriers/<id>.md` ; rien n'est envoyé |
+| `courrier_envoyer(id)` | écriture (accord demandé à chaque appel) | envoie le courrier de la note à son seul destinataire, puis renseigne `envoye_le` |
+
+Le courrier papier (lettre recommandée en ligne) est hors périmètre. Il n'y a pas d'annuaire embarqué : l'adresse
+du service est fournie par vous, ou relevée sur son site officiel ; elle n'est jamais devinée.
+
+## Parcours
+
+1. `communicabilite(document, …, lieu, personne)` dit si l'acte est communicable et en ligne, et rend sinon un
+   modèle de texte.
+2. `courrier_proposer` enregistre le brouillon. `personne` est l'identifiant de l'arbre de la personne concernée :
+   obligatoire, et jamais une personne présumée vivante. `destinataire` est **une** adresse,
+   `Mairie de Somain <etat-civil@exemple.fr>` ou l'adresse seule. `corps` est le texte brut complet, signature
+   comprise.
+3. Vous relisez la note, et la corrigez au besoin dans Obsidian : **le texte envoyé est celui de la section
+   `## Texte envoyé` au moment de l'envoi**.
+4. `courrier_envoyer(id)` : Claude Code vous demande l'accord (hook), puis le serveur envoie et écrit
+   `envoye_le`. La vue « Courriers sans réponse » du tableau de bord liste alors le courrier jusqu'à ce que vous
+   renseigniez `reponse_le`.
+
+## La note
+
+`id` est le nom de la note, sans extension : `2026-12-17 Mairie de Somain - Demande de copie d'un acte de décès`.
+Une note existante n'est jamais écrasée (suffixe ` (2)`).
+
+```markdown
+---
+type: "courrier"
+personne: "[[MARTIN Jean (1820-1890) I1]]"
+personne_id: "I1"
+destinataire: "Mairie de Somain <etat-civil@exemple.fr>"
+objet: "Demande de copie intégrale d'un acte de décès"
+envoye_le:
+reponse_le:
+---
+# Demande de copie intégrale d'un acte de décès
+
+## Demande
+
+## Texte envoyé
+
+Madame, Monsieur, …
+
+## Réponse
+```
+
+Une note écrite à la main d'après le modèle du kit (`_genealogiste/modeles/Courrier.md`) est envoyable si elle
+porte `personne_id`. Après l'envoi, seule la ligne `envoye_le` change ; `reponse_le` et la section `## Réponse`
+sont à vous.
+
+## Réglages
+
+À écrire dans le `.env` local (`<données>/.env`, ou le fichier désigné par `GENEALOGISTE_ENV_FILE`), jamais dans
+le dépôt ni dans une conversation.
+
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `GENEALOGISTE_SMTP_HOTE` | serveur SMTP de votre fournisseur (nom d'hôte seul) | requis |
+| `GENEALOGISTE_SMTP_PORT` | port | 587, ou 465 en `ssl` |
+| `GENEALOGISTE_SMTP_UTILISATEUR` | identifiant du compte | requis |
+| `GENEALOGISTE_SMTP_MOT_DE_PASSE` | mot de passe ; de préférence un **mot de passe d'application** dédié, révocable | requis |
+| `GENEALOGISTE_SMTP_EXPEDITEUR` | adresse d'expédition (`From`) | requis |
+| `GENEALOGISTE_SMTP_SECURITE` | `starttls` ou `ssl` (TLS implicite) | `ssl` si le port est 465, sinon `starttls` |
+| `GENEALOGISTE_SMTP_COPIE` | `aucune`, `cci` (copie cachée à l'expéditeur) ou `imap` (dépôt dans le dossier des envoyés) | `aucune` |
+| `GENEALOGISTE_SMTP_IMAP_HOTE` | serveur IMAP pour `imap` (même compte, TLS, port `GENEALOGISTE_SMTP_IMAP_PORT`, 993) | l'hôte SMTP |
+| `GENEALOGISTE_SMTP_IMAP_DOSSIER` | dossier des envoyés (`Sent`, `Envoyés`, `Sent Items`… : le nom exact du serveur) | `Sent` |
+
+Beaucoup de fournisseurs rangent eux-mêmes dans « Envoyés » ce qui part par SMTP : essayer d'abord sans copie. Une
+copie IMAP en échec n'annule pas l'envoi : la réponse le signale (`copie : ÉCHEC…`) et `envoye_le` est renseigné.
+
+`make check` et `diagnostic` n'affichent que « présent » ou « absent » pour chaque variable, hôte et compte
+compris.
+
+## Ce qui est garanti
+
+Détail et tests : [securite.md](securite.md#courrier-smtp--identifiants-hors-du-modèle).
+
+- Les identifiants sont lus par `courrier/smtp.py` au moment de l'envoi. Ils n'entrent pas dans la configuration
+  du serveur et ne sont jamais renvoyés au modèle, journalisés ni écrits dans une note ; un message d'erreur passe
+  par un masquage du mot de passe (brut, base64, encodé dans une URL).
+- Connexion toujours chiffrée, certificat et nom d'hôte vérifiés ; sans STARTTLS, rien ne part.
+- Un appel = un courrier, un destinataire, un accord. Pas de second envoi d'une note déjà envoyée.
+- Refus pour une personne présumée vivante, à la création du brouillon puis de nouveau à l'envoi, sur la note
+  telle qu'elle est.
+- Refus avec `GENEALOGISTE_ECRITURE=interdite` (campagne sans surveillance) et en mode hors ligne.
+- Chaque envoi, réussi ou non, est tracé au journal de recherche (source `courrier` : id, adresse, objet ; jamais
+  le texte).
+
+## Erreurs courantes
+
+| Message | Remède |
+|---|---|
+| Envoi SMTP non configuré | définir les variables nommées dans le `.env` local, puis redémarrer le serveur MCP (`/mcp`) |
+| Authentification refusée (code 535) | identifiant ou mot de passe ; créer un mot de passe d'application si le compte a la double authentification |
+| Le serveur ne propose pas STARTTLS | `GENEALOGISTE_SMTP_SECURITE=ssl` et port 465 |
+| Certificat du serveur refusé | nom d'hôte erroné ou certificat invalide ; la vérification ne se désactive pas |
+| Refus : personne présumée vivante | le courrier doit concerner une personne décédée de l'arbre et la nommer |

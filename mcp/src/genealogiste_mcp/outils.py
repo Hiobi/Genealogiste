@@ -132,6 +132,13 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     "comparer_profils": (LECTURE, LECTURE),
     "communicabilite": (LECTURE, LECTURE),
     "prochaine_source": (LECTURE, LECTURE),
+    # courrier aux mairies et aux archives (#470). proposer : brouillon dans une note nouvelle de
+    # <notes>/courriers/ (création exclusive, jamais d'écrasement), rien n'est envoyé ; garde des vivants avant
+    # toute écriture. envoyer : SEUL outil qui émet un courrier électronique, au nom de l'utilisateur et avec ses
+    # identifiants SMTP (lus par courrier/smtp.py, jamais renvoyés) : un courrier, un destinataire et un accord
+    # par appel ; refusé avec GENEALOGISTE_ECRITURE=interdite (campagne sans surveillance).
+    "courrier_proposer": (PROPOSITION, PROPOSITION),
+    "courrier_envoyer": (IDENTIFIANTS, ECRITURE),
     # arbre
     "arbre_info": (LECTURE, LECTURE),
     "arbre_recherche": (LECTURE, LECTURE),
@@ -333,7 +340,9 @@ VERROU_EXCLUSIF = frozenset(
 GARDE_VIVANTS = {"matchid_recherche", "matchid_appariement_csv", "wikitree_recherche", "gallica_recherche",
                  "gallica_recherche_document", "wikidata_personne", "wikidata_sparql", "recherche_multi",
                  "archives_registres", "contexte_bibliographie", "presse_recherche", "contexte_local",
-                 "pistes_contexte", "anom_recherche"}
+                 "pistes_contexte", "anom_recherche",
+                 # courrier (#470) : la personne concernée et le texte partent vers un tiers par SMTP
+                 "courrier_proposer", "courrier_envoyer"}
 
 # Garde « vivants » avant le budget d'enquête (#211, #347) : pour les outils gardés dont l'enveloppe générique
 # (ServeurMCP.mesure) contrôle le budget avant d'exécuter l'outil, appels _garde de l'outil, dans l'ordre et avec

@@ -62,8 +62,8 @@ de Claude Code (#153).
 |---|---|---|---|
 | Lecture | aucune écriture hors du cache et du journal internes | sans confirmation | `arbre_*` en lecture, `gramps_grouper_noms`, `archives_service`, `sources_catalogue`, `liens_recherche`, `variantes_noms`, `journal_ajouter`, `source_collee`, `pdf_markdown` |
 | Collecte | réseau et/ou écriture **additive et réversible** dans un répertoire géré par le plugin (cache, journal, pièce nouvelle archivée avec sa note) ; jamais d'écrasement ni de suppression, jamais l'arbre ni Gramps Web | sans confirmation | sources externes, `ark_resoudre`, `archive_image`, `archives_naviguer`, `archives_planche`, `piece_archiver`, `enquete_ouvrir`, `enquete_noter`, `archives_sonder`, `gramps_synchroniser`, `rapport_campagne_enregistrer` |
-| Proposition | prépare une modification sans l'écrire (diff et jeton, file de propositions) | sans confirmation | `cassini_preparer`, `arbre_proposer`, `propositions_*`, `pieces_proposer`, `marqueurs_migrer_proposer`, `anom_migrer_urls`, `gramps_bascule_proposer`, `gramps_recalculer_notes`, `gramps_structurer_lieux`, `gramps_dater_lieux`, `gramps_normaliser_types`, `gramps_proteger_vivants` |
-| Écriture | arbre, Gramps Web, fichiers de l'utilisateur (notes, pièces existantes, exports), suppression, envoi de ses fichiers à un tiers, identifiants, reconnaissance de visages (résultats transmis au modèle de langage) | confirmation demandée | `visages_comparer`, `visages_comparer_dossier`, `visages_suggerer`, `cassini_installer`, `cassini_desinstaller`, `arbre_appliquer`, `pieces_appliquer`, `marqueurs_migrer_appliquer`, `rapport_enregistrer`, `media_enregistrer`, `arbre_exporter`, `notes_*`, `cache_purger`, `gramps_tirer`, `familysearch_exporter`, `matchid_appariement_csv`, `agatha_connexion`, `agatha_image`, `presse_importer` |
+| Proposition | prépare une modification sans l'écrire (diff et jeton, file de propositions) | sans confirmation | `cassini_preparer`, `courrier_proposer`, `arbre_proposer`, `propositions_*`, `pieces_proposer`, `marqueurs_migrer_proposer`, `anom_migrer_urls`, `gramps_bascule_proposer`, `gramps_recalculer_notes`, `gramps_structurer_lieux`, `gramps_dater_lieux`, `gramps_normaliser_types`, `gramps_proteger_vivants` |
+| Écriture | arbre, Gramps Web, fichiers de l'utilisateur (notes, pièces existantes, exports), suppression, envoi de ses fichiers à un tiers, identifiants, reconnaissance de visages (résultats transmis au modèle de langage) | confirmation demandée | `courrier_envoyer`, `visages_comparer`, `visages_comparer_dossier`, `visages_suggerer`, `cassini_installer`, `cassini_desinstaller`, `arbre_appliquer`, `pieces_appliquer`, `marqueurs_migrer_appliquer`, `rapport_enregistrer`, `media_enregistrer`, `arbre_exporter`, `notes_*`, `cache_purger`, `gramps_tirer`, `familysearch_exporter`, `matchid_appariement_csv`, `agatha_connexion`, `agatha_image`, `presse_importer` |
 
 **Outils en deux temps** (table `CONDITIONS`) : classés d'après leur effet maximal, mais le hook lit l'entrée
 de l'appel pour ne demander l'accord qu'au moment de l'écriture :
@@ -768,6 +768,70 @@ de session reste sur `agatha.arch.be` ; l'identifiant et le mot de passe ne sont
 Débit : 3 s entre deux requêtes vers chaque hôte, sans reprise automatique. Chaque appel d'`agatha_image` est
 tracé au journal (source `agatha`). La mention « AGR Copyright — usage personnel ; reproduction soumise à
 redevance » accompagne l'image (réponse, note compagnon) et est rappelée avant tout billet ou récit publié.
+
+## Courrier SMTP : identifiants hors du modèle
+
+`courrier/smtp.py`, `courrier/brouillons.py`, #470 ; usage et réglages : [courrier.md](courrier.md).
+
+`courrier_envoyer` est le seul outil qui émet un courrier électronique, au nom de l'utilisateur et avec les
+identifiants de sa boîte. Règles appliquées par le code :
+
+1. **Identifiants lus par le module d'envoi seulement.** `GENEALOGISTE_SMTP_HOTE`, `_PORT`, `_UTILISATEUR`,
+   `_MOT_DE_PASSE`, `_EXPEDITEUR` (et les options `_SECURITE`, `_COPIE`, `_IMAP_*`) viennent du `.env` local, chargé
+   dans l'environnement du serveur ; `courrier/smtp.py` les lit au moment de l'envoi. Ils ne sont pas des champs de
+   `Config` : ni la configuration effective, ni `diagnostic`, ni `make check` ne peuvent les rendre. Ces deux
+   derniers affichent « présent » ou « absent » par variable, hôte et compte compris.
+2. **Rien ne revient au modèle que le résultat.** `smtp.envoyer` ne lève jamais : il rend `envoye: true` (et l'état
+   de la copie) ou `envoye: false` avec une erreur rédigée par le module (cause, remède, code du serveur), sans
+   trace d'exécution. Toute réponse du serveur citée passe par `smtp.masquer` : mot de passe sous forme brute, en
+   base64 (AUTH LOGIN, AUTH PLAIN) et encodé dans une URL, remplacé par `***`. Le journal de recherche reçoit
+   l'id de la note, l'adresse et l'objet ; la note ne reçoit que `envoye_le`.
+3. **Jamais en clair.** TLS implicite (`ssl`) ou STARTTLS obligatoire, contexte `ssl.create_default_context()`
+   (certificat et nom d'hôte vérifiés, non désactivable). Un serveur sans STARTTLS : refus avant l'authentification.
+4. **Un courrier, un destinataire, un accord.** Classe « écriture » (effet « identifiants ») : le hook demande
+   l'accord à chaque appel, sans branche dispensée ; le serveur refuse avec `GENEALOGISTE_ECRITURE=interdite`.
+   `destinataire` et `objet` sont contrôlés (une seule adresse, une seule ligne : pas d'injection d'en-tête). Une
+   note dont `envoye_le` est renseigné n'est jamais renvoyée.
+5. **Vivants.** `personne` est obligatoire. `courrier_proposer` refuse avant toute écriture, et `courrier_envoyer`
+   rejoue la garde (`_garde`, `GARDE_VIVANTS`) sur la note relue au moment de l'envoi : `personne_id` inconnu,
+   absent ou présumé vivant, ou texte désignant un vivant de l'arbre : refus, aucune connexion. Comme pour les
+   autres outils gardés, un texte qui nomme la personne décédée désignée par l'identifiant est accepté.
+6. **Notes.** `courrier_proposer` (classe « proposition ») crée une note nouvelle dans `<notes>/courriers/`, en
+   création exclusive : rien n'est écrasé. L'id reçu par `courrier_envoyer` est un nom de fichier simple, confiné à
+   ce dossier (`chemins.nom_simple`, `chemins.sous`).
+
+### Interdire la lecture du `.env` à Claude Code
+
+Le serveur MCP ne rend jamais le mot de passe ; il reste à empêcher l'agent de lire le fichier lui-même. Ajouter
+une règle de refus dans les réglages de Claude Code : `.claude/settings.json` du projet où vous travaillez (ou
+`~/.claude/settings.json` pour tous vos projets, le `.env` des données étant hors de tout projet).
+
+```json
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(~/.local/share/genealogiste/.env)"
+    ]
+  }
+}
+```
+
+Adapter le dernier chemin à `GENEALOGISTE_DATA_DIR` ou à `GENEALOGISTE_ENV_FILE` (`~/` : dossier personnel ; `//` :
+chemin absolu). Une règle `deny` l'emporte sur toute autorisation et vaut pour les outils de fichiers de Claude
+Code (lecture, recherche). Elle ne couvre pas un sous-processus lancé par une commande shell (`cat`, un script) :
+garder la confirmation des commandes Bash, ou activer le bac à sable de Claude Code, qui applique ces refus au
+niveau du système. Préférer aussi un **mot de passe d'application** dédié au plugin, révocable sans changer celui
+du compte.
+
+Limites : le serveur SMTP est celui que l'utilisateur configure ; la politique « adresses publiques seulement »
+du client HTTP ne s'y applique pas (un relais local est légitime). Le contenu du courrier quitte la machine pour un
+tiers : c'est l'objet de l'accord demandé à chaque envoi, à donner après relecture du destinataire et du texte.
+
+Tests : `tests/test_courrier.py` (SMTP et IMAP simulés, aucun réseau) : envoi nominal, TLS, copie, échecs sans
+fuite du mot de passe dans les réponses, les journaux, les notes ni la configuration, refus pour un vivant,
+accord requis, `envoye_le`.
 
 ## Limites connues
 

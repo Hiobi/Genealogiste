@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 from . import erreurs, menage
+from .courrier import smtp as smtp_courrier
 
 GO = 1024**3
 GUIDE = "https://github.com/Hiobi/Genealogiste/wiki/Serveur"  # installation et exploitation sur un serveur
@@ -139,6 +140,8 @@ def controles_locaux(a, probleme: dict | None, config) -> list[dict]:
             "arch_be_password": "défini" if getattr(config, "arch_be_password", "") else "absent",
             "wikitree_app_id": "défini" if config.wikitree_app_id else "absent",
             "mcp_token": "défini" if os.environ.get("MCP_TOKEN") else "absent",
+            # Courrier SMTP (#470) : présence seulement ; aucune valeur, pas même l'hôte ou le compte.
+            "smtp": {v.removeprefix(smtp_courrier.PREFIXE).lower(): e for v, e in smtp_courrier.presence().items()},
             # Contact du User-Agent (#211, lot D) : donnée personnelle, jamais affichée en clair.
             "contact_user_agent": ETATS_CONTACT.get(getattr(config, "etat_contact", "absent"), "absent"),
         }

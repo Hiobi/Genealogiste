@@ -81,7 +81,7 @@ Claude Code ne propose une mise à jour que si la version change. `make version 
 `docs/` : `operations.md` (ops d'édition), `gedcom-extensions.md` (classification des citations),
 `securite.md` (confinement fichiers, politique réseau, vivants, `MCP_TOKEN`), `gramps-web.md` (et matrice de versions), `gramps.md`, `pieces.md`,
 `notes.md`, `geneweb.md`, `enquetes.md` (état de recherche reprenable), `contexte-historique.md` (contexte
-historique sourcé : parcours d'usage, six outils, services, rédaction et contrôle), `presse-ancienne.md` (Gallica : API, page imprimée, notice et repli OAI-PMH de `gallica_notice` sur `oai.bnf.fr`, relevé d'accessibilité, `make capture-gallica` pour remplacer les réponses « forme documentée » des tests par des réponses réelles ; RetroNews : `presse_importer`, import manuel sans requête), `veille-ad59.md` (`make veille-ad59` :
+historique sourcé : parcours d'usage, six outils, services, rédaction et contrôle), `presse-ancienne.md` (Gallica : API, page imprimée, notice et repli OAI-PMH de `gallica_notice` sur `oai.bnf.fr`, relevé d'accessibilité, `make capture-gallica` pour remplacer les réponses « forme documentée » des tests par des réponses réelles ; RetroNews : `presse_importer`, import manuel sans requête), `courrier.md` (`courrier_proposer` / `courrier_envoyer` : note Courrier, envoi SMTP ; les identifiants `GENEALOGISTE_SMTP_*` ne sont lus que par `courrier/smtp.py`, jamais ajoutés à `Config` ni renvoyés), `veille-ad59.md` (`make veille-ad59` :
 dérive des formulaires AD59, forum des ajouts, classeur millésimé ; étape réseau explicite, aucun outil MCP). Variables d'environnement : `README.md` et `.env.example`.
 
 ## Distribution Codex

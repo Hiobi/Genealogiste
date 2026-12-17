@@ -47,6 +47,8 @@ from .contexte import services as services_contexte
 from .contexte import verifier as contexte_verifier_mod
 from .contexte.registre import RegistreReferences
 from .contexte.requete import residus_identite
+from .courrier import brouillons as courriers
+from .courrier import smtp as courrier_smtp
 from .enquetes import MOTIF_CONTEXTE_SEUL, EnqueteError, Enquetes, piste_contexte_seul
 from .export import charts, chemins_medias, gramps_xml
 from .export.fiche import fiche_markdown, gaps, tree_gaps
@@ -1674,6 +1676,110 @@ def communicabilite(document: str, date_document: str = "", date_naissance: str 
     droit, reference), service_archives = Archives de l'État (AGATHA) ; autre type : communicable null, aucun
     délai français transposé."""
     return communicability_online(document, date_document, date_naissance, date_deces, lieu, personne)
+
+
+PERSONNE_COURRIER_REQUISE = {
+    "refus": "personne obligatoire : identifiant de l'arbre de la personne (décédée) que le courrier concerne "
+             "(arbre_recherche). Sans lui, la garde des vivants ne peut pas être appliquée."}
+
+
+def _refus_courrier(refus: dict) -> dict:
+    """Refus de la garde des vivants pour un courrier (#470), complété d'un conseil quand le texte désigne un
+    vivant sans nommer la personne décédée concernée."""
+    if "vivant" in refus:
+        refus["conseil"] = ("Le courrier nomme une personne présumée vivante de l'arbre sans nommer la personne "
+                            "décédée concernée : écrire ses prénom et nom tels que dans l'arbre, et retirer toute "
+                            "donnée sur un tiers vivant.")
+    return refus
+
+
+@mcp.tool()
+def courrier_proposer(personne: str, destinataire: str, objet: str, corps: str) -> dict:
+    """Prépare le brouillon d'un courrier électronique à une mairie ou à un service d'archives (demande de copie
+    d'acte, de recherche, de dérogation) : crée une note « Courrier » dans <notes>/courriers/ (frontmatter type,
+    personne, personne_id, destinataire, objet, envoye_le et reponse_le vides ; texte sous « ## Texte envoyé »).
+    RIEN n'est envoyé. personne : identifiant de l'arbre de la personne concernée, obligatoire et non présumée
+    vivante (refus sinon, rien d'écrit). destinataire : UNE adresse, « Mairie de Somain <etat-civil@exemple.fr> »
+    ou l'adresse seule, fournie par l'utilisateur ou relevée sur le site officiel du service ; ne jamais en
+    deviner une. objet : une ligne. corps : texte brut complet, signature comprise (modèle : communicabilite avec
+    lieu). Rend id (nom de la note), fichier et le texte : le montrer à l'utilisateur, qui peut le corriger dans
+    Obsidian, puis courrier_envoyer(id) après son accord explicite. Une note existante n'est jamais écrasée."""
+    a = app()
+    # Garde des vivants avant tout (rien d'écrit pour un vivant) : personne obligatoire, connue de l'arbre et non
+    # présumée vivante ; objet et texte suivent la politique commune des sorties réseau.
+    if not (personne or "").strip():
+        return dict(PERSONNE_COURRIER_REQUISE)
+    if refus := _garde(personne=personne.strip(), texte=f"{objet}\n{corps}"):
+        return _refus_courrier(refus)
+    if not a.notes.enabled():
+        return {"erreur": "Notes désactivées : définir GENEALOGISTE_NOTES_DIR (par exemple un vault Obsidian) ; le "
+                          "brouillon d'un courrier est une note."}
+    pid, tree = personne.strip(), a.tree()
+    if tree.personnes[pid].prive:
+        return {"refus": f"{pid} est une fiche privée : aucune note de courrier n'est créée à son sujet."}
+    try:
+        c = courriers.creer(a.notes.dir, pid, a.notes.link(tree, "personne", pid), destinataire, objet, corps,
+                            a.notes.today())
+    except courriers.CourrierError as exc:
+        return {"erreur": str(exc)}
+    return {"id": c.id, "fichier": str(c.chemin), "personne": pid, "destinataire": c.champs["destinataire"],
+            "objet": c.champs["objet"], "texte": c.texte, "envoye": False,
+            "smtp_configure": courrier_smtp.configure(),
+            "suite": "Montrer destinataire, objet et texte à l'utilisateur ; après son accord explicite seulement : "
+                     f"courrier_envoyer(id={c.id!r}). Le texte envoyé sera celui de la note au moment de l'envoi."}
+
+
+@mcp.tool()
+def courrier_envoyer(id: str) -> dict:
+    """Envoie par SMTP UN courrier préparé par courrier_proposer (id = nom de la note de <notes>/courriers/, sans
+    extension) à son seul destinataire, puis renseigne envoye_le dans la note. Demande l'accord de l'utilisateur à
+    chaque appel : lui montrer avant destinataire, objet et texte. Le texte envoyé est celui de la section
+    « ## Texte envoyé » de la note, relue au moment de l'envoi. Refus, sans aucune connexion : courrier déjà
+    envoyé (envoye_le renseigné), personne_id absent, inconnu ou présumé vivant, texte nommant un vivant, mode
+    hors ligne, écriture interdite, réglages SMTP absents. Les identifiants (GENEALOGISTE_SMTP_* du .env local)
+    sont lus par le module d'envoi seulement : jamais renvoyés, journalisés ni écrits ; ne jamais lire le .env ni
+    demander le mot de passe à l'utilisateur. Connexion chiffrée, certificat vérifié. Rend envoye (true/false),
+    copie (aucune, copie cachée ou dossier IMAP, selon GENEALOGISTE_SMTP_COPIE) ou erreur (message nettoyé).
+    Tracé au journal (source courrier), sans le texte. Jamais d'envoi en série : un appel, un courrier, un accord."""
+    a = app()
+    if not a.notes.enabled():
+        return {"erreur": "Notes désactivées : définir GENEALOGISTE_NOTES_DIR."}
+    try:
+        c = courriers.lire(a.notes.dir, id)
+        if c.champs.get("envoye_le"):
+            return {"refus": f"Courrier déjà envoyé le {c.champs['envoye_le']} : aucun second envoi. Pour une "
+                             "relance, préparer un nouveau courrier (courrier_proposer).", "id": c.id}
+        pid = c.champs.get("personne_id", "")
+        if not pid:
+            return {"refus": "personne_id absent du frontmatter de la note : identifiant de l'arbre de la personne "
+                             "concernée requis pour la garde des vivants. L'ajouter à la note, ou passer par "
+                             "courrier_proposer.", "id": c.id}
+        _, adresse, objet, texte = courriers.controler(c.champs.get("destinataire", ""), c.champs.get("objet", ""),
+                                                       c.texte)
+    except courriers.CourrierError as exc:
+        return {"erreur": str(exc)}
+    # Garde rejouée sur la note relue : personne_id et texte ont pu changer depuis le brouillon.
+    if refus := _garde(personne=pid, texte=f"{objet}\n{texte}"):
+        return {**_refus_courrier(refus), "id": c.id}
+    if a.config.offline:
+        return {"erreur": "Mode hors ligne (GENEALOGISTE_OFFLINE) : aucun envoi.", "id": c.id}
+    res = courrier_smtp.envoyer(c.champs["destinataire"], objet, texte, delai=a.config.http_timeout)
+    parametres = {"id": c.id, "destinataire": adresse, "objet": objet}
+    if not res["envoye"]:
+        entree = a.journal.add("courrier", "envoi", parametres, "erreur", resume=res["erreur"], personne=pid)
+        return {"id": c.id, "envoye": False, "erreur": res["erreur"], "etape": res.get("etape", ""),
+                "journal": entree, "note": "Rien n'a été envoyé ; la note est inchangée."}
+    jour = a.notes.today()
+    out = {"id": c.id, "envoye": True, "destinataire": c.champs["destinataire"], "objet": objet,
+           "envoye_le": jour.isoformat(), "copie": res.get("copie", "aucune"), "fichier": str(c.chemin)}
+    try:
+        courriers.marquer_envoye(c, jour)
+    except OSError as exc:
+        out["alerte"] = (f"Courrier envoyé, mais envoye_le n'a pas pu être écrit dans la note "
+                         f"({type(exc).__name__}) : le renseigner à la main pour éviter un second envoi.")
+    out["journal"] = a.journal.add("courrier", "envoi", parametres, "manuel", nb_resultats=1,
+                                   resume=f"Courrier envoyé à {adresse} : {objet}", personne=pid)
+    return out
 
 
 @mcp.tool()
@@ -3808,6 +3914,9 @@ def main() -> None:
         etat_contact = {"configure": "configuré", "absent": "absent"}.get(
             a.config.etat_contact, f"IGNORÉ — {a.config.contact_motif}")
         print("Contact User-Agent (GENEALOGISTE_CONTACT) :", etat_contact)
+        # Courrier SMTP (#470) : présence seulement, jamais une valeur (hôte, compte et mot de passe compris).
+        print("Courrier SMTP :", ", ".join(f"{v.removeprefix(courrier_smtp.PREFIXE)} {e}"
+                                           for v, e in courrier_smtp.presence().items()))
         langues = pdf_md._tesseract_langues(a.config.tesseract)
         if langues is None:
             cmd = pdf_md.commande_installation(["fra"]).get("commande") or "voir docs/pieces.md"
