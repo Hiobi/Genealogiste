@@ -137,6 +137,8 @@ dossier existant, base depuis zéro, arbre GEDCOM ou Gramps Web. Obsidian n’es
   Obsidian (`courriers/`), `courrier_envoyer` l’envoie depuis votre boîte par SMTP, un courrier à la fois et après
   votre accord, puis note la date d’envoi. Réglages `GENEALOGISTE_SMTP_*` dans votre `.env` local : le mot de passe
   n’est jamais transmis au modèle, affiché ni journalisé ; aucun courrier au sujet d’une personne présumée vivante
+  Sur option, `courrier_releve` et `courrier_reponse_enregistrer` lisent en lecture seule les réponses reçues
+  et les rangent dans la note, pièces jointes comprises
   ([usage et réglages](docs/courrier.md), [garanties](docs/securite.md#courrier-smtp--identifiants-hors-du-modèle)).
 - Pour une recherche sans surveillance (`/genealogiste:campagne`, tâche planifiée), `GENEALOGISTE_ECRITURE=interdite`
   fait refuser par le serveur lui-même toute écriture, quel que soit le mode de permission du client ; les

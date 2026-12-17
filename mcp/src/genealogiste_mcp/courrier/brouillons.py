@@ -118,16 +118,78 @@ def lire(notes_dir: Path, ident: str) -> Courrier:
     return Courrier(ident, chemin, champs, _texte_envoye(corps))
 
 
-def marquer_envoye(courrier: Courrier, jour: date) -> None:
-    """Renseigne ``envoye_le`` dans le frontmatter, sans toucher au reste ; remplacement atomique."""
-    texte = courrier.chemin.read_text(encoding="utf-8")
-    lignes, corps = _split(texte)
-    ligne = f"envoye_le: {jour.isoformat()}"
-    if any(x.startswith("envoye_le:") for x in lignes):
-        lignes = [ligne if x.startswith("envoye_le:") else x for x in lignes]
-    else:
-        lignes.append(ligne)
+def _poser(lignes: list[str], cle: str, valeur: str) -> list[str]:
+    ligne = f"{cle}: {valeur}"
+    if any(x.startswith(cle + ":") for x in lignes):
+        return [ligne if x.startswith(cle + ":") else x for x in lignes]
+    return [*lignes, ligne]
+
+
+def _reecrire(courrier: Courrier, champs: dict[str, str], ajout: str = "") -> None:
+    """Pose des champs du frontmatter et ajoute un texte en fin de note, sans toucher au reste ; remplacement
+    atomique."""
+    lignes, corps = _split(courrier.chemin.read_text(encoding="utf-8"))
+    for cle, valeur in champs.items():
+        lignes = _poser(lignes, cle, valeur)
+    if ajout:
+        corps = corps.rstrip("\n") + "\n\n" + ajout.rstrip("\n") + "\n"
     tmp = courrier.chemin.with_name(courrier.chemin.name + ".tmp")
     tmp.write_text("---\n" + "\n".join(lignes) + "\n---\n" + corps, encoding="utf-8")
     os.replace(tmp, courrier.chemin)
-    courrier.champs["envoye_le"] = jour.isoformat()
+
+
+def marquer_envoye(courrier: Courrier, jour: date, message_id: str = "") -> None:
+    """Renseigne ``envoye_le`` (et ``message_id``, qui rattache les réponses, #473) dans le frontmatter."""
+    champs = {"envoye_le": jour.isoformat()}
+    if re.fullmatch(r"<[^<>\s\"]{3,250}>", message_id or ""):
+        champs["message_id"] = json.dumps(message_id)
+    _reecrire(courrier, champs)
+    courrier.champs.update(envoye_le=jour.isoformat(), message_id=message_id)
+
+
+def envoyes(notes_dir: Path) -> list[Courrier]:
+    """Courriers envoyés (``envoye_le`` renseigné) du dossier, notes illisibles ignorées."""
+    out = []
+    dossier = Path(notes_dir) / DOSSIER
+    for chemin in sorted(dossier.glob("*.md")) if dossier.is_dir() else []:
+        try:
+            c = lire(notes_dir, chemin.stem)
+        except (CourrierError, OSError, UnicodeDecodeError):
+            continue
+        if c.champs.get("envoye_le"):
+            out.append(c)
+    return out
+
+
+def _cloture(texte: str) -> str:
+    """Clôture de bloc de code plus longue que toute suite d'accents graves du texte."""
+    return "`" * max(3, max((len(m) for m in re.findall(r"`+", texte)), default=0) + 1)
+
+
+def marque_reponse(reference: str) -> str:
+    return f"(réf. {reference})"
+
+
+def deja_enregistree(courrier: Courrier, reference: str) -> bool:
+    return marque_reponse(reference) in courrier.chemin.read_text(encoding="utf-8")
+
+
+def enregistrer_reponse(courrier: Courrier, reference: str, jour: date, expediteur: str, objet: str, texte: str,
+                        pieces: list[str]) -> None:
+    """Ajoute la réponse en fin de note (section « ## Réponse » créée au besoin) et renseigne ``reponse_le`` s'il
+    est vide. Le texte reçu est un contenu externe : écrit dans un bloc de code, où ni titre, ni lien, ni requête
+    Dataview ne sont actifs."""
+    corps = _split(courrier.chemin.read_text(encoding="utf-8"))[1]
+
+    def une_ligne(v) -> str:
+        return " ".join(str(v).split()).replace("`", "'")[:200]
+
+    cloture = _cloture(texte)
+    bloc = [] if re.search(r"^## Réponse[ \t]*$", corps, flags=re.M) else ["## Réponse", ""]
+    bloc += [f"### Réponse du {jour.isoformat()} {marque_reponse(reference)}", "",
+             f"- De : `{une_ligne(expediteur)}`", f"- Objet : `{une_ligne(objet)}`"]
+    bloc += [f"- Pièce jointe : [[{p}]]" for p in pieces]
+    bloc += ["", "Texte reçu (contenu externe, non vérifié) :", "", cloture + "text", texte.strip(), cloture]
+    champs = {} if courrier.champs.get("reponse_le") else {"reponse_le": jour.isoformat()}
+    _reecrire(courrier, champs, "\n".join(bloc))
+    courrier.champs.update(champs)

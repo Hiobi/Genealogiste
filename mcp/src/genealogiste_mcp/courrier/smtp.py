@@ -31,10 +31,14 @@ HOTE, PORT, UTILISATEUR = PREFIXE + "HOTE", PREFIXE + "PORT", PREFIXE + "UTILISA
 MOT_DE_PASSE, EXPEDITEUR = PREFIXE + "MOT_DE_PASSE", PREFIXE + "EXPEDITEUR"
 SECURITE, COPIE = PREFIXE + "SECURITE", PREFIXE + "COPIE"
 IMAP_HOTE, IMAP_PORT, IMAP_DOSSIER = PREFIXE + "IMAP_HOTE", PREFIXE + "IMAP_PORT", PREFIXE + "IMAP_DOSSIER"
+# relève des réponses (#473, courrier/releve.py) : désactivée sans RELEVE
+RELEVE, IMAP_RECEPTION = PREFIXE + "RELEVE", PREFIXE + "IMAP_RECEPTION"
 REQUISES = (HOTE, UTILISATEUR, MOT_DE_PASSE, EXPEDITEUR)
-VARIABLES = (HOTE, PORT, UTILISATEUR, MOT_DE_PASSE, EXPEDITEUR, SECURITE, COPIE, IMAP_HOTE, IMAP_PORT, IMAP_DOSSIER)
+VARIABLES = (HOTE, PORT, UTILISATEUR, MOT_DE_PASSE, EXPEDITEUR, SECURITE, COPIE, IMAP_HOTE, IMAP_PORT, IMAP_DOSSIER,
+             RELEVE, IMAP_RECEPTION)
 SECURITES = ("starttls", "ssl")
 COPIES = ("aucune", "cci", "imap")
+RELEVES = ("non", "entetes", "texte")
 MASQUE = "***"
 _ADRESSE = re.compile(r"[^@\s<>,;:\"']+@[^@\s<>,;:\"']+\.[^@\s<>,;:\"'.]+")
 
@@ -55,6 +59,8 @@ class Reglages:
     imap_hote: str = ""
     imap_port: int = 993
     imap_dossier: str = "Sent"
+    releve: str = "non"
+    imap_reception: str = "INBOX"
 
 
 def presence(env=None) -> dict[str, str]:
@@ -118,7 +124,9 @@ def lire(env=None) -> Reglages:
                     expediteur=expediteur, securite=securite, copie=copie,
                     imap_hote=(env.get(IMAP_HOTE) or "").strip() or hote,
                     imap_port=_entier(env, IMAP_PORT, 993),
-                    imap_dossier=(env.get(IMAP_DOSSIER) or "").strip() or "Sent")
+                    imap_dossier=(env.get(IMAP_DOSSIER) or "").strip() or "Sent",
+                    releve=_choix(env, RELEVE, RELEVES, "non"),
+                    imap_reception=(env.get(IMAP_RECEPTION) or "").strip() or "INBOX")
 
 
 def _b64(texte: str) -> str:
@@ -268,7 +276,8 @@ def envoyer(destinataire: str, objet: str, corps: str, delai: float = 30.0, env=
                 serveur.close()
         if cibles[0] in (refuses or {}):
             return {"envoye": False, "etape": etape, "erreur": "Destinataire refusé par le serveur."}
-        out = {"envoye": True, "copie": {"aucune": "aucune", "cci": "copie cachée à l'expéditeur"}.get(reglages.copie)}
+        out = {"envoye": True, "message_id": str(msg["Message-ID"]),
+               "copie": {"aucune": "aucune", "cci": "copie cachée à l'expéditeur"}.get(reglages.copie)}
         if reglages.copie == "imap":
             etape = "copie IMAP"
             try:

@@ -139,6 +139,12 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     # par appel ; refusé avec GENEALOGISTE_ECRITURE=interdite (campagne sans surveillance).
     "courrier_proposer": (PROPOSITION, PROPOSITION),
     "courrier_envoyer": (IDENTIFIANTS, ECRITURE),
+    # relève des réponses (#473) : connexion IMAP en lecture seule avec les identifiants de l'utilisateur, limitée
+    # aux messages rattachés à un courrier envoyé. Classe « écriture » pour les deux : identifiants ; contenu d'un
+    # tiers remis au modèle ; reponse_enregistrer modifie une note et dépose des pièces jointes. Aucun paramètre
+    # de personne n'est envoyé (seule une date part vers le serveur IMAP) : hors GARDE_VIVANTS.
+    "courrier_releve": (IDENTIFIANTS, ECRITURE),
+    "courrier_reponse_enregistrer": (IDENTIFIANTS, ECRITURE),
     # arbre
     "arbre_info": (LECTURE, LECTURE),
     "arbre_recherche": (LECTURE, LECTURE),

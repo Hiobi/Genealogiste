@@ -1,0 +1,289 @@
+"""Relève IMAP des réponses aux courriers envoyés (#473). Lecture seule, désactivée par défaut.
+
+Garanties (docs/securite.md, « Courrier : relève des réponses ») :
+
+- aucune connexion sans ``GENEALOGISTE_SMTP_RELEVE`` (``entetes`` ou ``texte``) ; identifiants lus par
+  ``courrier/smtp.py``, jamais renvoyés ; erreurs passées par ``smtp.masquer`` ; TLS, certificat vérifié ;
+- boîte ouverte en lecture seule (``EXAMINE``) et messages lus par ``BODY.PEEK`` : aucun marquage, déplacement ni
+  suppression ;
+- seuls les messages rattachés à un courrier envoyé sortent du module : par fil (``In-Reply-To`` / ``References``
+  citent le ``message_id`` de la note) ou par adresse (expéditeur = destinataire du courrier, message postérieur à
+  l'envoi). Les autres ne sont que comptés ;
+- le contenu reçu est une donnée non fiable : texte borné, HTML réduit en texte ; pièces jointes admises sur
+  l'extension ET la signature du fichier (PDF, JPEG, PNG, TIFF), taille et nombre plafonnés, jamais ouvertes."""
+
+from __future__ import annotations
+
+import email
+import imaplib
+import re
+import ssl
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from email import policy
+from email.utils import getaddresses, parsedate_to_datetime
+from html.parser import HTMLParser
+
+from . import smtp
+
+JOURS_MAX, MESSAGES_MAX = 365, 300
+MESSAGE_MAX = 25 * 1024 * 1024
+TEXTE_MAX = 20000
+PIECE_MAX, PIECES_MAX = 15 * 1024 * 1024, 10
+SIGNATURES = {".pdf": (b"%PDF-",), ".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",),
+              ".png": (b"\x89PNG\r\n\x1a\n",), ".tif": (b"II*\x00", b"MM\x00*"), ".tiff": (b"II*\x00", b"MM\x00*")}
+ENTETES = "BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES FROM SUBJECT DATE)]"
+_MOIS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_REFERENCE = re.compile(r"(\d{1,12})-(\d{1,12})")
+_MSGID = re.compile(r"<[^<>\s]+>")
+REFERENCE_INVALIDE = "reference : valeur rendue par courrier_releve attendue (deux nombres, « 12-345 »)."
+
+
+def reference_valide(reference: str) -> bool:
+    return bool(_REFERENCE.fullmatch((reference or "").strip()))
+
+
+class ReleveError(RuntimeError):
+    """Refus ou erreur de la relève ; message déjà nettoyé, destiné au modèle."""
+
+
+@dataclass
+class Entete:
+    reference: str
+    expediteur: str  # adresse seule, en minuscules
+    de: str  # « Nom <adresse> » tel que reçu, sur une ligne
+    objet: str
+    date: date | None
+    fils: frozenset[str]  # Message-ID cités par In-Reply-To et References
+
+
+@dataclass
+class Piece:
+    nom: str
+    octets: bytes = field(repr=False)
+
+
+@dataclass
+class Message:
+    entete: Entete
+    texte: str
+    tronque: bool
+    pieces: list[Piece]
+    ecartees: list[str]  # « nom : motif » des pièces jointes refusées
+
+
+def _une_ligne(valeur, limite: int = 300) -> str:
+    return " ".join(str(valeur or "").split())[:limite]
+
+
+def _entete(reference: str, brut: bytes) -> Entete:
+    msg = email.message_from_bytes(brut, policy=policy.default)
+
+    def champ(nom: str) -> str:
+        try:
+            return str(msg.get(nom) or "")
+        except Exception:  # noqa: BLE001 : en-tête malformé d'un message quelconque de la boîte
+            return ""
+
+    adresses = getaddresses([champ("From")])
+    try:
+        jour = parsedate_to_datetime(champ("Date")).date()
+    except (TypeError, ValueError):
+        jour = None
+    return Entete(reference=reference, expediteur=(adresses[0][1] if adresses else "").strip().lower(),
+                  de=_une_ligne(champ("From")), objet=_une_ligne(champ("Subject")), date=jour,
+                  fils=frozenset(_MSGID.findall(champ("In-Reply-To") + " " + champ("References"))))
+
+
+def rattacher(entete: Entete, courrier) -> str:
+    """« fil », « adresse » ou « » : lien entre un message reçu et un courrier envoyé (brouillons.Courrier)."""
+    champs = courrier.champs
+    if champs.get("message_id") and champs["message_id"] in entete.fils:
+        return "fil"
+    try:
+        _, adresse = smtp.adresse_valide(champs.get("destinataire", ""))
+        envoi = date.fromisoformat(champs.get("envoye_le", ""))
+    except ValueError:
+        return ""
+    if entete.expediteur == adresse.lower() and entete.date and entete.date >= envoi:
+        return "adresse"
+    return ""
+
+
+class _Texte(HTMLParser):
+    """HTML réduit en texte : balises retirées, contenu des scripts et des styles ignoré."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.morceaux, self.ignore = [], 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style", "head", "title"):
+            self.ignore += 1
+        elif tag in ("br", "p", "div", "tr", "li", "h1", "h2", "h3"):
+            self.morceaux.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style", "head", "title") and self.ignore:
+            self.ignore -= 1
+        elif tag in ("p", "div", "tr"):
+            self.morceaux.append("\n")
+
+    def handle_data(self, data):
+        if not self.ignore:
+            self.morceaux.append(data)
+
+
+def texte_de(msg) -> str:
+    """Texte lisible du message : partie text/plain, à défaut text/html réduit en texte."""
+    try:
+        partie = msg.get_body(preferencelist=("plain", "html"))
+        contenu = partie.get_content() if partie is not None else ""
+        if partie is not None and partie.get_content_subtype() == "html":
+            lecteur = _Texte()
+            lecteur.feed(contenu)
+            contenu = "".join(lecteur.morceaux)
+    except Exception:  # noqa: BLE001 : jeu de caractères ou structure MIME invalides
+        return ""
+    contenu = re.sub(r"[^\S\n]+", " ", str(contenu).replace("\r", "").replace("\0", ""))
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(ligne.strip() for ligne in contenu.split("\n"))).strip()
+
+
+def pieces_de(msg) -> tuple[list[Piece], list[str]]:
+    admises, ecartees = [], []
+    for partie in msg.iter_attachments():
+        nom = _une_ligne(partie.get_filename() or "sans nom", 120)
+        extension = "." + nom.rpartition(".")[2].lower() if "." in nom else ""
+        if extension not in SIGNATURES:
+            ecartees.append(f"{nom} : type non admis (PDF, JPEG, PNG, TIFF seulement)")
+            continue
+        try:
+            octets = partie.get_payload(decode=True) or b""
+        except Exception:  # noqa: BLE001
+            octets = b""
+        if not octets.startswith(SIGNATURES[extension]):
+            ecartees.append(f"{nom} : contenu différent de son extension")
+        elif len(octets) > PIECE_MAX:
+            ecartees.append(f"{nom} : plus de {PIECE_MAX // (1024 * 1024)} Mo")
+        elif len(admises) >= PIECES_MAX:
+            ecartees.append(f"{nom} : au-delà de {PIECES_MAX} pièces jointes")
+        else:
+            admises.append(Piece(nom, octets))
+    return admises, ecartees
+
+
+class Boite:
+    """Boîte de réception ouverte en lecture seule. ``with Boite(reglages, delai) as b`` ; lève ReleveError."""
+
+    def __init__(self, reglages: smtp.Reglages, delai: float):
+        self.reglages, self.delai, self.imap, self.validite, self.etape = reglages, delai, None, "", "connexion"
+
+    def __enter__(self) -> Boite:
+        r = self.reglages
+        try:
+            self.imap = imaplib.IMAP4_SSL(r.imap_hote, r.imap_port, ssl_context=ssl.create_default_context(),
+                                          timeout=self.delai)
+            self.etape = "authentification"
+            self.imap.login(r.utilisateur, r.mot_de_passe)
+            self.etape = "ouverture du dossier"
+            etat, _ = self.imap.select(smtp.dossier_imap(r.imap_reception), readonly=True)  # EXAMINE
+            if etat != "OK":
+                raise imaplib.IMAP4.error(f"dossier {r.imap_reception!r} introuvable")
+            etat, donnees = self.imap.response("UIDVALIDITY")
+            self.validite = (donnees[0] or b"0").decode("ascii", "replace") if donnees else "0"
+            if not self.validite.isdigit():
+                self.validite = "0"
+        except Exception as exc:  # noqa: BLE001
+            self._fermer()
+            raise self._erreur(exc) from None
+        return self
+
+    def __exit__(self, *exc_info) -> None:
+        self._fermer()
+
+    def _fermer(self) -> None:
+        if self.imap is not None:
+            try:
+                self.imap.logout()
+            except Exception:  # noqa: BLE001, S110
+                pass
+            self.imap = None
+
+    def _erreur(self, exc: BaseException) -> ReleveError:
+        if isinstance(exc, ReleveError):
+            return exc
+        return ReleveError(smtp.masquer(smtp._decrire(exc, self.etape), self.reglages))
+
+    def _uid(self, *args):
+        etat, donnees = self.imap.uid(*args)
+        if etat != "OK":
+            raise imaplib.IMAP4.error(f"commande {args[0]} refusée")
+        return donnees
+
+    def entetes(self, depuis: date) -> list[Entete]:
+        """En-têtes des messages reçus depuis ``depuis`` (les MESSAGES_MAX plus récents)."""
+        self.etape = "recherche"
+        try:
+            critere = f"{depuis.day:02d}-{_MOIS[depuis.month - 1]}-{depuis.year}"
+            uids = (self._uid("SEARCH", None, "SINCE", critere)[0] or b"").split()[-MESSAGES_MAX:]
+            if not uids:
+                return []
+            self.etape = "lecture des en-têtes"
+            donnees = self._uid("FETCH", b",".join(uids), f"(UID {ENTETES})")
+        except Exception as exc:  # noqa: BLE001
+            raise self._erreur(exc) from None
+        out = []
+        for i, element in enumerate(donnees):
+            if not isinstance(element, tuple):
+                continue
+            # UID avant le littéral, ou après lui dans l'élément suivant, selon le serveur
+            suite = donnees[i + 1] if i + 1 < len(donnees) and isinstance(donnees[i + 1], bytes) else b""
+            if m := re.search(rb"UID (\d+)", element[0]) or re.search(rb"UID (\d+)", suite):
+                out.append(_entete(f"{self.validite}-{m.group(1).decode()}", element[1]))
+        return out
+
+    def message(self, reference: str) -> Message:
+        """Message complet d'une référence rendue par ``entetes`` ; refus si la boîte a été renumérotée."""
+        m = _REFERENCE.fullmatch((reference or "").strip())
+        if not m:
+            raise ReleveError(REFERENCE_INVALIDE)
+        if m.group(1) != self.validite:
+            raise ReleveError("reference périmée (la boîte a été renumérotée par le serveur) : relancer "
+                              "courrier_releve.")
+        self.etape = "lecture du message"
+        try:
+            donnees = self._uid("FETCH", m.group(2), "(UID RFC822.SIZE)")
+            taille = re.search(rb"RFC822\.SIZE (\d+)", b" ".join(d for d in donnees if isinstance(d, bytes)))
+            if not taille:
+                raise ReleveError("Message introuvable : relancer courrier_releve.")
+            if int(taille.group(1)) > MESSAGE_MAX:
+                raise ReleveError(f"Message de plus de {MESSAGE_MAX // (1024 * 1024)} Mo : à ouvrir dans votre "
+                                  "messagerie.")
+            donnees = self._uid("FETCH", m.group(2), "(UID BODY.PEEK[])")
+        except Exception as exc:  # noqa: BLE001
+            raise self._erreur(exc) from None
+        brut = next((e[1] for e in donnees if isinstance(e, tuple)), None)
+        if not brut:
+            raise ReleveError("Message introuvable : relancer courrier_releve.")
+        msg = email.message_from_bytes(brut, policy=policy.default)
+        texte = texte_de(msg)
+        pieces, ecartees = pieces_de(msg)
+        return Message(_entete(reference.strip(), brut), texte[:TEXTE_MAX], len(texte) > TEXTE_MAX, pieces, ecartees)
+
+
+def reglages(env=None) -> smtp.Reglages:
+    """Réglages de la relève ; ReleveError si elle n'est pas activée ou si les réglages sont invalides."""
+    try:
+        r = smtp.lire(env)
+    except smtp.ReglagesInvalides as exc:
+        raise ReleveError(str(exc)) from None
+    if r.releve == "non":
+        raise ReleveError(f"Relève des réponses désactivée : définir {smtp.RELEVE}=entetes ou texte dans le .env "
+                          "local (docs/courrier.md). Aucune connexion n'a été ouverte.")
+    return r
+
+
+def depuis(aujourdhui: date, jours: int) -> date:
+    return aujourdhui - timedelta(days=max(1, min(int(jours), JOURS_MAX)))
+
+
