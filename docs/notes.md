@@ -235,6 +235,7 @@ les relire avant tout partage.
 | `notes_lire(id)` | fiche complète, texte libre compris (générée si absente) |
 | `notes_ajouter(id, texte, section)` | entrée datée dans le texte libre |
 | `courrier_proposer(…)`, `courrier_envoyer(id)` | brouillon d'une demande dans `courriers/`, puis envoi SMTP après accord ([courrier.md](courrier.md)) |
+| `courrier_releve(jours)`, `courrier_reponse_enregistrer(id, reference)` | réponses reçues (IMAP, lecture seule), rangées dans la note du courrier avec leurs pièces jointes |
 
 ## Personnes vivantes
 

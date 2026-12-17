@@ -63,7 +63,7 @@ de Claude Code (#153).
 | Lecture | aucune écriture hors du cache et du journal internes | sans confirmation | `arbre_*` en lecture, `gramps_grouper_noms`, `archives_service`, `sources_catalogue`, `liens_recherche`, `variantes_noms`, `journal_ajouter`, `source_collee`, `pdf_markdown` |
 | Collecte | réseau et/ou écriture **additive et réversible** dans un répertoire géré par le plugin (cache, journal, pièce nouvelle archivée avec sa note) ; jamais d'écrasement ni de suppression, jamais l'arbre ni Gramps Web | sans confirmation | sources externes, `ark_resoudre`, `archive_image`, `archives_naviguer`, `archives_planche`, `piece_archiver`, `enquete_ouvrir`, `enquete_noter`, `archives_sonder`, `gramps_synchroniser`, `rapport_campagne_enregistrer` |
 | Proposition | prépare une modification sans l'écrire (diff et jeton, file de propositions) | sans confirmation | `cassini_preparer`, `courrier_proposer`, `arbre_proposer`, `propositions_*`, `pieces_proposer`, `marqueurs_migrer_proposer`, `anom_migrer_urls`, `gramps_bascule_proposer`, `gramps_recalculer_notes`, `gramps_structurer_lieux`, `gramps_dater_lieux`, `gramps_normaliser_types`, `gramps_proteger_vivants` |
-| Écriture | arbre, Gramps Web, fichiers de l'utilisateur (notes, pièces existantes, exports), suppression, envoi de ses fichiers à un tiers, identifiants, reconnaissance de visages (résultats transmis au modèle de langage) | confirmation demandée | `courrier_envoyer`, `visages_comparer`, `visages_comparer_dossier`, `visages_suggerer`, `cassini_installer`, `cassini_desinstaller`, `arbre_appliquer`, `pieces_appliquer`, `marqueurs_migrer_appliquer`, `rapport_enregistrer`, `media_enregistrer`, `arbre_exporter`, `notes_*`, `cache_purger`, `gramps_tirer`, `familysearch_exporter`, `matchid_appariement_csv`, `agatha_connexion`, `agatha_image`, `presse_importer` |
+| Écriture | arbre, Gramps Web, fichiers de l'utilisateur (notes, pièces existantes, exports), suppression, envoi de ses fichiers à un tiers, identifiants, reconnaissance de visages (résultats transmis au modèle de langage) | confirmation demandée | `courrier_envoyer`, `courrier_releve`, `courrier_reponse_enregistrer`, `visages_comparer`, `visages_comparer_dossier`, `visages_suggerer`, `cassini_installer`, `cassini_desinstaller`, `arbre_appliquer`, `pieces_appliquer`, `marqueurs_migrer_appliquer`, `rapport_enregistrer`, `media_enregistrer`, `arbre_exporter`, `notes_*`, `cache_purger`, `gramps_tirer`, `familysearch_exporter`, `matchid_appariement_csv`, `agatha_connexion`, `agatha_image`, `presse_importer` |
 
 **Outils en deux temps** (table `CONDITIONS`) : classés d'après leur effet maximal, mais le hook lit l'entrée
 de l'appel pour ne demander l'accord qu'au moment de l'écriture :
@@ -832,6 +832,51 @@ tiers : c'est l'objet de l'accord demandé à chaque envoi, à donner après rel
 Tests : `tests/test_courrier.py` (SMTP et IMAP simulés, aucun réseau) : envoi nominal, TLS, copie, échecs sans
 fuite du mot de passe dans les réponses, les journaux, les notes ni la configuration, refus pour un vivant,
 accord requis, `envoye_le`.
+
+## Courrier : relève des réponses
+
+`courrier/releve.py`, #473 ; usage : [courrier.md](courrier.md#réponses-reçues). `courrier_releve` et
+`courrier_reponse_enregistrer` lisent la boîte de réception du compte d'envoi. Le risque n'est plus une sortie
+de données mais une entrée : du contenu écrit par un tiers arrive dans une note et, sur option, devant le modèle.
+
+1. **Désactivé par défaut.** Sans `GENEALOGISTE_SMTP_RELEVE` (`entetes` ou `texte`), aucune connexion. Sans courrier
+   envoyé dans les notes, aucune connexion non plus.
+2. **Lecture seule.** Boîte ouverte par `EXAMINE` (`select(readonly=True)`), messages lus par `BODY.PEEK` : aucun
+   marquage, déplacement, dépôt ni suppression. Le module n'émet que `SEARCH` et `FETCH`.
+3. **Identifiants.** Ceux de l'envoi, lus par `courrier/smtp.py`, sous les mêmes règles : jamais renvoyés,
+   journalisés ni écrits ; erreurs IMAP passées par `smtp.masquer` ; TLS, certificat et nom d'hôte vérifiés.
+4. **Un accord par appel.** Classe « écriture » (effet « identifiants ») pour les deux outils ; refus avec
+   `GENEALOGISTE_ECRITURE=interdite` et hors ligne. Pas de relève périodique.
+5. **Périmètre : les réponses aux courriers envoyés.** Un message ne sort du module que s'il se rattache à une
+   note envoyée : par fil (`In-Reply-To` / `References` citent son `message_id`) ou par adresse (expéditeur =
+   destinataire, message postérieur à l'envoi). `courrier_releve` ne rend ni texte ni en-tête des autres messages,
+   seulement leur nombre. `courrier_reponse_enregistrer` rejoue le rattachement sur le message relu : une
+   `reference` désignant un autre message de la boîte est refusée, rien n'est rendu ni écrit.
+6. **Contenu non fiable.** L'en-tête `From` n'authentifie personne : le rattachement par adresse peut être obtenu
+   par usurpation, et un fil par quiconque connaît le `message_id`. Le texte reçu est donc toujours une donnée :
+   borné à 20 000 caractères, HTML réduit en texte (scripts et styles écartés), rendu sous `texte_externe` avec un
+   avertissement explicite, et seulement avec `GENEALOGISTE_SMTP_RELEVE=texte`. Dans la note, il est écrit dans un
+   bloc de code dont la clôture est plus longue que toute suite d'accents graves du texte : ni titre, ni lien, ni
+   requête Dataview actifs ; expéditeur et objet sont mis sur une ligne, en code. L'ajout se fait en fin de note :
+   le frontmatter et la section « Texte envoyé » ne peuvent pas être modifiés par un message reçu.
+7. **Pièces jointes.** Admises sur l'extension ET la signature du fichier (PDF, JPEG, PNG, TIFF) ; 15 Mo par
+   fichier, 10 par message, message de 25 Mo au plus. Nom assaini, écriture confinée à
+   `<notes>/courriers/<id> - pièces/` (`chemins.nom_simple`, `chemins.sous`), création exclusive. Le serveur ne les
+   ouvre ni ne les exécute. Une signature valide ne prouve pas l'innocuité d'un PDF : l'ouvrir avec un lecteur à
+   jour.
+8. **Journal.** Source `courrier`, opérations `releve` et `reponse` : id de la note, référence, nombre de pièces ;
+   jamais le texte, l'expéditeur ni l'objet.
+
+Limites : avec `texte`, le contenu d'une réponse est transmis au fournisseur du modèle de langage, y compris ce
+qu'elle dirait d'une personne vivante ; la garde des vivants porte sur ce qui sort, pas sur ce qui est reçu. Avec
+`entetes`, l'outil ne renvoie pas le texte, mais la note reste lisible par l'assistant si on le lui demande. Une
+consigne glissée dans une réponse reste un risque d'injection : les outils d'écriture demandent tous un accord,
+qui est la dernière barrière.
+
+Tests : `tests/test_courrier.py`, section « relève » : désactivation par défaut, lecture seule (toute autre
+commande IMAP fait échouer le test), rattachement par fil et par adresse, message étranger refusé, texte renvoyé
+ou non selon le réglage, bloc de code, pièces filtrées et confinées, absence du mot de passe dans toutes les
+sorties.
 
 ## Limites connues
 

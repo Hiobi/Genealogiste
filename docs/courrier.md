@@ -8,6 +8,8 @@ boîte, par SMTP, **un courrier à la fois et après votre accord**.
 |---|---|---|
 | `courrier_proposer(personne, destinataire, objet, corps)` | proposition (sans confirmation) | crée la note `<notes>/courriers/<id>.md` ; rien n'est envoyé |
 | `courrier_envoyer(id)` | écriture (accord demandé à chaque appel) | envoie le courrier de la note à son seul destinataire, puis renseigne `envoye_le` |
+| `courrier_releve(jours)` | écriture (accord demandé à chaque appel) | liste, en lecture seule, les réponses reçues rattachées à un courrier envoyé ; aucun texte de message |
+| `courrier_reponse_enregistrer(id, reference)` | écriture (accord demandé à chaque appel) | range une réponse dans la note de son courrier, renseigne `reponse_le`, dépose les pièces jointes admises |
 
 Le courrier papier (lettre recommandée en ligne) est hors périmètre. Il n'y a pas d'annuaire embarqué : l'adresse
 du service est fournie par vous, ou relevée sur son site officiel ; elle n'est jamais devinée.
@@ -25,6 +27,44 @@ du service est fournie par vous, ou relevée sur son site officiel ; elle n'est 
 4. `courrier_envoyer(id)` : Claude Code vous demande l'accord (hook), puis le serveur envoie et écrit
    `envoye_le`. La vue « Courriers sans réponse » du tableau de bord liste alors le courrier jusqu'à ce que vous
    renseigniez `reponse_le`.
+
+## Réponses reçues
+
+Désactivé par défaut (#473). Avec `GENEALOGISTE_SMTP_RELEVE`, le serveur peut lire la boîte de réception du compte
+d'envoi, **en lecture seule** : rien n'est marqué comme lu, déplacé ni supprimé. Une boîte dédiée à la généalogie
+est recommandée.
+
+1. `courrier_releve(jours=90)` liste les réponses rattachées à un courrier envoyé : expéditeur, objet, date,
+   `reference`. Aucun texte de message. Les autres messages de la boîte ne sont que comptés.
+2. `courrier_reponse_enregistrer(id, reference)` relit ce message, vérifie de nouveau le rattachement, puis :
+   - ajoute le texte reçu en fin de note, sous `## Réponse`, dans un bloc de code ;
+   - renseigne `reponse_le` s'il est vide (le courrier quitte la vue « Courriers sans réponse ») ;
+   - dépose les pièces jointes admises dans `courriers/<id> - pièces/`, sans rien écraser. Elles entrent ensuite
+     dans le circuit habituel (`/genealogiste:organise`, `piece_nommer`, `/genealogiste:transcris`).
+
+**Rattachement.** Par fil : la réponse cite le `message_id` que `courrier_envoyer` a consigné dans la note. À
+défaut, par adresse : l'expéditeur est le destinataire du courrier et le message est postérieur à l'envoi. Un
+message qui ne se rattache à aucun courrier envoyé n'est jamais lu par l'assistant, même si on lui en donne la
+référence.
+
+**Pièces jointes admises.** PDF, JPEG, PNG, TIFF, sur l'extension et sur la signature du fichier ; 15 Mo par
+fichier, 10 fichiers par message, message de 25 Mo au plus. Le reste est listé dans `pieces_ecartees` et reste dans
+votre messagerie. Le serveur n'ouvre ni n'exécute aucune pièce.
+
+**Ce que voit l'assistant.**
+
+| `GENEALOGISTE_SMTP_RELEVE` | Relève | Texte de la réponse |
+|---|---|---|
+| absent ou `non` | désactivée, aucune connexion | |
+| `entetes` | expéditeur, objet, date | écrit dans la note seulement, à lire dans Obsidian |
+| `texte` | expéditeur, objet, date | écrit dans la note et renvoyé à l'assistant (20 000 caractères au plus) |
+
+Ce que l'assistant lit part chez le fournisseur du modèle de langage. Avec `entetes`, le texte n'est pas renvoyé
+par l'outil ; il reste lisible dans la note si vous demandez ensuite à l'assistant de la lire.
+
+**Contenu non fiable.** Une réponse vient d'un tiers et l'adresse d'un expéditeur peut être usurpée. Son texte
+est rendu comme une donnée (`texte_externe`, avec un avertissement), jamais comme une consigne, et rien n'entre
+dans l'arbre sans `arbre_proposer` et votre accord.
 
 ## La note
 
@@ -53,8 +93,8 @@ Madame, Monsieur, …
 ```
 
 Une note écrite à la main d'après le modèle du kit (`_genealogiste/modeles/Courrier.md`) est envoyable si elle
-porte `personne_id`. Après l'envoi, seule la ligne `envoye_le` change ; `reponse_le` et la section `## Réponse`
-sont à vous.
+porte `personne_id`. À l'envoi, seules les lignes `envoye_le` et `message_id` changent ; `reponse_le` et la section
+`## Réponse` sont à vous, ou remplies par `courrier_reponse_enregistrer`, qui ajoute toujours en fin de note.
 
 ## Réglages
 
@@ -72,6 +112,8 @@ le dépôt ni dans une conversation.
 | `GENEALOGISTE_SMTP_COPIE` | `aucune`, `cci` (copie cachée à l'expéditeur) ou `imap` (dépôt dans le dossier des envoyés) | `aucune` |
 | `GENEALOGISTE_SMTP_IMAP_HOTE` | serveur IMAP pour `imap` (même compte, TLS, port `GENEALOGISTE_SMTP_IMAP_PORT`, 993) | l'hôte SMTP |
 | `GENEALOGISTE_SMTP_IMAP_DOSSIER` | dossier des envoyés (`Sent`, `Envoyés`, `Sent Items`… : le nom exact du serveur) | `Sent` |
+| `GENEALOGISTE_SMTP_RELEVE` | relève des réponses : `non`, `entetes` ou `texte` (voir « Réponses reçues ») | `non` |
+| `GENEALOGISTE_SMTP_IMAP_RECEPTION` | dossier de réception lu par la relève | `INBOX` |
 
 Beaucoup de fournisseurs rangent eux-mêmes dans « Envoyés » ce qui part par SMTP : essayer d'abord sans copie. Une
 copie IMAP en échec n'annule pas l'envoi : la réponse le signale (`copie : ÉCHEC…`) et `envoye_le` est renseigné.
@@ -102,4 +144,6 @@ Détail et tests : [securite.md](securite.md#courrier-smtp--identifiants-hors-du
 | Authentification refusée (code 535) | identifiant ou mot de passe ; créer un mot de passe d'application si le compte a la double authentification |
 | Le serveur ne propose pas STARTTLS | `GENEALOGISTE_SMTP_SECURITE=ssl` et port 465 |
 | Certificat du serveur refusé | nom d'hôte erroné ou certificat invalide ; la vérification ne se désactive pas |
+| Relève des réponses désactivée | définir `GENEALOGISTE_SMTP_RELEVE=entetes` ou `texte`, puis redémarrer le serveur MCP |
+| reference périmée | le serveur a renuméroté la boîte : relancer `courrier_releve` |
 | Refus : personne présumée vivante | le courrier doit concerner une personne décédée de l'arbre et la nommer |
