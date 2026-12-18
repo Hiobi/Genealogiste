@@ -1111,6 +1111,10 @@ def test_repondre_a_un_message_de_la_boite_dediee(dediee, capp):
     assert r["destinataire"] == "cousin@famille.example" and r["objet"] == "Re: Nos ancêtres communs"
     assert "NON VÉRIFIÉ" in r["alerte"] and "cousin@famille.example" in r["alerte"] and r["suite_de"] == ""
     assert r["alertes_message"] == ["hors_fil_connu"] and r["envoye"] is False and len(FauxSMTP.instances) == 1
+    # la mise en garde est aussi dans la note que l'utilisateur relit, hors du texte envoyé
+    brouillon = brouillons.lire(capp.config.notes_dir, r["id"])
+    assert "> **Attention.** Destinataire NON VÉRIFIÉ : cousin@famille.example" in brouillon.chemin.read_text(
+        encoding="utf-8") and brouillon.texte == REPONSE
     fiches = sorted(f.name for f in (capp.config.notes_dir / "repertoire").rglob("*.md"))
     envoi = server.courrier_envoyer(r["id"])
     assert envoi["envoye"] is True and "aucun contact" in envoi["repertoire"]["note"].lower()

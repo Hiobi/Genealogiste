@@ -89,11 +89,13 @@ def controler(destinataire: str, objet: str, corps: str) -> tuple[str, str, str,
 
 
 def creer(notes_dir: Path, personne_id: str, lien_personne: str, destinataire: str, objet: str, corps: str,
-          jour: date, service: str = "", contact: str = "", suite: dict[str, str] | None = None) -> Courrier:
+          jour: date, service: str = "", contact: str = "", suite: dict[str, str] | None = None,
+          avertissement: str = "") -> Courrier:
     """Crée la note du brouillon. ``service`` : lien ``[[Fiche]]`` vers la fiche du répertoire (#476) et
     ``contact`` : nom du contact retenu ; l'adresse reste écrite en clair dans ``destinataire``. ``suite``
     (#478) : champs d'une réponse ou d'une relance (``suite_de``, ``nature``, ``en_reponse_a``, ``references``,
-    ``message_source``), posés par le serveur."""
+    ``message_source``), posés par le serveur. ``avertissement`` : mise en garde du serveur (destinataire non
+    vérifié) écrite dans la section « Demande », pour que l'utilisateur la lise en relisant la note."""
     nom, adresse, objet, corps = controler(destinataire, objet, corps)
     dossier = Path(notes_dir) / DOSSIER
     dossier.mkdir(parents=True, exist_ok=True)
@@ -108,8 +110,11 @@ def creer(notes_dir: Path, personne_id: str, lien_personne: str, destinataire: s
         champs.update(service=service, contact=contact)
     champs.update({k: v for k, v in (suite or {}).items() if v})
     entete = _frontmatter(champs, ["envoye_le:", "reponse_le:"])
+    garde = " ".join(re.sub(r"[`\[\]<>|#]", "", avertissement or "").split())
     texte = (f"{entete}# {objet}\n\n## Demande\n\nBrouillon préparé le {jour.isoformat()} pour {lien_personne} "
-             f"({personne_id}). À relire et corriger avant l'envoi.\n\n{SECTION}\n\n{corps}\n\n## Réponse\n")
+             f"({personne_id}). À relire et corriger avant l'envoi.\n\n"
+             + (f"> **Attention.** {garde}\n\n" if garde else "")
+             + f"{SECTION}\n\n{corps}\n\n## Réponse\n")
     chemin = dossier / f"{ident}.md"
     with chemin.open("x", encoding="utf-8") as f:  # création exclusive : jamais d'écrasement
         f.write(texte)

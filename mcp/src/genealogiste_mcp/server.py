@@ -1959,7 +1959,8 @@ def courrier_repondre(id: str = "", reference: str = "", corps: str = "", person
     if not (choisi or (connu and not connu[1].a_verifier) or (adresse and adresse == origine_adresse)):
         alerte = (f"Destinataire NON VÉRIFIÉ : {adresse} vient de l'en-tête d'un message reçu, qui peut être "
                   "usurpé, et ne figure pas parmi les contacts vérifiés du répertoire. Montrer cette adresse à "
-                  "l'utilisateur et lui faire confirmer avant tout envoi.")
+                  "l'utilisateur et lui faire confirmer avant tout envoi. La même mise en garde est écrite dans "
+                  "la note du brouillon.")
     if adresse == origine_adresse and origine and not choisi:
         vers = origine.champs["destinataire"]
     else:
@@ -1970,7 +1971,8 @@ def courrier_repondre(id: str = "", reference: str = "", corps: str = "", person
                             else "", contact=choisi.nom if choisi else "",
                             suite={"suite_de": f"[[{origine.id}]]" if origine else "",
                                    "nature": "reponse" if ref else "relance", "en_reponse_a": cible,
-                                   "references": " ".join(chaine), "message_source": copie.id if copie else ""})
+                                   "references": " ".join(chaine), "message_source": copie.id if copie else ""},
+                            avertissement=alerte)
     except courriers.CourrierError as exc:
         return {"erreur": str(exc)}
     out = {"id": c.id, "fichier": str(c.chemin), "personne": pid, "destinataire": c.champs["destinataire"],
