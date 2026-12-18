@@ -60,10 +60,10 @@ de Claude Code (#153).
 
 | Classe | Définition | Décision | Exemples |
 |---|---|---|---|
-| Lecture | aucune écriture hors du cache et du journal internes | sans confirmation | `arbre_*` en lecture, `gramps_grouper_noms`, `archives_service`, `sources_catalogue`, `liens_recherche`, `variantes_noms`, `journal_ajouter`, `source_collee`, `pdf_markdown` |
-| Collecte | réseau et/ou écriture **additive et réversible** dans un répertoire géré par le plugin (cache, journal, pièce nouvelle archivée avec sa note) ; jamais d'écrasement ni de suppression, jamais l'arbre ni Gramps Web | sans confirmation | sources externes, `ark_resoudre`, `archive_image`, `archives_naviguer`, `archives_planche`, `piece_archiver`, `enquete_ouvrir`, `enquete_noter`, `archives_sonder`, `gramps_synchroniser`, `rapport_campagne_enregistrer` |
+| Lecture | aucune écriture hors du cache et du journal internes | sans confirmation | `arbre_*` en lecture, `gramps_grouper_noms`, `archives_service`, `repertoire_services`, `sources_catalogue`, `liens_recherche`, `variantes_noms`, `journal_ajouter`, `source_collee`, `pdf_markdown` |
+| Collecte | réseau et/ou écriture **additive et réversible** dans un répertoire géré par le plugin (cache, journal, pièce nouvelle archivée avec sa note) ; jamais d'écrasement ni de suppression, jamais l'arbre ni Gramps Web | sans confirmation | sources externes, `repertoire_rechercher` (sans `service`), `ark_resoudre`, `archive_image`, `archives_naviguer`, `archives_planche`, `piece_archiver`, `enquete_ouvrir`, `enquete_noter`, `archives_sonder`, `gramps_synchroniser`, `rapport_campagne_enregistrer` |
 | Proposition | prépare une modification sans l'écrire (diff et jeton, file de propositions) | sans confirmation | `cassini_preparer`, `courrier_proposer`, `arbre_proposer`, `propositions_*`, `pieces_proposer`, `marqueurs_migrer_proposer`, `anom_migrer_urls`, `gramps_bascule_proposer`, `gramps_recalculer_notes`, `gramps_structurer_lieux`, `gramps_dater_lieux`, `gramps_normaliser_types`, `gramps_proteger_vivants` |
-| Écriture | arbre, Gramps Web, fichiers de l'utilisateur (notes, pièces existantes, exports), suppression, envoi de ses fichiers à un tiers, identifiants, reconnaissance de visages (résultats transmis au modèle de langage) | confirmation demandée | `courrier_envoyer`, `courrier_releve`, `courrier_reponse_enregistrer`, `visages_comparer`, `visages_comparer_dossier`, `visages_suggerer`, `cassini_installer`, `cassini_desinstaller`, `arbre_appliquer`, `pieces_appliquer`, `marqueurs_migrer_appliquer`, `rapport_enregistrer`, `media_enregistrer`, `arbre_exporter`, `notes_*`, `cache_purger`, `gramps_tirer`, `familysearch_exporter`, `matchid_appariement_csv`, `agatha_connexion`, `agatha_image`, `presse_importer` |
+| Écriture | arbre, Gramps Web, fichiers de l'utilisateur (notes, pièces existantes, exports), suppression, envoi de ses fichiers à un tiers, identifiants, reconnaissance de visages (résultats transmis au modèle de langage) | confirmation demandée | `courrier_envoyer`, `courrier_releve`, `courrier_reponse_enregistrer`, `repertoire_enregistrer`, `repertoire_rechercher` (avec `service`), `repertoire_synchroniser` (avec `appliquer`), `visages_comparer`, `visages_comparer_dossier`, `visages_suggerer`, `cassini_installer`, `cassini_desinstaller`, `arbre_appliquer`, `pieces_appliquer`, `marqueurs_migrer_appliquer`, `rapport_enregistrer`, `media_enregistrer`, `arbre_exporter`, `notes_*`, `cache_purger`, `gramps_tirer`, `familysearch_exporter`, `matchid_appariement_csv`, `agatha_connexion`, `agatha_image`, `presse_importer` |
 
 **Outils en deux temps** (table `CONDITIONS`) : classés d'après leur effet maximal, mais le hook lit l'entrée
 de l'appel pour ne demander l'accord qu'au moment de l'écriture :
@@ -483,6 +483,7 @@ Table au 2026-11-18 (défauts de configuration : intervalle 1,5 s, plafond 1000 
 | `oai.bnf.fr` | BnF, entrepôt OAI-PMH des documents numérisés (OAI-NUM, #430) | 2 s (défaut) | 1000 (défaut) | 1 (défaut) | [OAI-NUM](https://www.bnf.fr/fr/recuperer-des-notices-descriptives-de-documents-numerises-en-dublin-core-oai-num) (2026-12-07) : canal de moissonnage officiel, aucune limite publiée ; repli de `gallica_notice` (une requête `GetRecord` par notice) ; **HTTP en clair** (`http://oai.bnf.fr/oai2/OAIHandler`, aucune réponse en HTTPS à cette date) : métadonnées publiques en lecture seule, seul l'ARK du document est envoyé ([presse ancienne](presse-ancienne.md#repli-oai-pmh-de-gallica_notice)) |
 | `query.wikidata.org` | Wikidata Query Service | 1 s (historique) | 1000 (défaut) | 1 (défaut) | [User Manual, Query limits](https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual#Query_limits) (2026-11-17) : 60 s de calcul/min, 30 erreurs/min, 5 requêtes parallèles par IP |
 | `geo.api.gouv.fr` | API Géo | 0,1 s (sourcée) | 1000 (défaut) | 1 (défaut) | [FAQ data.gouv.fr](https://guides.data.gouv.fr/foire-aux-questions) (2026-11-18) : 10 requêtes/s par IP (API Découpage administratif) ; la [fiche data.gouv.fr](https://www.data.gouv.fr/dataservices/672cf6946a8456f417812b0f) annonce 50 appels/s : la plus stricte est retenue |
+| `api-lannuaire.service-public.fr` | Annuaire de l'administration (service-public.gouv.fr, DILA, #476) | 1 s (défaut) | 1000 (défaut) | 1 (défaut) | [jeu de données](https://www.data.gouv.fr/datasets/service-public-fr-annuaire-de-l-administration-base-de-donnees-locales/) (2026-12-18) : Licence Ouverte 2.0, aucune limite de débit publiée ; seul `repertoire_rechercher` l'interroge (commune, code INSEE ou département, jamais une donnée de personne ; [répertoire des services](courrier.md#répertoire-des-services)) |
 | `www.insee.fr` | INSEE (fichiers du COG) | 1,5 s (défaut) | 1000 (défaut) | 1 (défaut) | — |
 | `n2t.net` | N2T (registre des NAAN ARK) | 1,5 s (défaut) | 1000 (défaut) | 1 (défaut) | — |
 | `forum-archivesdepartementales.lenord.fr` | Forum des AD59 (veille des ajouts, #380) | 10 s (défaut) | 20 (défaut) | 1 (défaut) | — (`robots.txt` : HTTP 404 au 2026-11-27, aucune règle ni limite publiée ; [veille des AD59](veille-ad59.md)) |
@@ -833,6 +834,59 @@ Tests : `tests/test_courrier.py` (SMTP et IMAP simulés, aucun réseau) : envoi 
 fuite du mot de passe dans les réponses, les journaux, les notes ni la configuration, refus pour un vivant,
 accord requis, `envoye_le`.
 
+## Courrier : répertoire des services
+
+`courrier/repertoire.py`, `sources/annuaire.py`, #476 ; usage et format : [courrier.md](courrier.md#répertoire-des-services).
+Le répertoire décide à qui un courrier part : le risque est qu'une adresse y entre sans que l'utilisateur l'ait
+voulue.
+
+1. **Données de l'utilisateur.** Fiches Markdown de `<notes>/repertoire/`, jamais dans le dépôt du plugin ;
+   sauvegardées et restaurées avec les notes. Chemins confinés (`chemins.sous`), noms assainis, liens symboliques
+   sortants ignorés à la lecture.
+2. **Écritures additives.** Création exclusive d'une fiche ; pose d'une ligne du frontmatter (`dernier_usage`,
+   `derniere_reponse`, `verifie_le`) ; champ rempli seulement s'il est vide (sinon rendu dans `ecarts`) ; contact
+   ajouté en fin de section « Contacts ». Aucun contact modifié ni retiré, corps libre intact, remplacement
+   atomique du fichier, aucune écriture si rien ne change. Une propriété écrite sous une forme inattendue (valeur
+   sur plusieurs lignes, liste `formulaires` sur une ligne) n'est pas réécrite : écart signalé. Les titres placés
+   dans un bloc de code ne bornent pas la section « Contacts ».
+3. **Rien d'actif dans une fiche.** Le nom d'un contact est réduit à une ligne sans syntaxe Markdown ; la `source`
+   perd crochets, chevrons, barres et accents graves (ni lien, ni image distante, ni requête Dataview en ligne, ni
+   HTML), le lien vers la note du courrier d'origine étant écrit par le serveur à partir d'un nom de note ; une
+   adresse n'est écrite que si elle se limite aux lettres, chiffres et `. _ % + -` ; site, formulaires et lien
+   d'annuaire sont des URL `http(s)` contrôlées, y compris ceux que rend l'annuaire.
+4. **Provenance d'une adresse.** Trois origines, écrites dans la `source` du contact : l'Annuaire de
+   l'administration (`repertoire_rechercher` : seuls un nom de commune, un code INSEE ou un numéro de département
+   sortent ; le type du service déclaré par l'annuaire est contrôlé, chaque adresse validée) ; l'utilisateur ou le
+   modèle (`repertoire_enregistrer`, classe « écriture » : accord à chaque appel, `source` obligatoire) ; un
+   courrier que l'utilisateur a accepté d'envoyer (`courrier_envoyer`). `repertoire_rechercher` est de classe
+   « collecte » tant qu'il crée ou complète la fiche du service trouvé (même lien d'annuaire, même nom ou même
+   adresse) ; avec `service`, il verse ces adresses dans une fiche désignée par l'appelant, qui deviendraient des
+   destinataires et des clés de rattachement de la relève : classe « écriture », nom exact exigé.
+5. **Accord par défaut.** Les motifs du hook pour `repertoire_synchroniser` (`appliquer`) et
+   `repertoire_rechercher` (`service`) demandent l'accord pour toute valeur autre qu'un `false` littéral ou une
+   chaîne vide : une chaîne `"true"` ou un `1`, que le serveur convertirait en booléen, n'y échappent pas, pas plus
+   qu'à `GENEALOGISTE_ECRITURE=interdite`.
+6. **Réponses reçues : contact « à vérifier ».** L'en-tête `From` n'authentifie personne. L'expéditeur d'une
+   réponse, s'il est inconnu de la fiche, y est ajouté avec `statut : à vérifier` ; du texte reçu, seuls des numéros
+   de téléphone reconnus par motif entrent dans la fiche. La date d'un message est déclarée par son expéditeur :
+   `derniere_reponse` est bornée au jour de l'enregistrement. Un tel contact n'est pas un destinataire (`service` /
+   `contact` ou adresse brute), son adresse ne rattache aucun message à la relève, et aucun outil ne lève son statut
+   ni n'enregistre son adresse ailleurs : seul l'utilisateur le valide, en retirant la ligne dans la fiche.
+7. **L'envoi suit la note.** `courrier_proposer` écrit l'adresse en clair dans `destinataire` ; `courrier_envoyer`
+   envoie à l'adresse de la note relue, jamais à celle de la fiche, et demande l'accord en la montrant.
+8. **Vivants.** La garde de `courrier_proposer` et de `courrier_envoyer` est inchangée et passe avant toute
+   lecture du répertoire. Les outils `repertoire_*` n'envoient aucun paramètre de personne (hors `GARDE_VIVANTS`).
+   Le nom d'un agent écrit dans une fiche reste dans le coffre.
+
+Limite : une fiche est un fichier du coffre, que l'utilisateur ou un autre outil peut modifier ; le serveur fait
+confiance à ce qu'il y lit, comme aux notes de courrier. L'accord demandé par `courrier_envoyer`, adresse
+affichée, reste la dernière barrière.
+
+Tests : `tests/test_repertoire.py` (annuaire, SMTP et IMAP simulés) : lecture d'une fiche écrite à la main,
+écritures additives, fiche écrite autrement jamais abîmée, rien d'actif dans une fiche, choix jamais deviné,
+contact « à vérifier » inutilisable par les trois chemins, relève par service limitée aux adresses de la fiche,
+envoi à l'adresse de la note, synchronisation idempotente, accord par défaut des motifs du hook.
+
 ## Courrier : relève des réponses
 
 `courrier/releve.py`, #473 ; usage : [courrier.md](courrier.md#réponses-reçues). `courrier_releve` et
@@ -848,8 +902,10 @@ de données mais une entrée : du contenu écrit par un tiers arrive dans une no
 4. **Un accord par appel.** Classe « écriture » (effet « identifiants ») pour les deux outils ; refus avec
    `GENEALOGISTE_ECRITURE=interdite` et hors ligne. Pas de relève périodique.
 5. **Périmètre : les réponses aux courriers envoyés.** Un message ne sort du module que s'il se rattache à une
-   note envoyée : par fil (`In-Reply-To` / `References` citent son `message_id`) ou par adresse (expéditeur =
-   destinataire, message postérieur à l'envoi). `courrier_releve` ne rend ni texte ni en-tête des autres messages,
+   note envoyée : par fil (`In-Reply-To` / `References` citent son `message_id`), par adresse (expéditeur =
+   destinataire, message postérieur à l'envoi) ou par service (#476 : expéditeur = contact vérifié de la fiche du
+   répertoire de ce courrier, message postérieur à l'envoi ; adresses écrites dans la fiche seulement, jamais un
+   domaine, jamais un contact « à vérifier »). `courrier_releve` ne rend ni texte ni en-tête des autres messages,
    seulement leur nombre. `courrier_reponse_enregistrer` rejoue le rattachement sur le message relu : une
    `reference` désignant un autre message de la boîte est refusée, rien n'est rendu ni écrit.
 6. **Contenu non fiable.** L'en-tête `From` n'authentifie personne : le rattachement par adresse peut être obtenu

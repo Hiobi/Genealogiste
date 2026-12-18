@@ -42,9 +42,17 @@ SORT date DESC
 ## Courriers sans réponse
 
 ```dataview
-TABLE destinataire, envoye_le, objet
+TABLE service, destinataire, envoye_le, objet
 WHERE type = "courrier" AND envoye_le AND !reponse_le AND !contains(file.folder, "_genealogiste")
 SORT envoye_le ASC
+```
+
+## Répertoire des services
+
+```dataview
+TABLE categorie, code, site, dernier_usage, derniere_reponse
+WHERE type = "service" AND !contains(file.folder, "_genealogiste")
+SORT categorie ASC, file.name ASC
 ```
 
 ## Fiches mises à jour récemment

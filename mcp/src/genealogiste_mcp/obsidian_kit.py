@@ -19,7 +19,8 @@ SOURCE = Path(__file__).with_name("obsidian")
 DOSSIER = "_genealogiste"
 MANIFESTE = ".kit.json"
 SNIPPET = "genealogiste.css"
-FICHIERS = ("vues/Genealogiste.base", "vues/Tableau de bord.md", "modeles/Recherche.md", "modeles/Courrier.md")
+FICHIERS = ("vues/Genealogiste.base", "vues/Tableau de bord.md", "modeles/Recherche.md", "modeles/Courrier.md",
+            "modeles/Service.md")
 
 
 def _empreinte(texte: str) -> str:

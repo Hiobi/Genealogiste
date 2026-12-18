@@ -138,7 +138,11 @@ dossier existant, base depuis zéro, arbre GEDCOM ou Gramps Web. Obsidian n’es
   votre accord, puis note la date d’envoi. Réglages `GENEALOGISTE_SMTP_*` dans votre `.env` local : le mot de passe
   n’est jamais transmis au modèle, affiché ni journalisé ; aucun courrier au sujet d’une personne présumée vivante
   Sur option, `courrier_releve` et `courrier_reponse_enregistrer` lisent en lecture seule les réponses reçues
-  et les rangent dans la note, pièces jointes comprises
+  et les rangent dans la note, pièces jointes comprises. Un répertoire des services contactés (une fiche Markdown
+  par mairie ou service d’archives dans `repertoire/`, avec ses contacts, ses formulaires et la source de chaque
+  adresse) se construit par l’usage : `repertoire_rechercher` relève les coordonnées officielles dans l’Annuaire
+  de l’administration, les envois et les réponses le tiennent à jour, et `courrier_proposer` signale les courriers
+  déjà adressés au même service
   ([usage et réglages](docs/courrier.md), [garanties](docs/securite.md#courrier-smtp--identifiants-hors-du-modèle)).
 - Pour une recherche sans surveillance (`/genealogiste:campagne`, tâche planifiée), `GENEALOGISTE_ECRITURE=interdite`
   fait refuser par le serveur lui-même toute écriture, quel que soit le mode de permission du client ; les

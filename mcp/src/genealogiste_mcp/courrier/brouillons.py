@@ -83,7 +83,9 @@ def controler(destinataire: str, objet: str, corps: str) -> tuple[str, str, str,
 
 
 def creer(notes_dir: Path, personne_id: str, lien_personne: str, destinataire: str, objet: str, corps: str,
-          jour: date) -> Courrier:
+          jour: date, service: str = "", contact: str = "") -> Courrier:
+    """Crée la note du brouillon. ``service`` : lien ``[[Fiche]]`` vers la fiche du répertoire (#476) et
+    ``contact`` : nom du contact retenu ; l'adresse reste écrite en clair dans ``destinataire``."""
     nom, adresse, objet, corps = controler(destinataire, objet, corps)
     dossier = Path(notes_dir) / DOSSIER
     dossier.mkdir(parents=True, exist_ok=True)
@@ -94,6 +96,8 @@ def creer(notes_dir: Path, personne_id: str, lien_personne: str, destinataire: s
         ident = f"{base} ({n})"
     champs = {"type": "courrier", "personne": lien_personne, "personne_id": personne_id,
               "destinataire": f"{nom} <{adresse}>" if nom else adresse, "objet": objet}
+    if service:
+        champs.update(service=service, contact=contact)
     entete = _frontmatter(champs, ["envoye_le:", "reponse_le:"])
     texte = (f"{entete}# {objet}\n\n## Demande\n\nBrouillon préparé le {jour.isoformat()} pour {lien_personne} "
              f"({personne_id}). À relire et corriger avant l'envoi.\n\n{SECTION}\n\n{corps}\n\n## Réponse\n")
@@ -147,18 +151,31 @@ def marquer_envoye(courrier: Courrier, jour: date, message_id: str = "") -> None
     courrier.champs.update(envoye_le=jour.isoformat(), message_id=message_id)
 
 
-def envoyes(notes_dir: Path) -> list[Courrier]:
-    """Courriers envoyés (``envoye_le`` renseigné) du dossier, notes illisibles ignorées."""
+def poser_service(courrier: Courrier, service: str, contact: str = "") -> None:
+    """Rattache la note à la fiche du répertoire (#476) : lignes ``service`` (lien ``[[Fiche]]``) et ``contact``
+    du frontmatter, posées seulement si elles sont absentes ou vides."""
+    champs = {k: json.dumps(v, ensure_ascii=False) for k, v in (("service", service), ("contact", contact))
+              if v and not courrier.champs.get(k)}
+    if champs:
+        _reecrire(courrier, champs)
+        courrier.champs.update({k: json.loads(v) for k, v in champs.items()})
+
+
+def tous(notes_dir: Path) -> list[Courrier]:
+    """Notes de courrier du dossier, brouillons compris ; notes illisibles ignorées."""
     out = []
     dossier = Path(notes_dir) / DOSSIER
     for chemin in sorted(dossier.glob("*.md")) if dossier.is_dir() else []:
         try:
-            c = lire(notes_dir, chemin.stem)
+            out.append(lire(notes_dir, chemin.stem))
         except (CourrierError, OSError, UnicodeDecodeError):
             continue
-        if c.champs.get("envoye_le"):
-            out.append(c)
     return out
+
+
+def envoyes(notes_dir: Path) -> list[Courrier]:
+    """Courriers envoyés (``envoye_le`` renseigné) du dossier, notes illisibles ignorées."""
+    return [c for c in tous(notes_dir) if c.champs.get("envoye_le")]
 
 
 def _cloture(texte: str) -> str:

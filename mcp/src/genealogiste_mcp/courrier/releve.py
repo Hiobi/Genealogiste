@@ -95,8 +95,11 @@ def _entete(reference: str, brut: bytes) -> Entete:
                   fils=frozenset(_MSGID.findall(champ("In-Reply-To") + " " + champ("References"))))
 
 
-def rattacher(entete: Entete, courrier) -> str:
-    """« fil », « adresse » ou « » : lien entre un message reçu et un courrier envoyé (brouillons.Courrier)."""
+def rattacher(entete: Entete, courrier, adresses_service=frozenset()) -> str:
+    """« fil », « adresse », « service » ou « » : lien entre un message reçu et un courrier envoyé
+    (brouillons.Courrier). ``adresses_service`` (#476) : adresses, en minuscules, des contacts vérifiés de la fiche
+    du répertoire à laquelle le courrier est rattaché ; un service répond souvent d'une autre adresse que celle où
+    on lui a écrit. Seules les adresses écrites dans la fiche comptent, jamais un domaine."""
     champs = courrier.champs
     if champs.get("message_id") and champs["message_id"] in entete.fils:
         return "fil"
@@ -105,9 +108,11 @@ def rattacher(entete: Entete, courrier) -> str:
         envoi = date.fromisoformat(champs.get("envoye_le", ""))
     except ValueError:
         return ""
-    if entete.expediteur == adresse.lower() and entete.date and entete.date >= envoi:
+    if not entete.date or entete.date < envoi:
+        return ""
+    if entete.expediteur == adresse.lower():
         return "adresse"
-    return ""
+    return "service" if entete.expediteur and entete.expediteur in adresses_service else ""
 
 
 class _Texte(HTMLParser):
