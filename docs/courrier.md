@@ -176,6 +176,26 @@ fiches des courriers envoyés avant le répertoire, pose les liens `service` man
 pu faire, par exemple un destinataire sans nom de service). Les notes existantes n'ont donc pas à être
 migrées à la main ; une note sans lien `service` est de toute façon reconnue par l'adresse de son destinataire.
 
+Chaque note est comptée une fois : `courriers = changements + ignores + erreurs + a_jour`.
+
+| Rubrique | Sens |
+|---|---|
+| `changements` | ce qui est (ou serait) écrit : fiche créée, contact ajouté, dates, lien posé |
+| `ignores` | note hors du champ du répertoire, avec son `motif` ; ce n'est pas une erreur |
+| `erreurs` | écriture impossible, avec la cause ; la note est laissée telle quelle |
+| `a_jour` | notes déjà reliées à leur fiche |
+
+Sont ignorées : une demande faite par un formulaire, un forum ou sur place (destinataire sans adresse
+électronique ; le `canal` de la note est rappelé dans le motif), un destinataire qui porte plusieurs adresses, un
+brouillon non envoyé dont l'adresse n'est dans aucune fiche, une date `envoye_le` qui ne commence pas par
+`AAAA-MM-JJ`, un destinataire sans nom de service. Pour garder un tel service dans le répertoire :
+`repertoire_rechercher` ou `repertoire_enregistrer`.
+
+Une note écrite à la main est lue avec tolérance : `Archives nationales d'outre-mer (ANOM), Aix-en-Provence
+<adresse>` est acceptée ici alors que l'envoi la refuserait (virgule non protégée). L'adresse retenue est celle,
+unique, écrite dans la note ; le nom de la fiche est ce qui précède la première virgule ou parenthèse (à renommer
+dans Obsidian au besoin). Le `destinataire` de la note n'est pas réécrit.
+
 ## Réponses reçues
 
 Désactivé par défaut (#473). Avec `GENEALOGISTE_SMTP_RELEVE`, le serveur peut lire la boîte de réception du compte

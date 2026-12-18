@@ -401,7 +401,8 @@ def test_synchroniser_reprend_les_anciens_courriers(capp, faux_smtp, monkeypatch
     avant = {f: f.read_bytes() for f in capp.config.notes_dir.rglob("*.md")}
 
     essai = server.repertoire_synchroniser()
-    assert essai["applique"] is False and len(essai["changements"]) == 5 and "appliquer=true" in essai["suite"]
+    assert essai["applique"] is False and len(essai["changements"]) == 4 and "appliquer=true" in essai["suite"]
+    assert essai["courriers"] == 5 == len(essai["changements"]) + len(essai["ignores"]) + essai["a_jour"]
     assert {f: f.read_bytes() for f in capp.config.notes_dir.rglob("*.md")} == avant  # simulation : rien d'écrit
     assert not (capp.config.notes_dir / "repertoire").exists()
 
@@ -411,7 +412,8 @@ def test_synchroniser_reprend_les_anciens_courriers(capp, faux_smtp, monkeypatch
     assert par_note[ids[0]]["actions"] == ["fiche créée", "contact ajouté : Courriel", "dernier_usage",
                                            "lien posé dans la note", "derniere_reponse"]
     assert par_note[ids[1]]["actions"] == ["dernier_usage", "lien posé dans la note"]
-    assert "aucune fiche" in par_note[ids[3]]["note"] and par_note[brouillon]["actions"] == ["lien posé dans la note"]
+    assert par_note[brouillon]["actions"] == ["lien posé dans la note"] and r["erreurs"] == []
+    assert [(x["courrier"], "aucune fiche" in x["motif"]) for x in r["ignores"]] == [(ids[3], True)]
     somain, = (s for s in repertoire.lister(capp.config.notes_dir) if s.nom == "Mairie de Somain")
     assert somain.champs["dernier_usage"] == "2026-12-17" and somain.champs["derniere_reponse"] == "2026-12-16"
     meuse = capp.config.notes_dir / "repertoire" / "archives" / "Archives départementales de la Meuse.md"
@@ -419,8 +421,67 @@ def test_synchroniser_reprend_les_anciens_courriers(capp, faux_smtp, monkeypatch
     assert brouillons.lire(capp.config.notes_dir, ids[1]).champs["service"] == "[[Mairie de Somain]]"
     # idempotent : un second passage ne change rien
     apres = {f: f.read_bytes() for f in capp.config.notes_dir.rglob("*.md")}
-    assert [x for x in server.repertoire_synchroniser(appliquer=True)["changements"] if "actions" in x] == []
+    encore = server.repertoire_synchroniser(appliquer=True)
+    assert encore["changements"] == [] and encore["a_jour"] == 4 and len(encore["ignores"]) == 1
     assert {f: f.read_bytes() for f in capp.config.notes_dir.rglob("*.md")} == apres
+    assert server.repertoire_synchroniser()["suite"] == ""
+
+
+NOTE_MAIN = """---
+type: courrier
+personne: "[[MARTIN Jean (1820-1890) I1]]"
+personne_id: I1
+destinataire: {destinataire}
+canal: {canal}
+objet: Demande
+statut: {statut}
+envoye_le: {envoye_le}
+reponse_le:
+---
+# Demande
+
+## Texte envoyé
+
+Bonjour.
+"""
+
+
+def test_synchroniser_des_notes_ecrites_a_la_main(capp):
+    """Notes antérieures au plugin : formes libres, demandes passées par un formulaire ou un forum."""
+    dossier = capp.config.notes_dir / "courriers"
+    dossier.mkdir(parents=True)
+    cas = {
+        "anom": ("Archives nationales d'outre-mer (ANOM), Aix-en-Provence <anom@culture.example>", "courriel",
+                 "envoyé", "2026-11-03"),
+        "date": ("Mairie de Fenain <mairie@fenain.example>", "courriel", "envoyé", "2026-11-05 (relancé le 20)"),
+        "toulouse": ("Mairie de Toulouse (Haute-Garonne), service de l'état civil", "demande en ligne", "brouillon",
+                     ""),
+        "forum": ("Forum des AD59", "forum", "envoyé", "2026-10-01"),
+        "deux": ("a@x.example ou b@x.example", "courriel", "envoyé", "2026-10-02"),
+        "illisible": ("Mairie d'Erre <mairie@erre.example>", "courriel", "envoyé", "début novembre"),
+        "brouillon": ("Mairie de Lourches <mairie@lourches.example>", "courriel", "brouillon", ""),
+    }
+    for nom, (destinataire, canal, statut, envoye_le) in cas.items():
+        (dossier / f"{nom}.md").write_text(NOTE_MAIN.format(destinataire=json.dumps(destinataire, ensure_ascii=False),
+                                                            canal=canal, statut=statut, envoye_le=envoye_le),
+                                           encoding="utf-8")
+    r = server.repertoire_synchroniser(appliquer=True)
+    assert r["erreurs"] == [] and r["courriers"] == 7 == len(r["changements"]) + len(r["ignores"]) + r["a_jour"]
+    assert {x["courrier"]: x["service"] for x in r["changements"]} == {
+        "anom": "Archives nationales d'outre-mer", "date": "Mairie de Fenain"}
+    motifs = {x["courrier"]: x["motif"] for x in r["ignores"]}
+    assert "sans adresse électronique (canal : demande en ligne)" in motifs["toulouse"]
+    assert "sans adresse électronique (canal : forum)" in motifs["forum"]
+    assert "plusieurs adresses" in motifs["deux"] and "envoye_le illisible" in motifs["illisible"]
+    assert "brouillon non envoyé" in motifs["brouillon"]
+    anom, fenain = repertoire.lister(capp.config.notes_dir)
+    assert anom.chemin.parent.name == "archives" and anom.adresses() == {"anom@culture.example"}
+    assert fenain.champs["dernier_usage"] == "2026-11-05"
+    # la note écrite à la main ne reçoit que le lien vers la fiche ; son destinataire n'est pas réécrit
+    texte = (dossier / "anom.md").read_text(encoding="utf-8")
+    assert "(ANOM), Aix-en-Provence <anom@culture.example>" in texte and 'service: "[[Archives nationales' in texte
+    encore = server.repertoire_synchroniser(appliquer=True)
+    assert encore["changements"] == [] and encore["a_jour"] == 2 and len(encore["ignores"]) == 5
 
 
 def test_sans_notes(app_famille):

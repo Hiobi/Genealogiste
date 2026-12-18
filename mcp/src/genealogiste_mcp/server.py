@@ -1713,6 +1713,25 @@ def _nom_affiche(nom: str) -> str:
     return " ".join(re.sub(r'[,;:<>@"()\[\]\\]', " ", nom).split())
 
 
+def _destinataire_de_note(c) -> tuple[str, str]:
+    """(nom, adresse) du destinataire d'une note de courrier, y compris écrite à la main sous une forme que
+    l'envoi refuserait (« Archives nationales (ANOM), Aix-en-Provence <a@b.fr> » : virgule non protégée). Sert au
+    répertoire seulement, jamais à l'envoi. L'adresse est celle, unique, écrite dans la note ; le nom est ce qui
+    précède la première virgule ou parenthèse. ValueError si la note ne porte pas exactement une adresse."""
+    brut = " ".join(str(c.champs.get("destinataire", "")).split())
+    try:
+        return courrier_smtp.adresse_valide(brut)
+    except ValueError:
+        pass
+    trouvees = {x.lower(): x for x in re.findall(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+", brut)}
+    if len(trouvees) != 1:
+        raise ValueError("destinataire sans adresse électronique" if not trouvees
+                         else "destinataire avec plusieurs adresses électroniques")
+    adresse = next(iter(trouvees.values()))
+    nom = re.split(r"[,(<]", brut.replace(adresse, ""), maxsplit=1)[0]
+    return _nom_affiche(nom), courrier_smtp.adresse_valide(adresse)[1]
+
+
 def _service_du_courrier(c, services: list):
     """Fiche du répertoire d'un courrier : celle du lien ``service`` de la note, sinon celle qui porte l'adresse
     du destinataire ; None si aucune."""
@@ -1721,7 +1740,7 @@ def _service_du_courrier(c, services: list):
         return next((s for s in services if s.nom == voulu), None) or next(
             (s for s in services if repertoire.cle(voulu) and repertoire.cle(s.nom) == repertoire.cle(voulu)), None)
     try:
-        adresse = courrier_smtp.adresse_valide(c.champs.get("destinataire", ""))[1]
+        adresse = _destinataire_de_note(c)[1]
     except ValueError:
         return None
     trouve = repertoire.par_adresse(services, adresse)
@@ -1996,7 +2015,7 @@ def _repertoire_apres_envoi(notes_dir: Path, c, jour: date) -> dict:
     """Met le répertoire à jour après l'envoi d'un courrier (#476) : fiche du service créée si elle manque,
     adresse du destinataire ajoutée comme contact si la fiche ne l'a pas, ``dernier_usage``, lien ``service`` dans
     la note. Additif et rejouable : rien de ce que l'utilisateur a écrit n'est modifié."""
-    nom, adresse = courrier_smtp.adresse_valide(c.champs.get("destinataire", ""))
+    nom, adresse = _destinataire_de_note(c)
     services = repertoire.lister(notes_dir)
     fiche, actions = _service_du_courrier(c, services), []
     if c.champs.get("suite_de") or c.champs.get("en_reponse_a"):
@@ -2880,33 +2899,68 @@ def repertoire_enregistrer(service: str, categorie: str = "", contact: str = "",
     return out
 
 
-def _synchroniser(notes_dir: Path) -> list[dict]:
-    """Rejoue sur tous les courriers les mises à jour du répertoire, dans l'ordre des envois. Idempotent."""
-    rapport = []
+def _jour_de_note(valeur: str) -> date | None:
+    """Date d'une propriété de note écrite à la main : AAAA-MM-JJ, éventuellement suivie d'une heure ou d'un
+    commentaire ; None si elle ne commence pas ainsi."""
+    m = re.match(r"\s*(\d{4}-\d{2}-\d{2})(?!\d)", valeur or "")
+    try:
+        return date.fromisoformat(m.group(1)) if m else None
+    except ValueError:
+        return None
+
+
+def _synchroniser(notes_dir: Path) -> dict:
+    """Rejoue sur tous les courriers les mises à jour du répertoire, dans l'ordre des envois. Idempotent. Rend
+    changements (ce qui est écrit), ignores (note hors du champ du répertoire, avec le motif), erreurs (écriture
+    impossible, avec la cause) et a_jour (notes pour lesquelles il n'y a rien à faire)."""
+    changements, ignores, erreurs, a_jour = [], [], [], 0
     notes = sorted(courriers.tous(notes_dir), key=lambda c: (c.champs.get("envoye_le") or "9999", c.id))
     for c in notes:
-        ligne = {"courrier": c.id}
+        ligne, motif = {"courrier": c.id}, ""
+        envoi, canal = c.champs.get("envoye_le", ""), repertoire.une_ligne(c.champs.get("canal", ""), 80)
         try:
-            envoi = c.champs.get("envoye_le", "")
-            if envoi:
-                ligne.update(_repertoire_apres_envoi(notes_dir, c, date.fromisoformat(envoi)))
-                reponse = c.champs.get("reponse_le", "")
-                fiche = _service_du_courrier(c, repertoire.lister(notes_dir))
-                if reponse and fiche and repertoire.plus_recent(fiche.champs.get("derniere_reponse", ""),
-                                                                date.fromisoformat(reponse)):
-                    repertoire.poser(fiche, {"derniere_reponse": reponse})
-                    ligne["actions"] = [*ligne.get("actions", []), "derniere_reponse"]
+            try:
+                adresse = _destinataire_de_note(c)[1]
+            except ValueError as exc:
+                adresse = ""
+                motif = (f"{exc}" + (f" (canal : {canal})" if canal else "") + " : hors du répertoire des adresses. "
+                         "Pour garder ce service, repertoire_rechercher ou repertoire_enregistrer.")
+            if not adresse:
+                pass
+            elif envoi:
+                jour = _jour_de_note(envoi)
+                if not jour:
+                    motif = "envoye_le illisible (AAAA-MM-JJ attendu) : note non reprise."
+                else:
+                    ligne.update(_repertoire_apres_envoi(notes_dir, c, jour))
+                    reponse = _jour_de_note(c.champs.get("reponse_le", ""))
+                    fiche = _service_du_courrier(c, repertoire.lister(notes_dir))
+                    if reponse and fiche and repertoire.plus_recent(fiche.champs.get("derniere_reponse", ""), reponse):
+                        repertoire.poser(fiche, {"derniere_reponse": reponse.isoformat()})
+                        ligne["actions"] = [*ligne.get("actions", []), "derniere_reponse"]
+                    if not ligne.get("actions") and ligne.get("note"):
+                        motif = ligne.pop("note")
             elif not c.champs.get("service"):  # brouillon : lien seulement, si son adresse est déjà dans une fiche
-                adresse = courrier_smtp.adresse_valide(c.champs.get("destinataire", ""))[1]
-                if (connu := repertoire.par_adresse(repertoire.lister(notes_dir), adresse)) \
-                        and not connu[1].a_verifier:
+                connu = repertoire.par_adresse(repertoire.lister(notes_dir), adresse)
+                if connu and not connu[1].a_verifier:
                     courriers.poser_service(c, connu[0].lien, connu[1].nom)
                     ligne.update(service=connu[0].nom, actions=["lien posé dans la note"])
+                else:
+                    motif = ("brouillon non envoyé dont l'adresse n'est dans aucune fiche"
+                             + (" vérifiée" if connu else "") + " : la fiche sera créée à l'envoi.")
         except (OSError, ValueError, CheminRefuse, repertoire.RepertoireError, courriers.CourrierError) as exc:
-            ligne["erreur"] = f"{type(exc).__name__} : note laissée telle quelle"
-        if ligne.get("actions") or ligne.get("erreur") or ligne.get("note"):
-            rapport.append(ligne)
-    return rapport
+            cause = " ".join(str(exc).split())[:200]
+            erreurs.append({"courrier": c.id, "erreur": f"{type(exc).__name__} : {cause or 'cause inconnue'} ; note "
+                                                        "laissée telle quelle"})
+            continue
+        if ligne.get("actions"):
+            ligne.pop("note", None)
+            changements.append(ligne)
+        elif motif:
+            ignores.append({"courrier": c.id, "motif": motif})
+        else:
+            a_jour += 1
+    return {"changements": changements, "ignores": ignores, "erreurs": erreurs, "a_jour": a_jour}
 
 
 @mcp.tool()
@@ -2918,7 +2972,13 @@ def repertoire_synchroniser(appliquer: bool = False) -> dict:
     brouillon : le lien seulement, si son adresse est déjà dans une fiche. Additif et rejouable : aucune valeur
     écrite par l'utilisateur n'est remplacée, aucun contact retiré, un second passage ne change rien. Sans
     appliquer : simulation sur une copie, rien n'est écrit (changements : ce qui serait fait). appliquer=true
-    (accord demandé) : écrit. Aucune requête réseau, aucune adresse devinée."""
+    (accord demandé) : écrit. Aucune requête réseau, aucune adresse devinée. Rend le compte de chaque note
+    (courriers = changements + ignores + erreurs + a_jour) : changements [{courrier, service, actions}] ; ignores
+    [{courrier, motif}] : notes hors du champ du répertoire, ce qui n'est pas une erreur (demande faite par un
+    formulaire, un forum ou sur place, donc sans adresse électronique ; brouillon non envoyé ; date d'envoi
+    illisible ; destinataire sans nom de service) ; erreurs [{courrier, erreur}] : écriture impossible, avec la
+    cause ; a_jour : notes déjà reliées à leur fiche. Une note écrite à la main est lue avec tolérance
+    (« Service, Ville <adresse> ») : l'adresse retenue est celle, unique, écrite dans la note."""
     a = app()
     if not a.notes.enabled():
         return dict(REPERTOIRE_INACTIF)
@@ -2935,13 +2995,14 @@ def repertoire_synchroniser(appliquer: bool = False) -> dict:
                                     ignore=lambda d, noms: [n for n in noms if not (Path(d) / n).is_dir()
                                                             and not n.endswith(".md")])
             rapport = _synchroniser(Path(tmp))
-        for ligne in rapport:
+        for ligne in rapport["changements"]:
             ligne.pop("fiche", None)
-    a_faire = any(ligne.get("actions") for ligne in rapport)
-    return {"applique": bool(appliquer), "changements": rapport, "courriers": len(courriers.tous(a.notes.dir)),
+        for ligne in rapport["erreurs"]:  # chemins de la copie temporaire : sans intérêt pour l'utilisateur
+            ligne["erreur"] = ligne["erreur"].replace(tmp, "<notes>")
+    return {"applique": bool(appliquer), **rapport, "courriers": len(courriers.tous(a.notes.dir)),
             "services": len(repertoire.lister(a.notes.dir)),
-            "suite": "" if appliquer or not a_faire else "Montrer les changements à l'utilisateur, puis "
-                     "repertoire_synchroniser(appliquer=true) après son accord."}
+            "suite": "" if appliquer or not rapport["changements"] else "Montrer les changements à l'utilisateur, "
+                     "puis repertoire_synchroniser(appliquer=true) après son accord."}
 
 
 @mcp.tool()
