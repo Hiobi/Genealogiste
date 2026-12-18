@@ -154,6 +154,10 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     # du courrier privé : accord à chaque appel, sans branche dispensée ; jamais de texte ; fenêtre bornée par le
     # premier envoi. Seule une date part vers le serveur IMAP : hors GARDE_VIVANTS.
     "courrier_non_rattaches": (IDENTIFIANTS, ECRITURE),
+    # rattachement manuel (#478) : lit le texte et les pièces d'UN message désigné par l'utilisateur, les écrit
+    # dans la note du courrier ; avec memoriser_adresse, ajoute un contact « à vérifier » à la fiche du service.
+    # Accord à chaque appel, sans branche dispensée.
+    "courrier_rattacher": (IDENTIFIANTS, ECRITURE),
     # boîte dédiée (#478), seulement avec GENEALOGISTE_SMTP_BOITE_DEDIEE=oui. synchroniser : connexion IMAP en
     # lecture seule, copie de TOUS les messages (reçus ou envoyés) en notes nouvelles du coffre, pièces jointes
     # admises comprises : identifiants, contenu de tiers écrit chez l'utilisateur, accord à chaque appel ; ne rend

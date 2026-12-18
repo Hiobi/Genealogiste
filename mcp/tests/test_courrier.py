@@ -1162,3 +1162,116 @@ def test_repondre_refuse_un_contact_a_verifier(dediee, capp):
     # la voie sûre : répondre au destinataire d'origine, ou à un contact vérifié de la fiche
     assert server.courrier_repondre(dediee.id, "77-2", REPONSE)["destinataire"] == DEST
     assert "erreur" in server.courrier_repondre(dediee.id, "77-2", REPONSE, contact="M. Martin")
+
+
+# ------------------------------------------------------------------ rattachement manuel (#478)
+ARCHIVES = "Archives <archives@ville-somain.example>"
+
+
+def _non_rattache(boite, **options):
+    boite.imap.messages = {3: _recu(ARCHIVES, "Votre demande d'acte", INJECTION, mid="<a3@ville-somain.example>",
+                                    pieces=[("Acte.pdf", PDF), ("macro.docm", b"PK")], **options)}
+
+
+def test_rattachement_manuel(boite, capp):
+    _non_rattache(boite)
+    assert [m["reference"] for m in server.courrier_non_rattaches()["messages"]] == ["77-3"]
+    assert server.courrier_releve()["reponses"] == []
+    fiche = capp.config.notes_dir / "repertoire" / "mairies" / "Mairie de Somain.md"
+    fiche_avant = fiche.read_text(encoding="utf-8")
+    r = server.courrier_rattacher(boite.id, "77-3")
+    assert r["rattachement"] == "manuel" and r["reponse_le"] == "2026-12-19" and r["texte_externe"] == INJECTION
+    assert r["expediteur"] == "archives@ville-somain.example" and r["expediteur_connu"] == "inconnu"
+    assert "pieces_ecartees" in r["alertes"] and "Hameçonnage" in r["avertissement"] and "memoriser" in r
+    texte = boite.note.read_text(encoding="utf-8")
+    assert "\n````text\n" + INJECTION + "\n````\n" in texte and "reponse_le: 2026-12-19\n" in texte
+    assert 'rattaches: ["77-3 <a3@ville-somain.example>"]' in texte and "(réf. 77-3)" in texte and CORPS in texte
+    dossier = boite.note.parent / f"{boite.id} - pièces"
+    assert [f.name for f in dossier.iterdir()] == ["Acte.pdf"] and not (dossier / "Acte.pdf").stat().st_mode & 0o111
+    # sans memoriser_adresse : aucun contact ajouté, seule la date de dernière réponse avance
+    apres = fiche.read_text(encoding="utf-8")
+    assert "archives@ville-somain.example" not in apres and apres.replace(
+        "derniere_reponse: 2026-12-17", "derniere_reponse:") == fiche_avant
+    (entree,) = [e for e in capp.journal.entries() if e["operation"] == "rattachement"]
+    assert entree["parametres"] == {"id": boite.id, "reference": "77-3", "memoriser_adresse": False}
+    assert "arbre_appliquer" not in json.dumps(entree, ensure_ascii=False)
+    # le message n'est plus « non rattaché », et une réponse peut lui être adressée dans le fil
+    assert server.courrier_non_rattaches()["messages"] == []
+    assert server.courrier_repondre(boite.id, "77-3", REPONSE)["fil"]["en_reponse_a"] == "<a3@ville-somain.example>"
+    _lecture_seule(boite.imap)
+    _sans_secret(_traces(capp, r))
+
+
+def test_rattachement_idempotent(boite, capp):
+    _non_rattache(boite)
+    assert server.courrier_rattacher(boite.id, "77-3")["rattachement"] == "manuel"
+    avant, n = boite.note.read_text(encoding="utf-8"), len(boite.imap.instances)
+    # jamais deux fois, ni au même courrier ni à un autre, sans connexion
+    autre = server.courrier_proposer("I1", "Archives du Nord <ad@archives-nord.example>", OBJET, CORPS)["id"]
+    assert server.courrier_envoyer(autre)["envoye"] is True
+    for ident, outil in ((boite.id, server.courrier_rattacher), (autre, server.courrier_rattacher),
+                         (autre, server.courrier_reponse_enregistrer)):
+        r = outil(ident, "77-3")
+        assert "déjà" in r["refus"], r
+    assert len(boite.imap.instances) == n and boite.note.read_text(encoding="utf-8") == avant
+    # boîte renumérotée : la référence change, le Message-ID fait foi ; le texte n'est pas relu
+    boite.imap.validite = b"78"
+    try:
+        r = server.courrier_rattacher(autre, "78-3")
+    finally:
+        boite.imap.validite = b"77"
+    assert r["courrier"] == boite.id and "qu'une fois" in r["refus"]
+    assert not any("BODY.PEEK[]" in c[2] for c in boite.imap.instances[-1].commandes if c[0] == "FETCH")
+    assert "(réf. 78-3)" not in (boite.note.parent / f"{autre}.md").read_text(encoding="utf-8")
+    assert len(list((boite.note.parent / f"{boite.id} - pièces").iterdir())) == 1
+
+
+def test_rattacher_memoriser_adresse_a_verifier(boite, capp):
+    _non_rattache(boite)
+    r = server.courrier_rattacher(boite.id, "77-3", memoriser_adresse=True)
+    assert r["repertoire"]["contact_a_verifier"] == "Archives" and "memoriser" not in r
+    fiche = (capp.config.notes_dir / "repertoire" / "mairies" / "Mairie de Somain.md").read_text(encoding="utf-8")
+    assert "- courriel : archives@ville-somain.example" in fiche and "- statut : à vérifier" in fiche
+    # tant que l'utilisateur n'a pas levé le statut : ni destinataire, ni clé de rattachement
+    assert "à vérifier" in server.courrier_proposer("I1", "archives@ville-somain.example", OBJET, CORPS)["refus"]
+    boite.imap.messages[4] = _recu(ARCHIVES, "Complément", "Suite.", mid="<a4@ville-somain.example>")
+    assert server.courrier_releve()["reponses"] == []
+    assert [m["reference"] for m in server.courrier_non_rattaches()["messages"]] == ["77-4"]
+
+
+def test_rattacher_bornes_et_refus(boite, capp, monkeypatch):
+    _non_rattache(boite, quand="Tue, 1 Dec 2026 10:00:00 +0100")
+    avant = boite.note.read_text(encoding="utf-8")
+    # message reçu avant l'envoi du courrier : hors fenêtre, texte jamais lu
+    r = server.courrier_rattacher(boite.id, "77-3")
+    assert "fenêtre" in r["refus"] and "arbre_appliquer" not in json.dumps(r, ensure_ascii=False)
+    assert [c[0] for c in boite.imap.instances[-1].commandes] == ["select", "SEARCH", "logout"]
+    assert boite.imap.instances[-1].commandes[1] == ("SEARCH", None, "SINCE", "17-Dec-2026")
+    _non_rattache(boite)
+    monkeypatch.setenv(smtp.RELEVE_DOMAINES, "mairie-somain.example")
+    assert smtp.RELEVE_DOMAINES in server.courrier_rattacher(boite.id, "77-3")["refus"]
+    assert not any("BODY.PEEK[]" in c[2] for c in boite.imap.instances[-1].commandes if c[0] == "FETCH")
+    monkeypatch.delenv(smtp.RELEVE_DOMAINES)
+    n = len(boite.imap.instances)
+    for reference in ("abc", "E77-3", "77-3; x"):
+        assert "erreur" in server.courrier_rattacher(boite.id, reference)
+    assert "erreur" in server.courrier_rattacher("../x", "77-3")
+    brouillon = server.courrier_proposer("I1", DEST, OBJET, CORPS)["id"]
+    assert "pas été envoyé" in server.courrier_rattacher(brouillon, "77-3")["refus"]
+    monkeypatch.delenv(smtp.RELEVE)
+    assert smtp.RELEVE in server.courrier_rattacher(boite.id, "77-3")["erreur"]
+    capp.config.offline = True
+    assert "hors ligne" in server.courrier_rattacher(boite.id, "77-3")["erreur"]
+    assert len(boite.imap.instances) == n and boite.note.read_text(encoding="utf-8") == avant
+    assert outils.OUTILS["courrier_rattacher"] == (outils.IDENTIFIANTS, outils.ECRITURE)
+    assert outils.decision("courrier_rattacher") == outils.ASK and "courrier_rattacher" not in outils.CONDITIONS
+    capp.config.ecriture = "interdite"
+    assert server._garde_ecriture("courrier_rattacher", server.courrier_rattacher, (boite.id, "77-3"), {})["refus"]
+
+
+def test_rattacher_mode_entetes(boite, monkeypatch):
+    monkeypatch.setenv(smtp.RELEVE, "entetes")
+    _non_rattache(boite)
+    r = server.courrier_rattacher(boite.id, "77-3")
+    assert "texte_externe" not in r and "arbre_appliquer" not in json.dumps(r, ensure_ascii=False)
+    assert INJECTION in boite.note.read_text(encoding="utf-8")
