@@ -976,3 +976,189 @@ def test_domaine_proche():
         assert server._domaine_proche(proche, connus), proche
     for autre in ("mairie-somain.example", "etat-civil.mairie-somain.example", "famille.example", ""):
         assert not server._domaine_proche(autre, connus), autre
+
+
+# ------------------------------------------------------------------ répondre et relancer dans le fil (#478)
+REPONSE = "Madame, Monsieur,\n\nJe vous remercie de votre réponse au sujet de Jean MARTIN.\n\nCordialement"
+
+
+class FauxIMAPComplet(FauxIMAPReception):
+    """Relève en lecture seule ET dépôt dans les envoyés : le seul écrit IMAP admis."""
+
+    def append(self, dossier, drapeaux, quand, octets):
+        self.commandes.append(("append", dossier))
+        return "OK", [b"APPEND completed"]
+
+
+def _dernier_message():
+    return FauxSMTP.instances[-1].messages[0][0]
+
+
+def test_objet_de_reponse_sans_doublon():
+    for objet in ("Demande", "Re: Demande", "RE : re:  Demande", "Ré: RE: Demande"):
+        assert server._objet_de_reponse(objet) == "Re: Demande"
+    assert len(server._objet_de_reponse("x" * 300)) == brouillons.OBJET_MAX
+
+
+def test_relance_dans_le_fil(boite, capp):
+    r = server.courrier_repondre(boite.id, corps=REPONSE)
+    assert r["envoye"] is False and r["nature"] == "relance" and r["objet"] == "Re: " + OBJET
+    assert r["destinataire"] == DEST and "alerte" not in r and r["fil"]["en_reponse_a"] == boite.message_id
+    assert len(FauxSMTP.instances) == 1  # brouillon seulement : aucun envoi
+    brouillon = (capp.config.notes_dir / "courriers" / f"{r['id']}.md").read_text(encoding="utf-8")
+    for ligne in (f'suite_de: "[[{boite.id}]]"', 'nature: "relance"', f'en_reponse_a: "{boite.message_id}"',
+                  'personne_id: "I1"', "envoye_le:\n"):
+        assert ligne in brouillon
+    envoi = server.courrier_envoyer(r["id"])
+    assert envoi["envoye"] is True and envoi["suite_de"] == boite.id
+    msg = _dernier_message()
+    assert msg["In-Reply-To"] == boite.message_id and msg["References"] == boite.message_id
+    assert msg["Subject"] == "Re: " + OBJET and msg["To"] == DEST and msg["Disposition-Notification-To"] is None
+    origine = boite.note.read_text(encoding="utf-8")
+    assert "relance_le: 2026-12-17\n" in origine and f"### Relance du 2026-12-17\n\n- Note : [[{r['id']}]]" in origine
+    assert "envoye_le: 2026-12-17\n" in origine and CORPS in origine
+    # une réponse à la relance se rattache au courrier d'origine, par References, et une seule fois
+    relance_id = str(msg["Message-ID"])
+    boite.imap.messages = {7: _recu("Autre service <autre@ville-somain.example>", "Re: Re: demande", "Voici.",
+                                    references=f"{boite.message_id} {relance_id}", mid="<r7@ville-somain.example>")}
+    assert [(x["id"], x["rattachement"]) for x in server.courrier_releve()["reponses"]] == [(boite.id, "fil")]
+    assert server.courrier_non_rattaches()["messages"] == []
+    # pas de second envoi de la relance
+    assert "déjà envoyé" in server.courrier_envoyer(r["id"])["refus"] and len(FauxSMTP.instances) == 2
+
+
+def test_reponse_a_un_message_rattache(boite, capp):
+    boite.imap.messages = {2: _recu(f"Mairie <{ADRESSE_MAIRIE}>", "Re: demande", INJECTION,
+                                    en_reponse_a=boite.message_id, mid="<r1@mairie-somain.example>")}
+    assert "pas rattaché" in server.courrier_repondre(boite.id, "77-2", REPONSE)["refus"]
+    server.courrier_reponse_enregistrer(boite.id, "77-2")
+    assert 'rattaches: ["77-2 <r1@mairie-somain.example>"]' in boite.note.read_text(encoding="utf-8")
+    r = server.courrier_repondre(boite.id, "77-2", REPONSE)
+    assert r["nature"] == "reponse" and r["destinataire"] == DEST and r["texte"] == REPONSE
+    assert INJECTION not in json.dumps(r, ensure_ascii=False)  # le message reçu n'est jamais cité
+    assert server.courrier_envoyer(r["id"])["envoye"] is True
+    msg = _dernier_message()
+    assert msg["In-Reply-To"] == "<r1@mairie-somain.example>"
+    assert msg["References"] == f"{boite.message_id} <r1@mairie-somain.example>"
+    assert msg["Subject"] == "Re: " + OBJET and "Titre piégé" not in msg.get_content()
+    assert "### Réponse envoyée le 2026-12-17" in boite.note.read_text(encoding="utf-8")
+    assert "relance_le" not in boite.note.read_text(encoding="utf-8")
+    for refuse in (server.courrier_repondre("", "77-2", REPONSE), server.courrier_repondre(boite.id, "abc", REPONSE),
+                   server.courrier_repondre("", "", REPONSE), server.courrier_repondre("inconnu", "", REPONSE)):
+        assert "erreur" in refuse
+
+
+def test_repondre_garde_des_vivants_et_catalogue(boite, capp):
+    assert outils.OUTILS["courrier_repondre"] == (outils.PROPOSITION, outils.PROPOSITION)
+    assert "courrier_repondre" in outils.GARDE_VIVANTS and outils.decision("courrier_envoyer") == outils.ASK
+    avant = sorted(f.name for f in boite.note.parent.iterdir())
+    r = server.courrier_repondre(boite.id, corps="Bonjour, je cherche aussi l'adresse de Lucas MARTIN.")
+    assert r["vivant"] == "I9" and "conseil" in r
+    assert "refus" in server.courrier_repondre(boite.id, corps=REPONSE, personne="I9")
+    assert "erreur" in server.courrier_repondre(boite.id, corps="  ")
+    assert sorted(f.name for f in boite.note.parent.iterdir()) == avant
+    # la garde est rejouée à l'envoi, sur la note relue
+    ident = server.courrier_repondre(boite.id, corps=REPONSE)["id"]
+    note = capp.config.notes_dir / "courriers" / f"{ident}.md"
+    note.write_text(note.read_text(encoding="utf-8").replace(REPONSE, "Qu'en est-il de Lucas MARTIN ?"), encoding="utf-8")
+    assert "refus" in server.courrier_envoyer(ident) and len(FauxSMTP.instances) == 1
+    # un courrier non envoyé ne se relance pas
+    brouillon = server.courrier_proposer("I1", DEST, OBJET, CORPS)["id"]
+    assert "pas été envoyé" in server.courrier_repondre(brouillon, corps=REPONSE)["refus"]
+
+
+def test_fil_sortant_controle_a_l_envoi(boite, capp):
+    """Les identifiants de fil d'une note retouchée à la main ne peuvent injecter aucun en-tête."""
+    ident = server.courrier_repondre(boite.id, corps=REPONSE)["id"]
+    note = capp.config.notes_dir / "courriers" / f"{ident}.md"
+    note.write_text(note.read_text(encoding="utf-8").replace(
+        f'en_reponse_a: "{boite.message_id}"', 'en_reponse_a: "<a@b.example> Bcc: x@evil.example"'), encoding="utf-8")
+    r = server.courrier_envoyer(ident)
+    assert r["envoye"] is False and "Courrier invalide" in r["erreur"] and len(FauxSMTP.instances) == 1
+    with pytest.raises(ValueError):
+        smtp.composer(smtp.lire(), DEST, OBJET, CORPS, references=("<ok@x.example>", "pas un identifiant"))
+
+
+def test_seul_ecrit_imap_la_copie_dans_envoyes(boite, capp, monkeypatch):
+    monkeypatch.setattr(releve.imaplib, "IMAP4_SSL", FauxIMAPComplet)
+    monkeypatch.setenv(smtp.COPIE, "imap")
+    monkeypatch.setenv(smtp.BOITE_DEDIEE, "oui")
+    boite.imap.messages = {2: _recu(f"Mairie <{ADRESSE_MAIRIE}>", "Re: demande", "Voici.",
+                                    en_reponse_a=boite.message_id, mid="<r1@mairie-somain.example>")}
+    server.courrier_releve()
+    server.courrier_non_rattaches()
+    server.courrier_reponse_enregistrer(boite.id, "77-2")
+    server.courrier_synchroniser(dossier="tout")
+    server.courrier_boite()
+    r = server.courrier_envoyer(server.courrier_repondre(boite.id, "77-2", REPONSE)["id"])
+    assert r["envoye"] is True and "Sent" in r["copie"]
+    commandes = [c for i in FauxIMAPReception.instances for c in i.commandes]
+    assert [c for c in commandes if c[0] not in ("select", "SEARCH", "FETCH", "logout")] == [("append", '"Sent"')]
+    assert all(c[2] is True for c in commandes if c[0] == "select")  # toujours EXAMINE
+    _sans_secret(_traces(capp, r))
+
+
+def test_repondre_a_un_message_de_la_boite_dediee(dediee, capp):
+    _boite_exemple(dediee)
+    server.courrier_synchroniser(dossier="tout")
+    cousin = "recus/2026-12-19 Cousin - Nos ancêtres communs"
+    # message lié à aucun courrier : la personne de l'arbre est exigée (garde des vivants)
+    r = server.courrier_repondre(reference=cousin, corps=REPONSE)
+    assert "personne obligatoire" in r["refus"] and "precision" in r
+    assert "refus" in server.courrier_repondre(reference=cousin, corps=REPONSE, personne="I9")
+    r = server.courrier_repondre(reference=cousin, corps=REPONSE, personne="I1")
+    assert r["destinataire"] == "cousin@famille.example" and r["objet"] == "Re: Nos ancêtres communs"
+    assert "NON VÉRIFIÉ" in r["alerte"] and "cousin@famille.example" in r["alerte"] and r["suite_de"] == ""
+    assert r["alertes_message"] == ["hors_fil_connu"] and r["envoye"] is False and len(FauxSMTP.instances) == 1
+    fiches = sorted(f.name for f in (capp.config.notes_dir / "repertoire").rglob("*.md"))
+    envoi = server.courrier_envoyer(r["id"])
+    assert envoi["envoye"] is True and "aucun contact" in envoi["repertoire"]["note"].lower()
+    msg = _dernier_message()
+    assert msg["To"] == "cousin@famille.example" and msg["In-Reply-To"] == "<c1@famille.example>"
+    assert msg["References"] == "<c1@famille.example>" and "Bonjour cousin" not in msg.get_content()
+    # l'adresse tirée d'un From n'entre dans aucune fiche du répertoire
+    assert sorted(f.name for f in (capp.config.notes_dir / "repertoire").rglob("*.md")) == fiches
+    assert "famille.example" not in "".join(f.read_text(encoding="utf-8")
+                                             for f in (capp.config.notes_dir / "repertoire").rglob("*.md"))
+    # réponse à un message rattaché de la boîte : au destinataire vérifié du courrier, dans son fil
+    r = server.courrier_repondre(reference="recus/2026-12-19 Mairie - Re demande", corps=REPONSE)
+    assert r["destinataire"] == DEST and "alerte" not in r and r["suite_de"] == dediee.id and r["personne"] == "I1"
+    assert r["fil"] == {"en_reponse_a": "<r1@mairie-somain.example>",
+                        "references": [dediee.message_id, "<r1@mairie-somain.example>"]}
+    # la conversation relie la note de courrier, le message reçu et la réponse envoyée
+    server.courrier_envoyer(r["id"])
+    fil = server.courrier_boite(courrier=dediee.id)["fil"]
+    assert [x["genre"] for x in fil] == ["courrier", "courrier", "recus"] and fil[1]["id"] == r["id"]
+
+
+def test_repondre_jamais_a_un_reply_to_en_silence(dediee, capp):
+    dediee.imap.messages = {1: _recu("Généalogiste <genea@cercle.example>", "Entraide", "Bonjour",
+                                     mid="<g1@cercle.example>")}
+    brut = message_from_bytes(dediee.imap.messages[1], policy=policy.default)
+    brut["Reply-To"] = "liste@autre.example"
+    dediee.imap.messages[1] = brut.as_bytes(policy=policy.SMTP)
+    (copie,) = server.courrier_synchroniser()["copies"]
+    assert copie["reponse_a"] == "liste@autre.example" and "reponse_a_differente" in copie["alertes"]
+    avant = sorted(f.name for f in dediee.note.parent.iterdir() if f.is_file())
+    r = server.courrier_repondre(reference=copie["message"], corps=REPONSE, personne="I1")
+    assert "choix_requis" in r and (r["de"], r["reponse_a"]) == ("genea@cercle.example", "liste@autre.example")
+    assert sorted(f.name for f in dediee.note.parent.iterdir() if f.is_file()) == avant  # aucun brouillon
+    assert "refus" in server.courrier_repondre(reference=copie["message"], corps=REPONSE, personne="I1",
+                                               destinataire="ailleurs@evil.example")
+    for adresse in ("liste@autre.example", "genea@cercle.example"):
+        r = server.courrier_repondre(reference=copie["message"], corps=REPONSE, personne="I1", destinataire=adresse)
+        assert r["destinataire"] == adresse and "NON VÉRIFIÉ" in r["alerte"]
+
+
+def test_repondre_refuse_un_contact_a_verifier(dediee, capp):
+    """Un expéditeur inconnu, appris d'une réponse dans le fil, est « à vérifier » : jamais destinataire."""
+    dediee.imap.messages = {2: _recu("M. Martin <martin@ville-somain.example>", "Re: demande", "Voici.",
+                                     en_reponse_a=dediee.message_id, mid="<m2@ville-somain.example>")}
+    assert server.courrier_reponse_enregistrer(dediee.id, "77-2")["repertoire"]["contact_a_verifier"]
+    (copie,) = server.courrier_synchroniser()["copies"]
+    assert copie["expediteur_connu"] == "a_verifier"
+    r = server.courrier_repondre(reference=copie["message"], corps=REPONSE)
+    assert "à vérifier" in r["refus"] and len(FauxSMTP.instances) == 1
+    # la voie sûre : répondre au destinataire d'origine, ou à un contact vérifié de la fiche
+    assert server.courrier_repondre(dediee.id, "77-2", REPONSE)["destinataire"] == DEST
+    assert "erreur" in server.courrier_repondre(dediee.id, "77-2", REPONSE, contact="M. Martin")

@@ -86,9 +86,11 @@ def controler(destinataire: str, objet: str, corps: str) -> tuple[str, str, str,
 
 
 def creer(notes_dir: Path, personne_id: str, lien_personne: str, destinataire: str, objet: str, corps: str,
-          jour: date, service: str = "", contact: str = "") -> Courrier:
+          jour: date, service: str = "", contact: str = "", suite: dict[str, str] | None = None) -> Courrier:
     """Crée la note du brouillon. ``service`` : lien ``[[Fiche]]`` vers la fiche du répertoire (#476) et
-    ``contact`` : nom du contact retenu ; l'adresse reste écrite en clair dans ``destinataire``."""
+    ``contact`` : nom du contact retenu ; l'adresse reste écrite en clair dans ``destinataire``. ``suite``
+    (#478) : champs d'une réponse ou d'une relance (``suite_de``, ``nature``, ``en_reponse_a``, ``references``,
+    ``message_source``), posés par le serveur."""
     nom, adresse, objet, corps = controler(destinataire, objet, corps)
     dossier = Path(notes_dir) / DOSSIER
     dossier.mkdir(parents=True, exist_ok=True)
@@ -101,6 +103,7 @@ def creer(notes_dir: Path, personne_id: str, lien_personne: str, destinataire: s
               "destinataire": f"{nom} <{adresse}>" if nom else adresse, "objet": objet}
     if service:
         champs.update(service=service, contact=contact)
+    champs.update({k: v for k, v in (suite or {}).items() if v})
     entete = _frontmatter(champs, ["envoye_le:", "reponse_le:"])
     texte = (f"{entete}# {objet}\n\n## Demande\n\nBrouillon préparé le {jour.isoformat()} pour {lien_personne} "
              f"({personne_id}). À relire et corriger avant l'envoi.\n\n{SECTION}\n\n{corps}\n\n## Réponse\n")
@@ -143,6 +146,24 @@ def _reecrire(courrier: Courrier, champs: dict[str, str], ajout: str = "") -> No
     tmp = courrier.chemin.with_name(courrier.chemin.name + ".tmp")
     tmp.write_text("---\n" + "\n".join(lignes) + "\n---\n" + corps, encoding="utf-8")
     os.replace(tmp, courrier.chemin)
+
+
+def fil_sortant(courrier: Courrier) -> tuple[str, tuple[str, ...]]:
+    """(In-Reply-To, References) d'une réponse ou d'une relance, lus dans la note ; contrôlés à l'envoi."""
+    return courrier.champs.get("en_reponse_a", "").strip(), tuple(courrier.champs.get("references", "").split())
+
+
+def noter_suite(origine: Courrier, suite: Courrier, jour: date) -> None:
+    """Consigne dans la note du courrier d'origine l'envoi d'une relance ou d'une réponse : une ligne datée en
+    fin de note (fil de la conversation), et ``relance_le`` pour une relance."""
+    relance = suite.champs.get("nature") == "relance"
+    titre = f"### Relance du {jour.isoformat()}" if relance else f"### Réponse envoyée le {jour.isoformat()}"
+    _reecrire(origine, {"relance_le": jour.isoformat()} if relance else {},
+              f"{titre}\n\n- Note : [[{suite.id}]]\n- À : `{_code(suite.champs.get('destinataire', ''))}`")
+
+
+def _code(valeur) -> str:
+    return " ".join(str(valeur).split()).replace("`", "'")[:200]
 
 
 def marquer_envoye(courrier: Courrier, jour: date, message_id: str = "") -> None:
@@ -267,7 +288,7 @@ def fils(notes: list[Courrier]) -> dict[str, frozenset[str]]:
 
 
 def enregistrer_reponse(courrier: Courrier, reference: str, jour: date, expediteur: str, objet: str, texte: str,
-                        pieces: list[str]) -> None:
+                        pieces: list[str], message_id: str = "") -> None:
     """Ajoute la réponse en fin de note (section « ## Réponse » créée au besoin) et renseigne ``reponse_le`` s'il
     est vide. Le texte reçu est un contenu externe : écrit dans un bloc de code, où ni titre, ni lien, ni requête
     Dataview ne sont actifs."""
@@ -283,5 +304,10 @@ def enregistrer_reponse(courrier: Courrier, reference: str, jour: date, expedite
     bloc += [f"- Pièce jointe : [[{p}]]" for p in pieces]
     bloc += ["", "Texte reçu (contenu externe, non vérifié) :", "", cloture + "text", texte.strip(), cloture]
     champs = {} if courrier.champs.get("reponse_le") else {"reponse_le": jour.isoformat()}
+    # lien mémorisé (#478) : référence et Message-ID, pour qu'un message ne se rattache jamais deux fois et
+    # qu'une réponse puisse lui être adressée dans le même fil
+    lies = [f"{r} {cle}".strip() for r, cle in rattaches(courrier) if r != reference]
+    lies.append(f"{reference} {cle_message(message_id)}".strip())
+    champs["rattaches"] = json.dumps(lies, ensure_ascii=False)
     _reecrire(courrier, champs, "\n".join(bloc))
     courrier.champs.update(champs)

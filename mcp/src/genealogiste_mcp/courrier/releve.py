@@ -39,17 +39,11 @@ ENTETES = "BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES FROM TO RE
 _MOIS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 _REFERENCE = re.compile(r"(E?)(\d{1,12})-(\d{1,12})")  # « E » : dossier des envoyés
 _MSGID = re.compile(r"<[^<>\s]+>")
-# Message-ID réutilisable tel quel dans une note et dans un en-tête sortant : ni espace, ni guillemet, ni
-# crochet, ni accent grave (rien d'actif dans Obsidian, aucune injection d'en-tête)
-_MID_SUR = re.compile(r"<[A-Za-z0-9.!#$%&*+/=?^_{}~-]{1,200}@[A-Za-z0-9.-]{1,200}>")
 REFERENCE_INVALIDE = ("reference : valeur rendue par courrier_releve ou courrier_non_rattaches attendue (deux "
                       "nombres, « 12-345 » ; « E12-345 » pour le dossier des envoyés).")
 
 
-def mid_sur(message_id: str) -> str:
-    """Le Message-ID s'il est réutilisable tel quel, sinon une chaîne vide."""
-    m = (message_id or "").strip()
-    return m if _MID_SUR.fullmatch(m) else ""
+mid_sur = smtp.mid_sur
 
 
 def reference_valide(reference: str) -> bool:

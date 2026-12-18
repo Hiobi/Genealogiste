@@ -25,8 +25,9 @@ FACTICES = {"ark": "bpt6k1", "cle": "Martin-1", "job": "1", "texte": "registre",
             "destinataire": "Mairie <etat-civil@mairie.example>", "objet": "Demande de copie d'acte",
             "corps": "Madame, Monsieur, je sollicite une copie d'acte."}
 # Gardés par un test dédié : matchid_appariement_csv exclut les lignes vivantes du CSV au lieu de refuser ;
-# courrier_envoyer ne reçoit que l'id d'une note, dont il lit la personne et le texte (test_courrier).
-HORS_PROPRIETE = {"matchid_appariement_csv", "courrier_envoyer"}
+# courrier_envoyer ne reçoit que l'id d'une note, dont il lit la personne et le texte (test_courrier) ;
+# courrier_repondre lit la personne dans la note du courrier d'origine (test_courrier).
+HORS_PROPRIETE = {"matchid_appariement_csv", "courrier_envoyer", "courrier_repondre"}
 
 
 def _appels():

@@ -44,6 +44,10 @@ SECURITES = ("starttls", "ssl")
 COPIES = ("aucune", "cci", "imap")
 RELEVES = ("non", "entetes", "texte")
 MASQUE = "***"
+# Message-ID réutilisable tel quel dans une note et dans un en-tête sortant : ni espace, ni guillemet, ni
+# crochet, ni accent grave (rien d'actif dans Obsidian, aucune injection d'en-tête)
+_MID_SUR = re.compile(r"<[A-Za-z0-9.!#$%&*+/=?^_{}~-]{1,200}@[A-Za-z0-9.-]{1,200}>")
+REFERENCES_MAX = 20
 _ADRESSE = re.compile(r"[^@\s<>,;:\"']+@[^@\s<>,;:\"']+\.[^@\s<>,;:\"'.]+")
 
 
@@ -90,6 +94,12 @@ def adresse_valide(valeur: str) -> tuple[str, str]:
     if ";" in brut or not _ADRESSE.fullmatch(adresse or ""):
         raise ValueError("une seule adresse électronique attendue, « Nom <adresse@domaine> » ou « adresse@domaine »")
     return nom.strip(), adresse
+
+
+def mid_sur(message_id: str) -> str:
+    """Le Message-ID s'il est réutilisable tel quel, sinon une chaîne vide."""
+    m = (message_id or "").strip()
+    return m if _MID_SUR.fullmatch(m) else ""
 
 
 def _entier(env, variable: str, defaut: int) -> int:
@@ -201,7 +211,10 @@ def _decrire(exc: BaseException, etape: str) -> str:
     return f"Erreur inattendue à l'étape « {etape} » ({type(exc).__name__})."
 
 
-def composer(reglages: Reglages, destinataire: str, objet: str, corps: str) -> EmailMessage:
+def composer(reglages: Reglages, destinataire: str, objet: str, corps: str, en_reponse_a: str = "",
+             references: tuple[str, ...] = ()) -> EmailMessage:
+    """``en_reponse_a`` et ``references`` (#478) placent le courrier dans un fil existant ; chaque Message-ID est
+    contrôlé (``mid_sur``) : aucun autre en-tête ne peut être injecté par ce chemin."""
     nom, adresse = adresse_valide(destinataire)
     if re.search(r"[\r\n\0]", objet or "") or not (objet or "").strip():
         raise ValueError("objet vide ou sur plusieurs lignes")
@@ -213,6 +226,13 @@ def composer(reglages: Reglages, destinataire: str, objet: str, corps: str) -> E
     msg["Subject"] = objet.strip()
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=reglages.expediteur.rpartition("@")[2])
+    fil = [m for m in (*references, en_reponse_a) if m]
+    if any(not mid_sur(m) for m in fil) or len(fil) > REFERENCES_MAX + 1:
+        raise ValueError("en_reponse_a / references : identifiants de message « <…@…> » attendus")
+    if en_reponse_a:
+        msg["In-Reply-To"] = en_reponse_a
+    if fil:
+        msg["References"] = " ".join(dict.fromkeys(fil))
     msg.set_content(corps.strip() + "\n")
     return msg
 
@@ -253,7 +273,8 @@ def _copie_imap(reglages: Reglages, msg: EmailMessage, contexte: ssl.SSLContext,
             pass
 
 
-def envoyer(destinataire: str, objet: str, corps: str, delai: float = 30.0, env=None) -> dict:
+def envoyer(destinataire: str, objet: str, corps: str, delai: float = 30.0, env=None, en_reponse_a: str = "",
+            references: tuple[str, ...] = ()) -> dict:
     """Envoie UN courrier à UN destinataire. Ne lève jamais ; ne rend aucun réglage.
 
     ``{"envoye": True, "copie": …}`` ou ``{"envoye": False, "erreur": …, "etape": …}``. Une copie IMAP en échec
@@ -262,7 +283,7 @@ def envoyer(destinataire: str, objet: str, corps: str, delai: float = 30.0, env=
     try:
         reglages = lire(env)
         try:
-            msg = composer(reglages, destinataire, objet, corps)
+            msg = composer(reglages, destinataire, objet, corps, en_reponse_a, references)
         except ValueError as exc:
             return {"envoye": False, "etape": "composition", "erreur": masquer(f"Courrier invalide : {exc}", reglages)}
         cibles = [parseaddr(msg["To"])[1]]

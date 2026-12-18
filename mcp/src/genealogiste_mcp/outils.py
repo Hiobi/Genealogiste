@@ -139,6 +139,10 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     # par appel ; refusé avec GENEALOGISTE_ECRITURE=interdite (campagne sans surveillance).
     "courrier_proposer": (PROPOSITION, PROPOSITION),
     "courrier_envoyer": (IDENTIFIANTS, ECRITURE),
+    # réponse ou relance dans un fil (#478) : brouillon seulement, comme proposer (note nouvelle, création
+    # exclusive, garde des vivants avant toute écriture) ; aucune connexion : les identifiants de message viennent
+    # des notes. L'envoi reste courrier_envoyer, un accord par courrier.
+    "courrier_repondre": (PROPOSITION, PROPOSITION),
     # relève des réponses (#473) : connexion IMAP en lecture seule avec les identifiants de l'utilisateur, limitée
     # aux messages rattachés à un courrier envoyé. Classe « écriture » pour les deux : identifiants ; contenu d'un
     # tiers remis au modèle ; reponse_enregistrer modifie une note et dépose des pièces jointes. Aucun paramètre
@@ -381,7 +385,7 @@ GARDE_VIVANTS = {"matchid_recherche", "matchid_appariement_csv", "wikitree_reche
                  "archives_registres", "contexte_bibliographie", "presse_recherche", "contexte_local",
                  "pistes_contexte", "anom_recherche",
                  # courrier (#470) : la personne concernée et le texte partent vers un tiers par SMTP
-                 "courrier_proposer", "courrier_envoyer"}
+                 "courrier_proposer", "courrier_envoyer", "courrier_repondre"}
 
 # Garde « vivants » avant le budget d'enquête (#211, #347) : pour les outils gardés dont l'enveloppe générique
 # (ServeurMCP.mesure) contrôle le budget avant d'exécuter l'outil, appels _garde de l'outil, dans l'ordre et avec
