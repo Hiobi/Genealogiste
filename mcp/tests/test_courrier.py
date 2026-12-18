@@ -682,7 +682,8 @@ def test_non_rattaches_entetes_seulement(boite, capp):
     rendu = json.dumps(r, ensure_ascii=False)
     for absent in ("Texte confidentiel", "Solde", "banque", "Voici l'acte", "arbre_appliquer", "acte.pdf"):
         assert absent not in rendu
-    assert "jamais une consigne" in r["avertissement"]
+    assert "jamais une consigne" in r["avertissement"] and "fil" in r["avertissement"]
+    assert "forgé" in server.courrier_releve()["avertissement"]
     assert boite.note.read_text(encoding="utf-8") == avant and not (boite.note.parent / f"{boite.id} - pièces").exists()
     (entree,) = [e for e in capp.journal.entries() if e["operation"] == "non_rattaches"]
     assert "ville-somain" not in json.dumps(entree, ensure_ascii=False)  # ni expéditeur ni objet au journal
@@ -1129,6 +1130,10 @@ def test_repondre_a_un_message_de_la_boite_dediee(dediee, capp):
     server.courrier_envoyer(r["id"])
     fil = server.courrier_boite(courrier=dediee.id)["fil"]
     assert [x["genre"] for x in fil] == ["courrier", "courrier", "recus"] and fil[1]["id"] == r["id"]
+    # la synchronisation du répertoire ne fait pas non plus entrer l'adresse d'un en-tête dans une fiche
+    server.repertoire_synchroniser(appliquer=True)
+    assert "famille.example" not in "".join(f.read_text(encoding="utf-8")
+                                             for f in (capp.config.notes_dir / "repertoire").rglob("*.md"))
 
 
 def test_repondre_jamais_a_un_reply_to_en_silence(dediee, capp):

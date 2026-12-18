@@ -2160,7 +2160,7 @@ def courrier_releve(jours: int = 90) -> dict:
                                  "deja_enregistree": courriers.deja_enregistree(c, e.reference)})
     rattaches = {r["reference"] for r in reponses}
     return {"reponses": reponses, "courriers_envoyes": len(envoyes), "messages_examines": len(entetes),
-            "autres_messages": len(entetes) - len(rattaches), "avertissement": CONTENU_EXTERNE,
+            "autres_messages": len(entetes) - len(rattaches), "avertissement": CONTENU_EXTERNE + " " + HAMECONNAGE,
             "journal": a.journal.add("courrier", "releve", {"jours": jours}, "manuel", nb_resultats=len(reponses),
                                      resume=f"Relève : {len(reponses)} réponse(s) rattachée(s)"),
             "suite": "courrier_reponse_enregistrer(id, reference) pour ranger une réponse dans sa note, après "
@@ -2210,7 +2210,8 @@ def courrier_non_rattaches(jours: int = 90) -> dict:
                          "date": e.date.isoformat() if e.date else ""})
     return {"messages": messages, "depuis": debut.isoformat(), "messages_examines": len(entetes),
             "rattaches_ou_ranges": len(entetes) - len(messages) - ecartes, "ecartes": ecartes,
-            "plafond_atteint": len(entetes) >= courrier_releve_imap.MESSAGES_MAX, "avertissement": CONTENU_EXTERNE,
+            "plafond_atteint": len(entetes) >= courrier_releve_imap.MESSAGES_MAX,
+            "avertissement": CONTENU_EXTERNE + " " + HAMECONNAGE,
             "journal": a.journal.add("courrier", "non_rattaches", {"jours": jours}, "manuel",
                                      nb_resultats=len(messages),
                                      resume=f"Messages non rattachés : {len(messages)} listé(s), en-têtes seuls"),
