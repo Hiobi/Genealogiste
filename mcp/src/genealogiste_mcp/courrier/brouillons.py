@@ -18,6 +18,7 @@ from pathlib import Path
 
 from ..chemins import CheminRefuse, nom_simple, sous
 from ..notes import _frontmatter, _safe, _split
+from .repertoire import _lignes
 from .smtp import adresse_valide
 
 DOSSIER = "courriers"
@@ -189,6 +190,29 @@ def marque_reponse(reference: str) -> str:
 
 def deja_enregistree(courrier: Courrier, reference: str) -> bool:
     return marque_reponse(reference) in courrier.chemin.read_text(encoding="utf-8")
+
+
+_MARQUE = re.compile(r"^### .*\(réf\. (E?\d{1,12}-\d{1,12})\)[ \t]*$")
+
+
+def references_rangees(courrier: Courrier) -> set[str]:
+    """Références des messages rangés dans la note : titres « ### … (réf. 12-345) » écrits par le serveur. Un
+    titre recopié dans un bloc de code (texte reçu) ne compte pas."""
+    try:
+        corps = _split(courrier.chemin.read_text(encoding="utf-8"))[1]
+    except (OSError, UnicodeDecodeError):
+        return set()
+    return {m.group(1) for _, ligne, code in _lignes(corps) if not code and (m := _MARQUE.match(ligne.rstrip("\r\n")))}
+
+
+def liens(notes: list[Courrier]) -> dict[str, str]:
+    """Messages déjà rattachés, toutes notes confondues : {référence: id du courrier}. Un message ne se rattache
+    qu'une fois (#478)."""
+    out: dict[str, str] = {}
+    for c in notes:
+        for reference in references_rangees(c):
+            out.setdefault(reference, c.id)
+    return out
 
 
 def enregistrer_reponse(courrier: Courrier, reference: str, jour: date, expediteur: str, objet: str, texte: str,

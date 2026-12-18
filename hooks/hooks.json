@@ -30,7 +30,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*genealogiste.*__(agatha_connexion|agatha_image|arbre_appliquer|arbre_exporter|cache_purger|cassini_desinstaller|cassini_installer|courrier_envoyer|courrier_releve|courrier_reponse_enregistrer|familysearch_exporter|gramps_bascule_appliquer|gramps_tirer|marqueurs_migrer_appliquer|matchid_appariement_csv|media_enregistrer|notes_ajouter|notes_generer|notes_lire|pieces_appliquer|presse_importer|rapport_enregistrer|repertoire_enregistrer|visages_comparer|visages_comparer_dossier|visages_suggerer)$",
+        "matcher": "mcp__.*genealogiste.*__(agatha_connexion|agatha_image|arbre_appliquer|arbre_exporter|cache_purger|cassini_desinstaller|cassini_installer|courrier_envoyer|courrier_non_rattaches|courrier_releve|courrier_reponse_enregistrer|familysearch_exporter|gramps_bascule_appliquer|gramps_tirer|marqueurs_migrer_appliquer|matchid_appariement_csv|media_enregistrer|notes_ajouter|notes_generer|notes_lire|pieces_appliquer|presse_importer|rapport_enregistrer|repertoire_enregistrer|visages_comparer|visages_comparer_dossier|visages_suggerer)$",
         "hooks": [
           {
             "type": "command",

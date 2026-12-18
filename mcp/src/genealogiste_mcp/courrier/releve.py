@@ -6,9 +6,12 @@ Garanties (docs/securite.md, « Courrier : relève des réponses ») :
   ``courrier/smtp.py``, jamais renvoyés ; erreurs passées par ``smtp.masquer`` ; TLS, certificat vérifié ;
 - boîte ouverte en lecture seule (``EXAMINE``) et messages lus par ``BODY.PEEK`` : aucun marquage, déplacement ni
   suppression ;
-- seuls les messages rattachés à un courrier envoyé sortent du module : par fil (``In-Reply-To`` / ``References``
-  citent le ``message_id`` de la note) ou par adresse (expéditeur = destinataire du courrier, message postérieur à
-  l'envoi). Les autres ne sont que comptés ;
+- ``courrier_releve`` et ``courrier_reponse_enregistrer`` ne sortent que les messages rattachés à un courrier
+  envoyé : par fil (``In-Reply-To`` / ``References`` citent un ``message_id`` du fil), par adresse (expéditeur =
+  destinataire du courrier, message postérieur à l'envoi) ou par service ;
+- les autres messages (#478) ne sortent que par leurs en-têtes (``courrier_non_rattaches`` : expéditeur, objet,
+  date), jamais avant le premier envoi ni au-delà des plafonds ; leur texte n'est lu qu'après un
+  ``courrier_rattacher`` accordé pour CE message (``dans_la_fenetre``, ``domaine_admis``) ;
 - le contenu reçu est une donnée non fiable : texte borné, HTML réduit en texte ; pièces jointes admises sur
   l'extension ET la signature du fichier (PDF, JPEG, PNG, TIFF), taille et nombre plafonnés, jamais ouvertes."""
 
@@ -32,7 +35,7 @@ TEXTE_MAX = 20000
 PIECE_MAX, PIECES_MAX = 15 * 1024 * 1024, 10
 SIGNATURES = {".pdf": (b"%PDF-",), ".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",),
               ".png": (b"\x89PNG\r\n\x1a\n",), ".tif": (b"II*\x00", b"MM\x00*"), ".tiff": (b"II*\x00", b"MM\x00*")}
-ENTETES = "BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES FROM SUBJECT DATE)]"
+ENTETES = "BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES FROM TO SUBJECT DATE)]"
 _MOIS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 _REFERENCE = re.compile(r"(\d{1,12})-(\d{1,12})")
 _MSGID = re.compile(r"<[^<>\s]+>")
@@ -55,6 +58,9 @@ class Entete:
     objet: str
     date: date | None
     fils: frozenset[str]  # Message-ID cités par In-Reply-To et References
+    message_id: str = ""  # Message-ID du message lui-même, « <…> », ou vide
+    destinataire: str = ""  # première adresse de To, en minuscules (dossier des envoyés)
+    a: str = ""  # To tel que reçu, sur une ligne
 
 
 @dataclass
@@ -90,9 +96,13 @@ def _entete(reference: str, brut: bytes) -> Entete:
         jour = parsedate_to_datetime(champ("Date")).date()
     except (TypeError, ValueError):
         jour = None
+    vers = getaddresses([champ("To")])
+    propre = _MSGID.search(champ("Message-ID"))
     return Entete(reference=reference, expediteur=(adresses[0][1] if adresses else "").strip().lower(),
                   de=_une_ligne(champ("From")), objet=_une_ligne(champ("Subject")), date=jour,
-                  fils=frozenset(_MSGID.findall(champ("In-Reply-To") + " " + champ("References"))))
+                  fils=frozenset(_MSGID.findall(champ("In-Reply-To") + " " + champ("References"))),
+                  message_id=propre.group(0) if propre else "",
+                  destinataire=(vers[0][1] if vers else "").strip().lower(), a=_une_ligne(champ("To")))
 
 
 def rattacher(entete: Entete, courrier, adresses_service=frozenset()) -> str:
@@ -290,5 +300,24 @@ def reglages(env=None) -> smtp.Reglages:
 
 def depuis(aujourdhui: date, jours: int) -> date:
     return aujourdhui - timedelta(days=max(1, min(int(jours), JOURS_MAX)))
+
+
+def fenetre(aujourdhui: date, jours: int, envois: list[str]) -> date | None:
+    """Début de la fenêtre des messages non rattachés (#478) : ``jours`` au plus (plafond JOURS_MAX), et jamais
+    avant le premier envoi d'un courrier (``envois`` : valeurs ``envoye_le`` des notes). None sans envoi daté :
+    aucune connexion. La borne est appliquée par le serveur IMAP (SEARCH SINCE, date de réception)."""
+    dates = []
+    for valeur in envois:
+        try:
+            dates.append(date.fromisoformat(valeur))
+        except (TypeError, ValueError):
+            continue
+    return max(depuis(aujourdhui, jours), min(dates)) if dates else None
+
+
+def domaine_admis(expediteur: str, domaines: tuple[str, ...]) -> bool:
+    """Vrai sans liste ; sinon l'expéditeur doit être d'un domaine listé ou d'un de ses sous-domaines."""
+    domaine = expediteur.rpartition("@")[2].lower()
+    return not domaines or any(domaine == d or domaine.endswith("." + d) for d in domaines)
 
 

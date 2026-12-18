@@ -33,9 +33,11 @@ SECURITE, COPIE = PREFIXE + "SECURITE", PREFIXE + "COPIE"
 IMAP_HOTE, IMAP_PORT, IMAP_DOSSIER = PREFIXE + "IMAP_HOTE", PREFIXE + "IMAP_PORT", PREFIXE + "IMAP_DOSSIER"
 # relève des réponses (#473, courrier/releve.py) : désactivée sans RELEVE
 RELEVE, IMAP_RECEPTION = PREFIXE + "RELEVE", PREFIXE + "IMAP_RECEPTION"
+# domaines d'expéditeurs admis parmi les messages non rattachés (#478) ; vide : fenêtre de dates seule
+RELEVE_DOMAINES = PREFIXE + "RELEVE_DOMAINES"
 REQUISES = (HOTE, UTILISATEUR, MOT_DE_PASSE, EXPEDITEUR)
 VARIABLES = (HOTE, PORT, UTILISATEUR, MOT_DE_PASSE, EXPEDITEUR, SECURITE, COPIE, IMAP_HOTE, IMAP_PORT, IMAP_DOSSIER,
-             RELEVE, IMAP_RECEPTION)
+             RELEVE, IMAP_RECEPTION, RELEVE_DOMAINES)
 SECURITES = ("starttls", "ssl")
 COPIES = ("aucune", "cci", "imap")
 RELEVES = ("non", "entetes", "texte")
@@ -61,6 +63,7 @@ class Reglages:
     imap_dossier: str = "Sent"
     releve: str = "non"
     imap_reception: str = "INBOX"
+    domaines: tuple[str, ...] = ()
 
 
 def presence(env=None) -> dict[str, str]:
@@ -102,6 +105,18 @@ def _choix(env, variable: str, permis: tuple[str, ...], defaut: str) -> str:
     return brut or defaut
 
 
+def _domaines(env) -> tuple[str, ...]:
+    out = []
+    for brut in re.split(r"[,;\s]+", (env.get(RELEVE_DOMAINES) or "").strip().lower()):
+        domaine = brut.lstrip("@*.")
+        if not brut:
+            continue
+        if not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", domaine):
+            raise ReglagesInvalides(f"{RELEVE_DOMAINES} : noms de domaine séparés par des virgules attendus")
+        out.append(domaine)
+    return tuple(out)
+
+
 def lire(env=None) -> Reglages:
     """Réglages lus dans l'environnement ; ReglagesInvalides nomme les variables en cause, sans aucune valeur."""
     env = os.environ if env is None else env
@@ -126,7 +141,8 @@ def lire(env=None) -> Reglages:
                     imap_port=_entier(env, IMAP_PORT, 993),
                     imap_dossier=(env.get(IMAP_DOSSIER) or "").strip() or "Sent",
                     releve=_choix(env, RELEVE, RELEVES, "non"),
-                    imap_reception=(env.get(IMAP_RECEPTION) or "").strip() or "INBOX")
+                    imap_reception=(env.get(IMAP_RECEPTION) or "").strip() or "INBOX",
+                    domaines=_domaines(env))
 
 
 def _b64(texte: str) -> str:

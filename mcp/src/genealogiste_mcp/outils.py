@@ -145,6 +145,11 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     # de personne n'est envoyé (seule une date part vers le serveur IMAP) : hors GARDE_VIVANTS.
     "courrier_releve": (IDENTIFIANTS, ECRITURE),
     "courrier_reponse_enregistrer": (IDENTIFIANTS, ECRITURE),
+    # messages non rattachés (#478) : même connexion en lecture seule, mais le périmètre s'élargit aux en-têtes
+    # (expéditeur, objet, date) de messages sans lien établi avec un courrier, dans une boîte qui peut contenir
+    # du courrier privé : accord à chaque appel, sans branche dispensée ; jamais de texte ; fenêtre bornée par le
+    # premier envoi. Seule une date part vers le serveur IMAP : hors GARDE_VIVANTS.
+    "courrier_non_rattaches": (IDENTIFIANTS, ECRITURE),
     # répertoire des services contactés (#476) : fiches Markdown de <notes>/repertoire/. services : lecture locale.
     # rechercher : Annuaire de l'administration (commune, code INSEE ou département seulement, aucune donnée de
     # personne) ; avec enregistrer, écriture additive de la fiche de CE service (création exclusive, champs vides,

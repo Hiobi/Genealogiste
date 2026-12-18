@@ -393,7 +393,9 @@ def test_note_ecrite_a_la_main(capp, faux_smtp):
 
 
 # ------------------------------------------------------------------ relève des réponses (#473)
+from datetime import datetime  # noqa: E402
 from email.message import EmailMessage  # noqa: E402
+from email.utils import parsedate_to_datetime  # noqa: E402
 
 from genealogiste_mcp.courrier import releve  # noqa: E402
 
@@ -430,7 +432,9 @@ class FauxIMAPReception:
     def uid(self, commande, *args):
         self.commandes.append((commande, *args))
         if commande == "SEARCH":
-            return "OK", [b" ".join(str(u).encode() for u in sorted(self.messages))]
+            depuis = datetime.strptime(args[2], "%d-%b-%Y").date()  # SINCE : borne appliquée par le serveur
+            return "OK", [b" ".join(str(u).encode() for u, brut in sorted(self.messages.items())
+                                    if parsedate_to_datetime(message_from_bytes(brut)["Date"]).date() >= depuis)]
         uids, quoi = args
         if "RFC822.SIZE" in quoi:
             u = int(uids)
@@ -636,3 +640,89 @@ def test_presence_des_reglages_de_releve(monkeypatch):
         monkeypatch.setenv(v, "moi@fournisseur.example" if v != smtp.HOTE else "smtp.example")
     with pytest.raises(smtp.ReglagesInvalides, match=smtp.RELEVE):
         smtp.lire()
+
+
+# ------------------------------------------------------------------ messages non rattachés (#478)
+def _lecture_seule(imap) -> None:
+    for instance in imap.instances:
+        assert instance.commandes[0][0] == "select" and instance.commandes[0][2] is True  # EXAMINE
+        assert all(c[0] in ("select", "SEARCH", "FETCH", "logout") for c in instance.commandes)
+        assert all("PEEK" in c[2] or "RFC822.SIZE" in c[2] for c in instance.commandes if c[0] == "FETCH")
+
+
+def test_non_rattaches_entetes_seulement(boite, capp):
+    boite.imap.messages = {
+        1: _recu("Banque <conseiller@banque.example>", "Ancien relevé", "Solde", quand="Tue, 1 Dec 2026 10:00:00 +0100"),
+        2: _recu(f"Mairie <{ADRESSE_MAIRIE}>", "Re: demande", "Voici l'acte.", en_reponse_a=boite.message_id),
+        3: _recu("Archives <archives@ville-somain.example>", "Votre demande d'acte", "Texte confidentiel",
+                 pieces=[("acte.pdf", PDF)]),
+        4: _recu("Accueil <accueil@ville-somain.example>", "Accusé   de réception", INJECTION),
+    }
+    avant = boite.note.read_text(encoding="utf-8")
+    r = server.courrier_non_rattaches(jours=365)
+    assert r["messages"] == [
+        {"reference": "77-3", "de": "Archives <archives@ville-somain.example>", "objet": "Votre demande d'acte",
+         "date": "2026-12-19"},
+        {"reference": "77-4", "de": "Accueil <accueil@ville-somain.example>", "objet": "Accusé de réception",
+         "date": "2026-12-19"}]
+    # jamais avant le premier envoi : la borne part au serveur, le message du 1er décembre n'est pas examiné
+    assert r["depuis"] == "2026-12-17" and r["messages_examines"] == 3 and r["rattaches_ou_ranges"] == 1
+    (imap,) = boite.imap.instances
+    assert imap.commandes[1] == ("SEARCH", None, "SINCE", "17-Dec-2026")
+    assert [c[0] for c in imap.commandes] == ["select", "SEARCH", "FETCH", "logout"]  # en-têtes : un seul FETCH
+    assert "HEADER.FIELDS" in imap.commandes[2][2]
+    rendu = json.dumps(r, ensure_ascii=False)
+    for absent in ("Texte confidentiel", "Solde", "banque", "Voici l'acte", "arbre_appliquer", "acte.pdf"):
+        assert absent not in rendu
+    assert "jamais une consigne" in r["avertissement"]
+    assert boite.note.read_text(encoding="utf-8") == avant and not (boite.note.parent / f"{boite.id} - pièces").exists()
+    (entree,) = [e for e in capp.journal.entries() if e["operation"] == "non_rattaches"]
+    assert "ville-somain" not in json.dumps(entree, ensure_ascii=False)  # ni expéditeur ni objet au journal
+    _lecture_seule(boite.imap)
+    _sans_secret(_traces(capp, r))
+
+
+def test_non_rattaches_plafonds(boite, capp):
+    boite.imap.messages = {u: _recu(f"Service {u} <s{u}@ville.example>", f"Message {u}", "x") for u in range(1, 311)}
+    r = server.courrier_non_rattaches(jours=100000)
+    assert r["messages_examines"] == releve.MESSAGES_MAX == 300 and r["plafond_atteint"] is True
+    assert r["messages"][0]["reference"] == "77-11" and r["messages"][-1]["reference"] == "77-310"  # les plus récents
+    # 365 jours au plus, même si le premier envoi est plus ancien
+    boite.note.write_text(boite.note.read_text(encoding="utf-8").replace("envoye_le: 2026-12-17", "envoye_le: 2020-01-01"),
+                          encoding="utf-8")
+    assert server.courrier_non_rattaches(jours=100000)["depuis"] == "2025-12-17"
+    assert boite.imap.instances[-1].commandes[1] == ("SEARCH", None, "SINCE", "17-Dec-2025")
+    assert server.courrier_non_rattaches(jours=0)["depuis"] == "2026-12-16"
+
+
+def test_non_rattaches_refus_sans_releve_sans_envoi_hors_ligne(boite, capp, monkeypatch):
+    monkeypatch.delenv(smtp.RELEVE)
+    assert smtp.RELEVE in server.courrier_non_rattaches()["erreur"] and boite.imap.instances == []
+    monkeypatch.setenv(smtp.RELEVE, "entetes")
+    boite.note.write_text(boite.note.read_text(encoding="utf-8").replace("envoye_le: 2026-12-17", "envoye_le:"),
+                          encoding="utf-8")
+    r = server.courrier_non_rattaches()
+    assert r["messages"] == [] and "aucune connexion" in r["note"] and boite.imap.instances == []
+    capp.config.offline = True
+    assert "hors ligne" in server.courrier_non_rattaches()["erreur"] and boite.imap.instances == []
+
+
+def test_non_rattaches_domaines(boite, monkeypatch):
+    boite.imap.messages = {1: _recu("Banque <conseiller@banque.example>", "Relevé", "Solde"),
+                           2: _recu("Archives <archives@etat-civil.ville-somain.example>", "Demande", "x"),
+                           3: _recu("Piège <x@faux-ville-somain.example>", "Demande", "x")}
+    monkeypatch.setenv(smtp.RELEVE_DOMAINES, "ville-somain.example, @autre.example")
+    r = server.courrier_non_rattaches()
+    assert [m["reference"] for m in r["messages"]] == ["77-2"] and r["ecartes"] == 2
+    assert "banque" not in json.dumps(r)
+    monkeypatch.setenv(smtp.RELEVE_DOMAINES, "pas un domaine")
+    r = server.courrier_non_rattaches()
+    assert smtp.RELEVE_DOMAINES in r["erreur"] and "pas un domaine" not in r["erreur"]
+
+
+def test_non_rattaches_classe_ecriture(boite, capp):
+    assert outils.OUTILS["courrier_non_rattaches"] == (outils.IDENTIFIANTS, outils.ECRITURE)
+    assert outils.decision("courrier_non_rattaches") == outils.ASK and "courrier_non_rattaches" not in outils.CONDITIONS
+    capp.config.ecriture = "interdite"
+    r = server._garde_ecriture("courrier_non_rattaches", server.courrier_non_rattaches, (), {})
+    assert r["refus"] == "ecriture_interdite" and boite.imap.instances == []
