@@ -60,10 +60,10 @@ de Claude Code (#153).
 
 | Classe | Définition | Décision | Exemples |
 |---|---|---|---|
-| Lecture | aucune écriture hors du cache et du journal internes | sans confirmation | `arbre_*` en lecture, `gramps_grouper_noms`, `archives_service`, `repertoire_services`, `sources_catalogue`, `liens_recherche`, `variantes_noms`, `journal_ajouter`, `source_collee`, `pdf_markdown` |
+| Lecture | aucune écriture hors du cache et du journal internes | sans confirmation | `arbre_*` en lecture, `gramps_grouper_noms`, `archives_service`, `repertoire_services`, `courrier_boite` (sans `message`), `sources_catalogue`, `liens_recherche`, `variantes_noms`, `journal_ajouter`, `source_collee`, `pdf_markdown` |
 | Collecte | réseau et/ou écriture **additive et réversible** dans un répertoire géré par le plugin (cache, journal, pièce nouvelle archivée avec sa note) ; jamais d'écrasement ni de suppression, jamais l'arbre ni Gramps Web | sans confirmation | sources externes, `repertoire_rechercher` (sans `service`), `ark_resoudre`, `archive_image`, `archives_naviguer`, `archives_planche`, `piece_archiver`, `enquete_ouvrir`, `enquete_noter`, `archives_sonder`, `gramps_synchroniser`, `rapport_campagne_enregistrer` |
-| Proposition | prépare une modification sans l'écrire (diff et jeton, file de propositions) | sans confirmation | `cassini_preparer`, `courrier_proposer`, `arbre_proposer`, `propositions_*`, `pieces_proposer`, `marqueurs_migrer_proposer`, `anom_migrer_urls`, `gramps_bascule_proposer`, `gramps_recalculer_notes`, `gramps_structurer_lieux`, `gramps_dater_lieux`, `gramps_normaliser_types`, `gramps_proteger_vivants` |
-| Écriture | arbre, Gramps Web, fichiers de l'utilisateur (notes, pièces existantes, exports), suppression, envoi de ses fichiers à un tiers, identifiants, reconnaissance de visages (résultats transmis au modèle de langage) | confirmation demandée | `courrier_envoyer`, `courrier_releve`, `courrier_reponse_enregistrer`, `repertoire_enregistrer`, `repertoire_rechercher` (avec `service`), `repertoire_synchroniser` (avec `appliquer`), `visages_comparer`, `visages_comparer_dossier`, `visages_suggerer`, `cassini_installer`, `cassini_desinstaller`, `arbre_appliquer`, `pieces_appliquer`, `marqueurs_migrer_appliquer`, `rapport_enregistrer`, `media_enregistrer`, `arbre_exporter`, `notes_*`, `cache_purger`, `gramps_tirer`, `familysearch_exporter`, `matchid_appariement_csv`, `agatha_connexion`, `agatha_image`, `presse_importer` |
+| Proposition | prépare une modification sans l'écrire (diff et jeton, file de propositions) | sans confirmation | `cassini_preparer`, `courrier_proposer`, `courrier_repondre`, `arbre_proposer`, `propositions_*`, `pieces_proposer`, `marqueurs_migrer_proposer`, `anom_migrer_urls`, `gramps_bascule_proposer`, `gramps_recalculer_notes`, `gramps_structurer_lieux`, `gramps_dater_lieux`, `gramps_normaliser_types`, `gramps_proteger_vivants` |
+| Écriture | arbre, Gramps Web, fichiers de l'utilisateur (notes, pièces existantes, exports), suppression, envoi de ses fichiers à un tiers, identifiants, reconnaissance de visages (résultats transmis au modèle de langage) | confirmation demandée | `courrier_envoyer`, `courrier_releve`, `courrier_reponse_enregistrer`, `courrier_non_rattaches`, `courrier_rattacher`, `courrier_synchroniser`, `courrier_boite` (avec `message`), `repertoire_enregistrer`, `repertoire_rechercher` (avec `service`), `repertoire_synchroniser` (avec `appliquer`), `visages_comparer`, `visages_comparer_dossier`, `visages_suggerer`, `cassini_installer`, `cassini_desinstaller`, `arbre_appliquer`, `pieces_appliquer`, `marqueurs_migrer_appliquer`, `rapport_enregistrer`, `media_enregistrer`, `arbre_exporter`, `notes_*`, `cache_purger`, `gramps_tirer`, `familysearch_exporter`, `matchid_appariement_csv`, `agatha_connexion`, `agatha_image`, `presse_importer` |
 
 **Outils en deux temps** (table `CONDITIONS`) : classés d'après leur effet maximal, mais le hook lit l'entrée
 de l'appel pour ne demander l'accord qu'au moment de l'écriture :
@@ -775,7 +775,7 @@ redevance » accompagne l'image (réponse, note compagnon) et est rappelée avan
 `courrier/smtp.py`, `courrier/brouillons.py`, #470 ; usage et réglages : [courrier.md](courrier.md).
 
 `courrier_envoyer` est le seul outil qui émet un courrier électronique, au nom de l'utilisateur et avec les
-identifiants de sa boîte. Règles appliquées par le code :
+identifiants de sa boîte ; `courrier_repondre` (#478) ne prépare qu'un brouillon. Règles appliquées par le code :
 
 1. **Identifiants lus par le module d'envoi seulement.** `GENEALOGISTE_SMTP_HOTE`, `_PORT`, `_UTILISATEUR`,
    `_MOT_DE_PASSE`, `_EXPEDITEUR` (et les options `_SECURITE`, `_COPIE`, `_IMAP_*`) viennent du `.env` local, chargé
@@ -792,7 +792,9 @@ identifiants de sa boîte. Règles appliquées par le code :
 4. **Un courrier, un destinataire, un accord.** Classe « écriture » (effet « identifiants ») : le hook demande
    l'accord à chaque appel, sans branche dispensée ; le serveur refuse avec `GENEALOGISTE_ECRITURE=interdite`.
    `destinataire` et `objet` sont contrôlés (une seule adresse, une seule ligne : pas d'injection d'en-tête). Une
-   note dont `envoye_le` est renseigné n'est jamais renvoyée.
+   note dont `envoye_le` est renseigné n'est jamais renvoyée. Les identifiants de fil d'une réponse
+   (`en_reponse_a`, `references`) sont contrôlés à l'envoi (`smtp.mid_sur` : `<…@…>` sans espace, guillemet,
+   crochet ni accent grave) : une note retouchée ne peut injecter aucun en-tête.
 5. **Vivants.** `personne` est obligatoire. `courrier_proposer` refuse avant toute écriture, et `courrier_envoyer`
    rejoue la garde (`_garde`, `GARDE_VIVANTS`) sur la note relue au moment de l'envoi : `personne_id` inconnu,
    absent ou présumé vivant, ou texte désignant un vivant de l'arbre : refus, aucune connexion. Comme pour les
@@ -890,24 +892,29 @@ envoi à l'adresse de la note, synchronisation idempotente, accord par défaut d
 ## Courrier : relève des réponses
 
 `courrier/releve.py`, #473 ; usage : [courrier.md](courrier.md#réponses-reçues). `courrier_releve` et
-`courrier_reponse_enregistrer` lisent la boîte de réception du compte d'envoi. Le risque n'est plus une sortie
+`courrier_reponse_enregistrer` lisent la boîte de réception du compte d'envoi ; leur périmètre est élargi, sous
+conditions, par les deux sections suivantes (#478). Le risque n'est plus une sortie
 de données mais une entrée : du contenu écrit par un tiers arrive dans une note et, sur option, devant le modèle.
 
 1. **Désactivé par défaut.** Sans `GENEALOGISTE_SMTP_RELEVE` (`entetes` ou `texte`), aucune connexion. Sans courrier
    envoyé dans les notes, aucune connexion non plus.
-2. **Lecture seule.** Boîte ouverte par `EXAMINE` (`select(readonly=True)`), messages lus par `BODY.PEEK` : aucun
-   marquage, déplacement, dépôt ni suppression. Le module n'émet que `SEARCH` et `FETCH`.
+2. **Lecture seule.** Dossier ouvert par `EXAMINE` (`select(readonly=True)`), messages lus par `BODY.PEEK` : aucun
+   marquage, déplacement, dépôt ni suppression. Le module n'émet que `SEARCH` et `FETCH`, pour tous les outils de
+   courrier. Le seul écrit IMAP du plugin est le dépôt d'un courrier dans « Envoyés » à l'envoi (`smtp._copie_imap`).
 3. **Identifiants.** Ceux de l'envoi, lus par `courrier/smtp.py`, sous les mêmes règles : jamais renvoyés,
    journalisés ni écrits ; erreurs IMAP passées par `smtp.masquer` ; TLS, certificat et nom d'hôte vérifiés.
 4. **Un accord par appel.** Classe « écriture » (effet « identifiants ») pour les deux outils ; refus avec
    `GENEALOGISTE_ECRITURE=interdite` et hors ligne. Pas de relève périodique.
-5. **Périmètre : les réponses aux courriers envoyés.** Un message ne sort du module que s'il se rattache à une
-   note envoyée : par fil (`In-Reply-To` / `References` citent son `message_id`), par adresse (expéditeur =
+5. **Périmètre de ces deux outils : les réponses aux courriers envoyés.** Ils ne sortent un message que s'il se
+   rattache à une note envoyée : par fil (`In-Reply-To` / `References` citent un `message_id` de la conversation :
+   celui du courrier, de ses relances et réponses envoyées, ou d'un message déjà rangé dans la note), par adresse (expéditeur =
    destinataire, message postérieur à l'envoi) ou par service (#476 : expéditeur = contact vérifié de la fiche du
    répertoire de ce courrier, message postérieur à l'envoi ; adresses écrites dans la fiche seulement, jamais un
    domaine, jamais un contact « à vérifier »). `courrier_releve` ne rend ni texte ni en-tête des autres messages,
    seulement leur nombre. `courrier_reponse_enregistrer` rejoue le rattachement sur le message relu : une
-   `reference` désignant un autre message de la boîte est refusée, rien n'est rendu ni écrit.
+   `reference` désignant un autre message de la boîte est refusée, rien n'est rendu ni écrit. Les autres
+   messages ne sortent que par `courrier_non_rattaches` (en-têtes) et `courrier_rattacher` (un message désigné),
+   ou, pour une boîte déclarée dédiée, par la copie locale : sections suivantes.
 6. **Contenu non fiable.** L'en-tête `From` n'authentifie personne : le rattachement par adresse peut être obtenu
    par usurpation, et un fil par quiconque connaît le `message_id`. Le texte reçu est donc toujours une donnée :
    borné à 20 000 caractères, HTML réduit en texte (scripts et styles écartés), rendu sous `texte_externe` avec un
@@ -920,8 +927,8 @@ de données mais une entrée : du contenu écrit par un tiers arrive dans une no
    `<notes>/courriers/<id> - pièces/` (`chemins.nom_simple`, `chemins.sous`), création exclusive. Le serveur ne les
    ouvre ni ne les exécute. Une signature valide ne prouve pas l'innocuité d'un PDF : l'ouvrir avec un lecteur à
    jour.
-8. **Journal.** Source `courrier`, opérations `releve` et `reponse` : id de la note, référence, nombre de pièces ;
-   jamais le texte, l'expéditeur ni l'objet.
+8. **Journal.** Source `courrier`, opérations `releve`, `reponse`, `non_rattaches`, `rattachement` et
+   `synchronisation` : id de la note, référence, nombres ; jamais le texte, l'expéditeur ni l'objet.
 
 Limites : avec `texte`, le contenu d'une réponse est transmis au fournisseur du modèle de langage, y compris ce
 qu'elle dirait d'une personne vivante ; la garde des vivants porte sur ce qui sort, pas sur ce qui est reçu. Avec
@@ -933,6 +940,127 @@ Tests : `tests/test_courrier.py`, section « relève » : désactivation par dé
 commande IMAP fait échouer le test), rattachement par fil et par adresse, message étranger refusé, texte renvoyé
 ou non selon le réglage, bloc de code, pièces filtrées et confinées, absence du mot de passe dans toutes les
 sorties.
+
+## Courrier : messages non rattachés et rattachement manuel
+
+#478 ; usage : [courrier.md](courrier.md#messages-non-rattachés). `courrier_non_rattaches` et `courrier_rattacher`
+**élargissent** ce que l'assistant peut voir de la boîte : jusqu'ici, seuls les messages rattachés d'eux-mêmes à
+un courrier envoyé sortaient du module. Une boîte ordinaire contient du courrier privé ; voici ce qui borne
+l'élargissement.
+
+1. **Nouveau périmètre, précisément.** `courrier_non_rattaches` rend, pour les messages sans lien avec un
+   courrier : référence, expéditeur (`From`), objet et date. Jamais le texte, les pièces jointes ni d'autres
+   en-têtes. `courrier_rattacher` lit le texte et les pièces d'**un** message, celui que sa `reference` désigne.
+2. **Pas avant le premier envoi.** Aucune connexion sans courrier envoyé. La recherche IMAP est bornée
+   (`SEARCH SINCE`, date de réception tenue par le serveur, non par l'expéditeur) au plus récent de : aujourd'hui
+   moins `jours` (365 au plus) et la date du premier envoi. Pour `courrier_rattacher`, la borne est la date d'envoi
+   du courrier visé : il vérifie d'abord, par les en-têtes, que la référence figure dans cette fenêtre, et ne lit
+   le texte qu'ensuite. Une référence hors fenêtre est refusée sans lecture.
+3. **Plafonds.** 300 messages examinés (les plus récents), message de 25 Mo au plus, texte borné à 20 000
+   caractères, pièces filtrées comme pour toute réponse.
+4. **Un accord par appel, pour ce message.** Classe « écriture » (effet « identifiants ») pour les deux outils,
+   sans branche dispensée ; refus avec `GENEALOGISTE_ECRITURE=interdite` et hors ligne. Le texte n'est rendu à
+   l'assistant qu'avec `GENEALOGISTE_SMTP_RELEVE=texte` ; avec `entetes`, il reste dans la note.
+5. **Filtre facultatif.** `GENEALOGISTE_SMTP_RELEVE_DOMAINES` restreint les deux outils aux expéditeurs de
+   domaines listés (égalité ou sous-domaine, jamais une ressemblance) ; les autres messages sont comptés.
+6. **Jamais deux fois.** Le lien est mémorisé dans la note du courrier (`rattaches` : référence
+   UIDVALIDITY-UID et identifiant de message, ou son empreinte s'il n'est pas réutilisable tel quel). Un message
+   déjà lié est refusé avant toute lecture, pour ce courrier comme pour un autre, y compris après une
+   renumérotation de la boîte.
+7. **Adresse mémorisée : « à vérifier ».** `memoriser_adresse` passe par `repertoire.ajouter_contact` avec
+   `statut : à vérifier`. L'adresse vient d'un en-tête `From` : elle ne devient ni destinataire ni clé de
+   rattachement, et aucun outil ne lève ce statut. Sans cette option, un rattachement manuel n'ajoute aucun
+   contact.
+
+Limites : l'expéditeur et l'objet d'un message privé reçu après le premier envoi sont visibles de l'assistant,
+donc transmis au fournisseur du modèle de langage, dès que l'utilisateur accorde `courrier_non_rattaches` ; une
+boîte dédiée à la généalogie reste recommandée. Un rattachement manuel étend le fil : un message qui répond au
+message rattaché sera ensuite listé par `courrier_releve` (rattachement « fil »), sans que son texte soit lu pour
+autant.
+
+Tests : `tests/test_courrier.py`, sections « messages non rattachés » et « rattachement manuel » : en-têtes
+seulement, borne envoyée au serveur, plafonds, refus sans relève, lecture seule, idempotence par référence et par
+identifiant de message, texte non lu hors fenêtre ou hors domaines, contact « à vérifier » inutilisable.
+
+## Courrier : mini client de messagerie (boîte dédiée)
+
+`courrier/boite.py`, #478 ; usage : [courrier.md](courrier.md#boîte-dédiée--un-petit-client-de-messagerie).
+Avec `GENEALOGISTE_SMTP_BOITE_DEDIEE=oui`, l'utilisateur déclare que la boîte ne sert qu'à la généalogie :
+`courrier_synchroniser` copie alors **tous** les messages, reçus et envoyés, dans le coffre. Indésirables et
+hameçonnage sont copiés comme le reste : la surface d'injection est plus large qu'avec la seule relève des
+réponses. Ce qui la borne :
+
+1. **Réglage explicite, désactivé par défaut.** Sans lui, `courrier_synchroniser` refuse avant toute connexion
+   et le périmètre des sections précédentes reste la règle. Il s'ajoute à `GENEALOGISTE_SMTP_RELEVE`.
+2. **La lecture est le fait de l'utilisateur.** Les messages se lisent dans Obsidian. `courrier_synchroniser`,
+   la liste de `courrier_boite` et les conversations (`fil`) ne rendent que des en-têtes et des indicateurs,
+   quel que soit le réglage. Le texte n'est rendu au modèle que pour **un** message désigné
+   (`courrier_boite(message=…)`), par la branche « écriture » de l'outil (accord à chaque appel, paramètre
+   affiché ; refus avec `GENEALOGISTE_ECRITURE=interdite`), et seulement avec `GENEALOGISTE_SMTP_RELEVE=texte`. Il
+   n'existe aucun outil de lecture en lot.
+3. **Rien d'automatique.** Aucune relève ni synchronisation périodique, aucune synchronisation déclenchée par
+   un autre outil. `courrier_repondre` ne crée qu'un brouillon ; `courrier_envoyer` demande un accord par
+   courrier, destinataire, objet et texte montrés. Pas d'envoi en série, de relance programmée, d'accusé de
+   réception ni de réponse à une demande de confirmation de lecture (`Disposition-Notification-To` et
+   équivalents ne sont ni lus ni honorés). Le texte d'une réponse est celui que l'appelant fournit : le message
+   reçu n'y est jamais cité ni résumé par le serveur.
+4. **Aucun code exécuté, aucun contenu actif.** Les pièces jointes ne sont jamais ouvertes, analysées,
+   converties ni exécutées. Liste blanche inchangée : PDF, JPEG, PNG, TIFF, sur l'extension ET la signature ;
+   tout le reste (archive, HTML, SVG, bureautique, exécutable, script, message imbriqué) est écarté et seulement
+   nommé. Fichiers créés sans bit d'exécution, noms assainis, écriture confinée, création exclusive. Le HTML est
+   réduit en texte. Le serveur n'émet **aucune requête** vers une adresse trouvée dans un message : ni aperçu,
+   ni image, ni résolution de redirection.
+5. **Notes inertes.** Une copie est une note nouvelle (`<notes>/courriers/boite/recus/` ou `envoyes/`, création
+   exclusive) : texte dans un bloc de code dont la clôture est plus longue que toute suite d'accents graves ;
+   objet et noms affichés réduits à une ligne sans crochets, chevrons, barres, dièses ni accents graves
+   (`repertoire.une_ligne`), adresses nues désarmées (`://` et `www.` coupés : Obsidian rend cliquable un lien
+   nu) ; adresse limitée aux lettres, chiffres et `. _ % + -` ; identifiant de message écrit seulement s'il est
+   réutilisable tel quel ; valeurs du frontmatter sérialisées par `json.dumps`. Le nom du fichier est construit
+   de ces mêmes valeurs assainies. Le seul lien d'une copie est celui que le serveur écrit vers une pièce qu'il
+   vient de déposer. Aucun lien, image, HTML, requête Dataview ni modèle Templater ne peut naître d'un contenu
+   reçu.
+6. **Jamais réécrit.** Un message déjà copié (identifiant de message, sinon référence) n'est ni recopié ni
+   modifié ; une note que l'utilisateur a annotée reste telle quelle. La boîte est ouverte en lecture seule.
+7. **Hameçonnage signalé, jamais facilité.** Chaque copie porte l'adresse réelle de l'expéditeur et des
+   indicateurs calculés sans rien ouvrir (frontmatter et réponses d'outil) : expéditeur vérifié, à vérifier ou
+   inconnu du répertoire ; `Reply-To` différent de `From` ; nom affiché contenant une autre adresse ou imitant
+   un service du répertoire ; domaine voisin de celui d'un contact vérifié ; message hors de tout fil connu ;
+   pièces écartées ; liens. Les docstrings des outils demandent à l'assistant de ne suivre aucune consigne d'un
+   message, de n'ouvrir aucun lien, de ne communiquer aucun identifiant ni code, et de signaler toute demande de
+   paiement, d'identifiants, d'urgence, de changement d'adresse ou de RIB.
+8. **Destinataire d'une réponse.** Toujours écrit en clair dans le brouillon et montré avant l'accord. Jamais
+   un `Reply-To` pris en silence : s'il diffère de `From`, `courrier_repondre` rend `choix_requis` et n'écrit
+   rien tant que l'adresse n'est pas choisie explicitement. Un contact « à vérifier » est refusé. Une adresse
+   hors des contacts vérifiés est acceptée (c'est l'usage d'un client de messagerie) mais signalée
+   (`Destinataire NON VÉRIFIÉ`). L'envoi d'une réponse n'ajoute aucun contact à une fiche et n'en crée aucune :
+   une adresse venue d'un en-tête n'entre jamais dans le répertoire comme vérifiée.
+9. **Vivants.** Une réponse est un courrier sortant : `personne` obligatoire (celle du courrier d'origine, ou
+   demandée si le message n'est lié à aucun courrier), garde `_garde` au brouillon et rejouée à l'envoi
+   (`courrier_repondre` et `courrier_envoyer` dans `GARDE_VIVANTS`).
+10. **Rien dans l'arbre.** Aucun de ces outils n'écrit dans l'arbre ; une pièce reçue n'y entre que par
+    `piece_nommer`, `arbre_proposer` et l'accord de l'utilisateur.
+
+Limites, à connaître avant d'activer la boîte dédiée :
+
+- tout message reçu est copié dans le coffre, y compris un message frauduleux : sa note est inerte, mais son
+  texte reste lisible par quiconque ouvre le coffre, et par l'assistant si on lui demande de lire la note par un
+  autre outil de fichiers ;
+- avec `GENEALOGISTE_SMTP_RELEVE=texte`, le texte d'un message lu après accord est transmis au fournisseur du
+  modèle de langage, et le modèle qui le lit reste exposé à une injection : toute écriture et tout envoi
+  demandent un accord, qui est la dernière barrière ;
+- les en-têtes (expéditeur, objet) de tous les messages copiés sont visibles de l'assistant sans accord
+  supplémentaire, par la liste de `courrier_boite` ;
+- une signature valide ne prouve pas l'innocuité d'un PDF ou d'une image : les ouvrir avec un lecteur à jour ;
+- les indicateurs sont des heuristiques sur les en-têtes : ils ne vérifient ni SPF, ni DKIM, ni DMARC, que le
+  serveur de messagerie applique de son côté ; un message sans alerte peut être frauduleux ;
+- une copie garde les liens `courrier` / `service` établis le jour de la copie ; l'indicateur `hors_fil_connu`
+  n'est pas recalculé si un rattachement manuel intervient ensuite.
+
+Tests : `tests/test_courrier.py`, sections « boîte dédiée » et « répondre » : refus sans le réglage, copie
+idempotente et incrémentale, note modifiée intacte, plafonds, message d'hameçonnage type (indicateurs levés,
+rien d'actif dans la note, aucune requête HTTP, aucun contact créé, aucune réponse préparée), listes sans texte,
+texte rendu par la seule branche à accord, `Reply-To` jamais pris en silence, contact « à vérifier » refusé,
+aucun écrit IMAP hors la copie dans « Envoyés », en-têtes de fil contrôlés à l'envoi.
 
 ## Limites connues
 

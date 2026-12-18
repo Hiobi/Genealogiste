@@ -138,7 +138,12 @@ dossier existant, base depuis zéro, arbre GEDCOM ou Gramps Web. Obsidian n’es
   votre accord, puis note la date d’envoi. Réglages `GENEALOGISTE_SMTP_*` dans votre `.env` local : le mot de passe
   n’est jamais transmis au modèle, affiché ni journalisé ; aucun courrier au sujet d’une personne présumée vivante
   Sur option, `courrier_releve` et `courrier_reponse_enregistrer` lisent en lecture seule les réponses reçues
-  et les rangent dans la note, pièces jointes comprises. Un répertoire des services contactés (une fiche Markdown
+  et les rangent dans la note, pièces jointes comprises ; `courrier_non_rattaches` et `courrier_rattacher`
+  retrouvent celles qui arrivent d’une autre adresse ou hors du fil, et `courrier_repondre` prépare une réponse
+  ou une relance dans la même conversation (un brouillon : l’envoi reste soumis à votre accord). Si la boîte est
+  dédiée à la généalogie (`GENEALOGISTE_SMTP_BOITE_DEDIEE=oui`), `courrier_synchroniser` en garde une copie dans
+  le coffre, une note par message, que `courrier_boite` lit sans connexion : un petit client de messagerie, où la
+  lecture et la validation restent de votre fait et où les signes d’hameçonnage sont signalés. Un répertoire des services contactés (une fiche Markdown
   par mairie ou service d’archives dans `repertoire/`, avec ses contacts, ses formulaires et la source de chaque
   adresse) se construit par l’usage : `repertoire_rechercher` relève les coordonnées officielles dans l’Annuaire
   de l’administration, les envois et les réponses le tiennent à jour, et `courrier_proposer` signale les courriers

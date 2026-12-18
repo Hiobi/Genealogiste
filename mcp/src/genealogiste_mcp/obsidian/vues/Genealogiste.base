@@ -101,4 +101,6 @@ views:
       - note.etat
       - note.date
       - note.destinataire
+      - note.statut
+      - note.envoye_le
       - note.reponse_le

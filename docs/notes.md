@@ -158,10 +158,11 @@ formes sont **lues sans limite de durée** (sauvegardes, anciens vaults) :
 ├── vues/Genealogiste.base       # Obsidian Bases (intégré) : Ascendance (Sosa), À reprendre, Personnes,
 │                                #   Familles, Sources, Patronymes, Recherches et courriers
 ├── vues/Tableau de bord.md      # mêmes vues en Dataview (extension communautaire) + sans source,
-│                                #   courriers sans réponse, fiches récentes
+│                                #   courriers sans réponse (et depuis 30 jours), boîte dédiée, fiches récentes
 ├── modeles/Recherche.md         # fiche de recherche (question, sources consultées y compris négatives,
 │                                #   analyse, conclusion, prochaine source) : type: recherche
-├── modeles/Courrier.md          # demande à un service d'archives : type: courrier, envoye_le, reponse_le, personne_id
+├── modeles/Courrier.md          # demande à un service d'archives : type: courrier, statut, envoye_le, relance_le,
+│                                #   reponse_le, personne_id
 ├── modeles/Service.md           # fiche du répertoire des services : type: service, contacts, formulaires
 └── .kit.json                    # empreintes des fichiers déposés
 <vault>/.obsidian/snippets/genealogiste.css
@@ -237,6 +238,9 @@ les relire avant tout partage.
 | `notes_ajouter(id, texte, section)` | entrée datée dans le texte libre |
 | `courrier_proposer(…)`, `courrier_envoyer(id)` | brouillon d'une demande dans `courriers/`, puis envoi SMTP après accord ([courrier.md](courrier.md)) |
 | `courrier_releve(jours)`, `courrier_reponse_enregistrer(id, reference)` | réponses reçues (IMAP, lecture seule), rangées dans la note du courrier avec leurs pièces jointes |
+| `courrier_non_rattaches(jours)`, `courrier_rattacher(id, reference, memoriser_adresse)` | messages sans lien avec un courrier : liste en en-têtes, puis rattachement manuel d'un message à sa note |
+| `courrier_repondre(id, reference, corps, …)` | brouillon d'une réponse ou d'une relance dans le même fil ; envoi par `courrier_envoyer` après accord |
+| `courrier_synchroniser(jours, dossier)`, `courrier_boite(…)` | boîte dédiée : copie des messages dans `courriers/boite/recus/` et `envoyes/` (`type: message`), puis lecture locale sans connexion |
 | `repertoire_services`, `repertoire_rechercher`, `repertoire_enregistrer`, `repertoire_synchroniser` | répertoire des services contactés dans `repertoire/` : une fiche par service, ses contacts et la source de chaque adresse ([courrier.md](courrier.md#répertoire-des-services)) |
 
 ## Personnes vivantes

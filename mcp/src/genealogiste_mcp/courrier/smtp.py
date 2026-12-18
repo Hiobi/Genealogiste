@@ -33,13 +33,21 @@ SECURITE, COPIE = PREFIXE + "SECURITE", PREFIXE + "COPIE"
 IMAP_HOTE, IMAP_PORT, IMAP_DOSSIER = PREFIXE + "IMAP_HOTE", PREFIXE + "IMAP_PORT", PREFIXE + "IMAP_DOSSIER"
 # relève des réponses (#473, courrier/releve.py) : désactivée sans RELEVE
 RELEVE, IMAP_RECEPTION = PREFIXE + "RELEVE", PREFIXE + "IMAP_RECEPTION"
+# domaines d'expéditeurs admis parmi les messages non rattachés (#478) ; vide : fenêtre de dates seule
+RELEVE_DOMAINES = PREFIXE + "RELEVE_DOMAINES"
+# boîte dédiée à la généalogie (#478) : « oui » rend toute la boîte lisible et copiable dans le coffre
+BOITE_DEDIEE = PREFIXE + "BOITE_DEDIEE"
 REQUISES = (HOTE, UTILISATEUR, MOT_DE_PASSE, EXPEDITEUR)
 VARIABLES = (HOTE, PORT, UTILISATEUR, MOT_DE_PASSE, EXPEDITEUR, SECURITE, COPIE, IMAP_HOTE, IMAP_PORT, IMAP_DOSSIER,
-             RELEVE, IMAP_RECEPTION)
+             RELEVE, IMAP_RECEPTION, RELEVE_DOMAINES, BOITE_DEDIEE)
 SECURITES = ("starttls", "ssl")
 COPIES = ("aucune", "cci", "imap")
 RELEVES = ("non", "entetes", "texte")
 MASQUE = "***"
+# Message-ID réutilisable tel quel dans une note et dans un en-tête sortant : ni espace, ni guillemet, ni
+# crochet, ni accent grave (rien d'actif dans Obsidian, aucune injection d'en-tête)
+_MID_SUR = re.compile(r"<[A-Za-z0-9.!#$%&*+/=?^_{}~-]{1,200}@[A-Za-z0-9.-]{1,200}>")
+REFERENCES_MAX = 20
 _ADRESSE = re.compile(r"[^@\s<>,;:\"']+@[^@\s<>,;:\"']+\.[^@\s<>,;:\"'.]+")
 
 
@@ -61,6 +69,8 @@ class Reglages:
     imap_dossier: str = "Sent"
     releve: str = "non"
     imap_reception: str = "INBOX"
+    domaines: tuple[str, ...] = ()
+    dediee: bool = False
 
 
 def presence(env=None) -> dict[str, str]:
@@ -86,6 +96,12 @@ def adresse_valide(valeur: str) -> tuple[str, str]:
     return nom.strip(), adresse
 
 
+def mid_sur(message_id: str) -> str:
+    """Le Message-ID s'il est réutilisable tel quel, sinon une chaîne vide."""
+    m = (message_id or "").strip()
+    return m if _MID_SUR.fullmatch(m) else ""
+
+
 def _entier(env, variable: str, defaut: int) -> int:
     brut = (env.get(variable) or "").strip()
     if not brut:
@@ -100,6 +116,18 @@ def _choix(env, variable: str, permis: tuple[str, ...], defaut: str) -> str:
     if brut and brut not in permis:
         raise ReglagesInvalides(f"{variable} : valeur inconnue (attendu : {', '.join(permis)})")
     return brut or defaut
+
+
+def _domaines(env) -> tuple[str, ...]:
+    out = []
+    for brut in re.split(r"[,;\s]+", (env.get(RELEVE_DOMAINES) or "").strip().lower()):
+        domaine = brut.lstrip("@*.")
+        if not brut:
+            continue
+        if not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", domaine):
+            raise ReglagesInvalides(f"{RELEVE_DOMAINES} : noms de domaine séparés par des virgules attendus")
+        out.append(domaine)
+    return tuple(out)
 
 
 def lire(env=None) -> Reglages:
@@ -126,7 +154,8 @@ def lire(env=None) -> Reglages:
                     imap_port=_entier(env, IMAP_PORT, 993),
                     imap_dossier=(env.get(IMAP_DOSSIER) or "").strip() or "Sent",
                     releve=_choix(env, RELEVE, RELEVES, "non"),
-                    imap_reception=(env.get(IMAP_RECEPTION) or "").strip() or "INBOX")
+                    imap_reception=(env.get(IMAP_RECEPTION) or "").strip() or "INBOX",
+                    domaines=_domaines(env), dediee=_choix(env, BOITE_DEDIEE, ("non", "oui"), "non") == "oui")
 
 
 def _b64(texte: str) -> str:
@@ -182,7 +211,10 @@ def _decrire(exc: BaseException, etape: str) -> str:
     return f"Erreur inattendue à l'étape « {etape} » ({type(exc).__name__})."
 
 
-def composer(reglages: Reglages, destinataire: str, objet: str, corps: str) -> EmailMessage:
+def composer(reglages: Reglages, destinataire: str, objet: str, corps: str, en_reponse_a: str = "",
+             references: tuple[str, ...] = ()) -> EmailMessage:
+    """``en_reponse_a`` et ``references`` (#478) placent le courrier dans un fil existant ; chaque Message-ID est
+    contrôlé (``mid_sur``) : aucun autre en-tête ne peut être injecté par ce chemin."""
     nom, adresse = adresse_valide(destinataire)
     if re.search(r"[\r\n\0]", objet or "") or not (objet or "").strip():
         raise ValueError("objet vide ou sur plusieurs lignes")
@@ -194,6 +226,13 @@ def composer(reglages: Reglages, destinataire: str, objet: str, corps: str) -> E
     msg["Subject"] = objet.strip()
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=reglages.expediteur.rpartition("@")[2])
+    fil = [m for m in (*references, en_reponse_a) if m]
+    if any(not mid_sur(m) for m in fil) or len(fil) > REFERENCES_MAX + 1:
+        raise ValueError("en_reponse_a / references : identifiants de message « <…@…> » attendus")
+    if en_reponse_a:
+        msg["In-Reply-To"] = en_reponse_a
+    if fil:
+        msg["References"] = " ".join(dict.fromkeys(fil))
     msg.set_content(corps.strip() + "\n")
     return msg
 
@@ -234,7 +273,8 @@ def _copie_imap(reglages: Reglages, msg: EmailMessage, contexte: ssl.SSLContext,
             pass
 
 
-def envoyer(destinataire: str, objet: str, corps: str, delai: float = 30.0, env=None) -> dict:
+def envoyer(destinataire: str, objet: str, corps: str, delai: float = 30.0, env=None, en_reponse_a: str = "",
+            references: tuple[str, ...] = ()) -> dict:
     """Envoie UN courrier à UN destinataire. Ne lève jamais ; ne rend aucun réglage.
 
     ``{"envoye": True, "copie": …}`` ou ``{"envoye": False, "erreur": …, "etape": …}``. Une copie IMAP en échec
@@ -243,7 +283,7 @@ def envoyer(destinataire: str, objet: str, corps: str, delai: float = 30.0, env=
     try:
         reglages = lire(env)
         try:
-            msg = composer(reglages, destinataire, objet, corps)
+            msg = composer(reglages, destinataire, objet, corps, en_reponse_a, references)
         except ValueError as exc:
             return {"envoye": False, "etape": "composition", "erreur": masquer(f"Courrier invalide : {exc}", reglages)}
         cibles = [parseaddr(msg["To"])[1]]

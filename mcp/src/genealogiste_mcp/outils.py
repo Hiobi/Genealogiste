@@ -139,12 +139,33 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     # par appel ; refusé avec GENEALOGISTE_ECRITURE=interdite (campagne sans surveillance).
     "courrier_proposer": (PROPOSITION, PROPOSITION),
     "courrier_envoyer": (IDENTIFIANTS, ECRITURE),
+    # réponse ou relance dans un fil (#478) : brouillon seulement, comme proposer (note nouvelle, création
+    # exclusive, garde des vivants avant toute écriture) ; aucune connexion : les identifiants de message viennent
+    # des notes. L'envoi reste courrier_envoyer, un accord par courrier.
+    "courrier_repondre": (PROPOSITION, PROPOSITION),
     # relève des réponses (#473) : connexion IMAP en lecture seule avec les identifiants de l'utilisateur, limitée
     # aux messages rattachés à un courrier envoyé. Classe « écriture » pour les deux : identifiants ; contenu d'un
     # tiers remis au modèle ; reponse_enregistrer modifie une note et dépose des pièces jointes. Aucun paramètre
     # de personne n'est envoyé (seule une date part vers le serveur IMAP) : hors GARDE_VIVANTS.
     "courrier_releve": (IDENTIFIANTS, ECRITURE),
     "courrier_reponse_enregistrer": (IDENTIFIANTS, ECRITURE),
+    # messages non rattachés (#478) : même connexion en lecture seule, mais le périmètre s'élargit aux en-têtes
+    # (expéditeur, objet, date) de messages sans lien établi avec un courrier, dans une boîte qui peut contenir
+    # du courrier privé : accord à chaque appel, sans branche dispensée ; jamais de texte ; fenêtre bornée par le
+    # premier envoi. Seule une date part vers le serveur IMAP : hors GARDE_VIVANTS.
+    "courrier_non_rattaches": (IDENTIFIANTS, ECRITURE),
+    # rattachement manuel (#478) : lit le texte et les pièces d'UN message désigné par l'utilisateur, les écrit
+    # dans la note du courrier ; avec memoriser_adresse, ajoute un contact « à vérifier » à la fiche du service.
+    # Accord à chaque appel, sans branche dispensée.
+    "courrier_rattacher": (IDENTIFIANTS, ECRITURE),
+    # boîte dédiée (#478), seulement avec GENEALOGISTE_SMTP_BOITE_DEDIEE=oui. synchroniser : connexion IMAP en
+    # lecture seule, copie de TOUS les messages (reçus ou envoyés) en notes nouvelles du coffre, pièces jointes
+    # admises comprises : identifiants, contenu de tiers écrit chez l'utilisateur, accord à chaque appel ; ne rend
+    # que des en-têtes. boite : lecture locale des copies, sans connexion ni écriture ; liste et conversation en
+    # en-têtes : lecture (CONDITIONS) ; avec « message », rend UN message désigné et, avec RELEVE=texte, son texte
+    # (contenu d'un tiers remis au modèle) : accord à chaque appel, jamais de lecture en lot.
+    "courrier_synchroniser": (IDENTIFIANTS, ECRITURE),
+    "courrier_boite": (LECTURE, ECRITURE),
     # répertoire des services contactés (#476) : fiches Markdown de <notes>/repertoire/. services : lecture locale.
     # rechercher : Annuaire de l'administration (commune, code INSEE ou département seulement, aucune donnée de
     # personne) ; avec enregistrer, écriture additive de la fiche de CE service (création exclusive, champs vides,
@@ -246,6 +267,8 @@ CONDITIONS: dict[str, tuple[str, str, str]] = {
                                 "modifie le répertoire et les notes de courrier (appliquer)"),
     "repertoire_rechercher": ('"service"[[:space:]]*:[[:space:]]*("[^"]|[^" ])', COLLECTE,
                               "complète une fiche désignée par son nom (service)"),
+    "courrier_boite": ('"message"[[:space:]]*:[[:space:]]*("[^"]|[^" ])', LECTURE,
+                       "rend un message désigné de la copie locale, texte compris (message)"),
     # Budget d'enquête (#157) : une boucle autonome ne relève pas seule la limite qui l'arrête.
     "enquete_ouvrir": ('"budget"[[:space:]]*:[[:space:]]*[{]', COLLECTE, "fixe un budget de collecte (budget)"),
     "enquete_noter": ('"budget"[[:space:]]*:[[:space:]]*[{]|"statut"[[:space:]]*:[[:space:]]*"ouverte"', COLLECTE,
@@ -366,7 +389,7 @@ GARDE_VIVANTS = {"matchid_recherche", "matchid_appariement_csv", "wikitree_reche
                  "archives_registres", "contexte_bibliographie", "presse_recherche", "contexte_local",
                  "pistes_contexte", "anom_recherche",
                  # courrier (#470) : la personne concernée et le texte partent vers un tiers par SMTP
-                 "courrier_proposer", "courrier_envoyer"}
+                 "courrier_proposer", "courrier_envoyer", "courrier_repondre"}
 
 # Garde « vivants » avant le budget d'enquête (#211, #347) : pour les outils gardés dont l'enveloppe générique
 # (ServeurMCP.mesure) contrôle le budget avant d'exécuter l'outil, appels _garde de l'outil, dans l'ordre et avec

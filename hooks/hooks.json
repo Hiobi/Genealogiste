@@ -21,7 +21,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*genealogiste.*__(anom_migrer_urls|arbre_annuler_modification|arbre_annuler_proposition|arbre_importer_gedcom|arbre_proposer|cassini_preparer|courrier_proposer|gramps_bascule_proposer|gramps_dater_lieux|gramps_normaliser_types|gramps_proteger_vivants|gramps_recalculer_notes|gramps_reglages|gramps_relocaliser_medias|gramps_structurer_lieux|marqueurs_migrer_proposer|pieces_proposer|propositions_abandonner|propositions_deposer|propositions_reprendre)$",
+        "matcher": "mcp__.*genealogiste.*__(anom_migrer_urls|arbre_annuler_modification|arbre_annuler_proposition|arbre_importer_gedcom|arbre_proposer|cassini_preparer|courrier_proposer|courrier_repondre|gramps_bascule_proposer|gramps_dater_lieux|gramps_normaliser_types|gramps_proteger_vivants|gramps_recalculer_notes|gramps_reglages|gramps_relocaliser_medias|gramps_structurer_lieux|marqueurs_migrer_proposer|pieces_proposer|propositions_abandonner|propositions_deposer|propositions_reprendre)$",
         "hooks": [
           {
             "type": "command",
@@ -30,11 +30,20 @@
         ]
       },
       {
-        "matcher": "mcp__.*genealogiste.*__(agatha_connexion|agatha_image|arbre_appliquer|arbre_exporter|cache_purger|cassini_desinstaller|cassini_installer|courrier_envoyer|courrier_releve|courrier_reponse_enregistrer|familysearch_exporter|gramps_bascule_appliquer|gramps_tirer|marqueurs_migrer_appliquer|matchid_appariement_csv|media_enregistrer|notes_ajouter|notes_generer|notes_lire|pieces_appliquer|presse_importer|rapport_enregistrer|repertoire_enregistrer|visages_comparer|visages_comparer_dossier|visages_suggerer)$",
+        "matcher": "mcp__.*genealogiste.*__(agatha_connexion|agatha_image|arbre_appliquer|arbre_exporter|cache_purger|cassini_desinstaller|cassini_installer|courrier_envoyer|courrier_non_rattaches|courrier_rattacher|courrier_releve|courrier_reponse_enregistrer|courrier_synchroniser|familysearch_exporter|gramps_bascule_appliquer|gramps_tirer|marqueurs_migrer_appliquer|matchid_appariement_csv|media_enregistrer|notes_ajouter|notes_generer|notes_lire|pieces_appliquer|presse_importer|rapport_enregistrer|repertoire_enregistrer|visages_comparer|visages_comparer_dossier|visages_suggerer)$",
         "hooks": [
           {
             "type": "command",
             "command": "printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"genealogiste : ecriture : arbre, Gramps Web, fichiers de l’utilisateur, suppression, identifiants ou reconnaissance de visages : validation explicite requise (vérifiez le diff ou les paramètres présentés)\"}}'"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*genealogiste.*__(courrier_boite)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if grep -Eq '\"message\"[[:space:]]*:[[:space:]]*(\"[^\"]|[^\" ])'; then printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"genealogiste : courrier_boite rend un message désigné de la copie locale, texte compris (message) : validation explicite requise\"}}'; else printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"allow\", \"permissionDecisionReason\": \"genealogiste : courrier_boite : lecture, sans écriture\"}}'; fi"
           }
         ]
       },
