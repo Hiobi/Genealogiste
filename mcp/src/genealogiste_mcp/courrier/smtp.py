@@ -35,9 +35,11 @@ IMAP_HOTE, IMAP_PORT, IMAP_DOSSIER = PREFIXE + "IMAP_HOTE", PREFIXE + "IMAP_PORT
 RELEVE, IMAP_RECEPTION = PREFIXE + "RELEVE", PREFIXE + "IMAP_RECEPTION"
 # domaines d'expéditeurs admis parmi les messages non rattachés (#478) ; vide : fenêtre de dates seule
 RELEVE_DOMAINES = PREFIXE + "RELEVE_DOMAINES"
+# boîte dédiée à la généalogie (#478) : « oui » rend toute la boîte lisible et copiable dans le coffre
+BOITE_DEDIEE = PREFIXE + "BOITE_DEDIEE"
 REQUISES = (HOTE, UTILISATEUR, MOT_DE_PASSE, EXPEDITEUR)
 VARIABLES = (HOTE, PORT, UTILISATEUR, MOT_DE_PASSE, EXPEDITEUR, SECURITE, COPIE, IMAP_HOTE, IMAP_PORT, IMAP_DOSSIER,
-             RELEVE, IMAP_RECEPTION, RELEVE_DOMAINES)
+             RELEVE, IMAP_RECEPTION, RELEVE_DOMAINES, BOITE_DEDIEE)
 SECURITES = ("starttls", "ssl")
 COPIES = ("aucune", "cci", "imap")
 RELEVES = ("non", "entetes", "texte")
@@ -64,6 +66,7 @@ class Reglages:
     releve: str = "non"
     imap_reception: str = "INBOX"
     domaines: tuple[str, ...] = ()
+    dediee: bool = False
 
 
 def presence(env=None) -> dict[str, str]:
@@ -142,7 +145,7 @@ def lire(env=None) -> Reglages:
                     imap_dossier=(env.get(IMAP_DOSSIER) or "").strip() or "Sent",
                     releve=_choix(env, RELEVE, RELEVES, "non"),
                     imap_reception=(env.get(IMAP_RECEPTION) or "").strip() or "INBOX",
-                    domaines=_domaines(env))
+                    domaines=_domaines(env), dediee=_choix(env, BOITE_DEDIEE, ("non", "oui"), "non") == "oui")
 
 
 def _b64(texte: str) -> str:

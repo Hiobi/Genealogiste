@@ -150,6 +150,14 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     # du courrier privé : accord à chaque appel, sans branche dispensée ; jamais de texte ; fenêtre bornée par le
     # premier envoi. Seule une date part vers le serveur IMAP : hors GARDE_VIVANTS.
     "courrier_non_rattaches": (IDENTIFIANTS, ECRITURE),
+    # boîte dédiée (#478), seulement avec GENEALOGISTE_SMTP_BOITE_DEDIEE=oui. synchroniser : connexion IMAP en
+    # lecture seule, copie de TOUS les messages (reçus ou envoyés) en notes nouvelles du coffre, pièces jointes
+    # admises comprises : identifiants, contenu de tiers écrit chez l'utilisateur, accord à chaque appel ; ne rend
+    # que des en-têtes. boite : lecture locale des copies, sans connexion ni écriture ; liste et conversation en
+    # en-têtes : lecture (CONDITIONS) ; avec « message », rend UN message désigné et, avec RELEVE=texte, son texte
+    # (contenu d'un tiers remis au modèle) : accord à chaque appel, jamais de lecture en lot.
+    "courrier_synchroniser": (IDENTIFIANTS, ECRITURE),
+    "courrier_boite": (LECTURE, ECRITURE),
     # répertoire des services contactés (#476) : fiches Markdown de <notes>/repertoire/. services : lecture locale.
     # rechercher : Annuaire de l'administration (commune, code INSEE ou département seulement, aucune donnée de
     # personne) ; avec enregistrer, écriture additive de la fiche de CE service (création exclusive, champs vides,
@@ -251,6 +259,8 @@ CONDITIONS: dict[str, tuple[str, str, str]] = {
                                 "modifie le répertoire et les notes de courrier (appliquer)"),
     "repertoire_rechercher": ('"service"[[:space:]]*:[[:space:]]*("[^"]|[^" ])', COLLECTE,
                               "complète une fiche désignée par son nom (service)"),
+    "courrier_boite": ('"message"[[:space:]]*:[[:space:]]*("[^"]|[^" ])', LECTURE,
+                       "rend un message désigné de la copie locale, texte compris (message)"),
     # Budget d'enquête (#157) : une boucle autonome ne relève pas seule la limite qui l'arrête.
     "enquete_ouvrir": ('"budget"[[:space:]]*:[[:space:]]*[{]', COLLECTE, "fixe un budget de collecte (budget)"),
     "enquete_noter": ('"budget"[[:space:]]*:[[:space:]]*[{]|"statut"[[:space:]]*:[[:space:]]*"ouverte"', COLLECTE,

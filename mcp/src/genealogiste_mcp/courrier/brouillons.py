@@ -9,6 +9,7 @@ Rien n'est écrasé : un brouillon de même nom reçoit un suffixe « (n) » ; a
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -18,6 +19,7 @@ from pathlib import Path
 
 from ..chemins import CheminRefuse, nom_simple, sous
 from ..notes import _frontmatter, _safe, _split
+from .releve import mid_sur
 from .repertoire import _lignes
 from .smtp import adresse_valide
 
@@ -205,14 +207,63 @@ def references_rangees(courrier: Courrier) -> set[str]:
     return {m.group(1) for _, ligne, code in _lignes(corps) if not code and (m := _MARQUE.match(ligne.rstrip("\r\n")))}
 
 
+def rattaches(courrier: Courrier) -> list[tuple[str, str]]:
+    """(référence, clé du message) des messages rattachés à la note, lus dans ``rattaches`` du frontmatter : la
+    clé est le Message-ID s'il est réutilisable tel quel, sinon une empreinte « mid:… », ou vide."""
+    try:
+        valeurs = json.loads(courrier.champs.get("rattaches") or "[]")
+    except ValueError:
+        return []
+    return [(ref, cle) for ref, _, cle in (str(v).partition(" ") for v in (valeurs if isinstance(valeurs, list) else []))]
+
+
+def cle_message(message_id: str) -> str:
+    """Clé d'un Message-ID venu d'un tiers, sûre à écrire dans un frontmatter : lui-même s'il est réutilisable
+    tel quel (``releve.mid_sur``), sinon son empreinte."""
+    mid = (message_id or "").strip()
+    return mid_sur(mid) or ("mid:" + hashlib.sha256(mid.encode("utf-8", "replace")).hexdigest()[:32] if mid else "")
+
+
 def liens(notes: list[Courrier]) -> dict[str, str]:
-    """Messages déjà rattachés, toutes notes confondues : {référence: id du courrier}. Un message ne se rattache
-    qu'une fois (#478)."""
+    """Messages déjà rattachés, toutes notes confondues : {référence ou clé du message: id du courrier}. Un
+    message ne se rattache qu'une fois (#478) : par sa référence (UIDVALIDITY-UID) ou par son Message-ID, qui
+    survit à une renumérotation de la boîte."""
     out: dict[str, str] = {}
     for c in notes:
         for reference in references_rangees(c):
             out.setdefault(reference, c.id)
+        for reference, cle in rattaches(c):
+            for valeur in (reference, cle):
+                if valeur:
+                    out.setdefault(valeur, c.id)
     return out
+
+
+def lien_nu(valeur: str) -> str:
+    return re.sub(r"^\[\[|(\|[^\]]*)?\]\]$", "", (valeur or "").strip()).strip()
+
+
+def racine(courrier: Courrier, notes: list[Courrier]) -> Courrier:
+    """Premier courrier de la conversation : ``suite_de`` remonté (réponses et relances pointent leur origine)."""
+    par_id = {c.id: c for c in notes}
+    for _ in range(10):
+        parent = par_id.get(lien_nu(courrier.champs.get("suite_de", "")))
+        if parent is None or parent.id == courrier.id:
+            break
+        courrier = parent
+    return courrier
+
+
+def fils(notes: list[Courrier]) -> dict[str, frozenset[str]]:
+    """Par courrier d'origine, Message-ID connus de sa conversation : le sien, ceux de ses relances et réponses
+    envoyées (notes ``suite_de``), ceux des messages qui lui ont été rattachés."""
+    out: dict[str, set[str]] = {}
+    for c in notes:
+        ids = out.setdefault(racine(c, notes).id, set())
+        if c.champs.get("message_id"):
+            ids.add(c.champs["message_id"])
+        ids |= {cle for _, cle in rattaches(c) if cle.startswith("<")}
+    return {k: frozenset(v) for k, v in out.items()}
 
 
 def enregistrer_reponse(courrier: Courrier, reference: str, jour: date, expediteur: str, objet: str, texte: str,
