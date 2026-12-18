@@ -51,7 +51,7 @@ les liens externes restent inchangés. Les références hors du vault et les wik
 nom est ambigu restent à vérifier manuellement. Les noms personnalisés par l'utilisateur sont conservés
 (préfixe `<id> - ` requis) : seul un nom personnalisé remasqué reste à traiter à la main (voir plus bas).
 
-Les dossiers `recherches/` et `courriers/` peuvent être créés librement : aucune fiche n'y est générée,
+Les dossiers `recherches/`, `courriers/` et `repertoire/` peuvent être créés librement : aucune fiche n'y est générée,
 mais les liens vers une fiche renommée peuvent y être actualisés. Les propriétés manuelles sont conservées.
 Une collision de noms ou un lien symbolique sur une fiche à renommer provoque un refus sans écrasement.
 Le renommage nécessite un système de fichiers acceptant les liens physiques ; sinon il est refusé en
@@ -162,6 +162,7 @@ formes sont **lues sans limite de durée** (sauvegardes, anciens vaults) :
 ├── modeles/Recherche.md         # fiche de recherche (question, sources consultées y compris négatives,
 │                                #   analyse, conclusion, prochaine source) : type: recherche
 ├── modeles/Courrier.md          # demande à un service d'archives : type: courrier, envoye_le, reponse_le, personne_id
+├── modeles/Service.md           # fiche du répertoire des services : type: service, contacts, formulaires
 └── .kit.json                    # empreintes des fichiers déposés
 <vault>/.obsidian/snippets/genealogiste.css
 ```
@@ -236,6 +237,7 @@ les relire avant tout partage.
 | `notes_ajouter(id, texte, section)` | entrée datée dans le texte libre |
 | `courrier_proposer(…)`, `courrier_envoyer(id)` | brouillon d'une demande dans `courriers/`, puis envoi SMTP après accord ([courrier.md](courrier.md)) |
 | `courrier_releve(jours)`, `courrier_reponse_enregistrer(id, reference)` | réponses reçues (IMAP, lecture seule), rangées dans la note du courrier avec leurs pièces jointes |
+| `repertoire_services`, `repertoire_rechercher`, `repertoire_enregistrer`, `repertoire_synchroniser` | répertoire des services contactés dans `repertoire/` : une fiche par service, ses contacts et la source de chaque adresse ([courrier.md](courrier.md#répertoire-des-services)) |
 
 ## Personnes vivantes
 

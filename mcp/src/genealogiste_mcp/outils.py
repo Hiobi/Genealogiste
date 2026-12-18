@@ -145,6 +145,18 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     # de personne n'est envoyé (seule une date part vers le serveur IMAP) : hors GARDE_VIVANTS.
     "courrier_releve": (IDENTIFIANTS, ECRITURE),
     "courrier_reponse_enregistrer": (IDENTIFIANTS, ECRITURE),
+    # répertoire des services contactés (#476) : fiches Markdown de <notes>/repertoire/. services : lecture locale.
+    # rechercher : Annuaire de l'administration (commune, code INSEE ou département seulement, aucune donnée de
+    # personne) ; avec enregistrer, écriture additive de la fiche de CE service (création exclusive, champs vides,
+    # contacts absents), source officielle citée : collecte (CONDITIONS). Avec « service », le résultat complète une
+    # fiche d'un autre nom, choisie par l'appelant : ses adresses y deviennent des destinataires possibles et des
+    # clés de rattachement de la relève, d'où la classe écriture. enregistrer : l'adresse vient du modèle ou de
+    # l'utilisateur et servira de destinataire : accord à chaque appel. synchroniser : simulation sur une copie
+    # sans « appliquer » (CONDITIONS) ; avec, modifie des notes de courrier de l'utilisateur.
+    "repertoire_services": (LECTURE, LECTURE),
+    "repertoire_rechercher": (RESEAU, ECRITURE),
+    "repertoire_enregistrer": (ECRITURE, ECRITURE),
+    "repertoire_synchroniser": (ECRITURE, ECRITURE),
     # arbre
     "arbre_info": (LECTURE, LECTURE),
     "arbre_recherche": (LECTURE, LECTURE),
@@ -228,6 +240,12 @@ CONDITIONS: dict[str, tuple[str, str, str]] = {
     "matchid_appariement_statut": ('"sortie"[[:space:]]*:[[:space:]]*"[^"]', COLLECTE, "écrit un fichier (sortie)"),
     "gramps_envoyer_medias": ('"appliquer"[[:space:]]*:[[:space:]]*true', COLLECTE,
                               "envoie des fichiers à Gramps Web (appliquer)"),
+    # Motifs par défaut « écriture » : toute valeur autre qu'un false littéral ou une chaîne vide demande l'accord
+    # (une chaîne "true" ou un 1 seraient convertis en booléen par le serveur).
+    "repertoire_synchroniser": ('"appliquer"[[:space:]]*:[[:space:]]*[^f ]', LECTURE,
+                                "modifie le répertoire et les notes de courrier (appliquer)"),
+    "repertoire_rechercher": ('"service"[[:space:]]*:[[:space:]]*("[^"]|[^" ])', COLLECTE,
+                              "complète une fiche désignée par son nom (service)"),
     # Budget d'enquête (#157) : une boucle autonome ne relève pas seule la limite qui l'arrête.
     "enquete_ouvrir": ('"budget"[[:space:]]*:[[:space:]]*[{]', COLLECTE, "fixe un budget de collecte (budget)"),
     "enquete_noter": ('"budget"[[:space:]]*:[[:space:]]*[{]|"statut"[[:space:]]*:[[:space:]]*"ouverte"', COLLECTE,

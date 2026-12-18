@@ -8,11 +8,15 @@ description: Droit des archives et protection des données en généalogie — d
 Outil : `communicabilite(document, date_document, date_naissance, date_deces, lieu, personne)` (avec `lieu` : communicable **et** en ligne ? sinon modèle de courrier) ; statut vivant :
 `arbre_vivant`.
 
-Demande par courrier électronique à la mairie ou au service : `courrier_proposer(personne, destinataire, objet,
-corps)` enregistre le brouillon dans une note (rien n'est envoyé), puis `courrier_envoyer(id)` l'envoie après
-l'accord explicite de l'utilisateur, un courrier à la fois. Adresse fournie par l'utilisateur ou relevée sur le
-site officiel du service, jamais devinée ; jamais pour une personne présumée vivante ; ne jamais lire le `.env` ni
-demander le mot de passe SMTP.
+Demande par courrier électronique à la mairie ou au service : chercher d'abord le service dans le répertoire
+(`repertoire_services`) ; s'il manque, `repertoire_rechercher(categorie, code_insee | departement,
+enregistrer=true)` relève ses coordonnées officielles (Annuaire de l'administration). Puis
+`courrier_proposer(personne, objet=…, corps=…, service=…, contact=…)` (ou `destinataire` : une adresse fournie par
+l'utilisateur) enregistre le brouillon dans une note (rien n'est envoyé) et rend `deja_envoyes` : signaler tout
+courrier déjà adressé au même service. `courrier_envoyer(id)` l'envoie après l'accord explicite de l'utilisateur,
+un courrier à la fois. Adresse jamais devinée ni reconstituée d'après un domaine ; un contact « à vérifier »
+(appris d'une réponse reçue) n'est validé que par l'utilisateur, dans la fiche ; jamais pour une personne présumée
+vivante ; ne jamais lire le `.env` ni demander le mot de passe SMTP.
 
 ## Délais (Code du patrimoine, art. L213-2) — à vérifier auprès du service
 

@@ -3,7 +3,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "mcp__.*genealogiste.*__(arbre_ascendance|arbre_cercle|arbre_coherence|arbre_comparer|arbre_descendance|arbre_fiche|arbre_historique|arbre_info|arbre_lacunes|arbre_personne|arbre_rapport_preuve|arbre_recherche|arbre_statut_preuve|arbre_statut_transaction|arbre_vivant|archives_service|communicabilite|comparer_noms|comparer_profils|contexte_verifier|convertir_date|cotes_a_consulter|enquete_etat|enquete_reprendre|gallica_iiif|gramps_grouper_noms|journal_ajouter|journal_lister|liens_recherche|naissance_depuis_age|normaliser_lieu|normaliser_nom|pdf_markdown|piece_nommer|pieces_inventaire|prochaine_source|propositions_lister|source_collee|sources_catalogue|variantes_noms)$",
+        "matcher": "mcp__.*genealogiste.*__(arbre_ascendance|arbre_cercle|arbre_coherence|arbre_comparer|arbre_descendance|arbre_fiche|arbre_historique|arbre_info|arbre_lacunes|arbre_personne|arbre_rapport_preuve|arbre_recherche|arbre_statut_preuve|arbre_statut_transaction|arbre_vivant|archives_service|communicabilite|comparer_noms|comparer_profils|contexte_verifier|convertir_date|cotes_a_consulter|enquete_etat|enquete_reprendre|gallica_iiif|gramps_grouper_noms|journal_ajouter|journal_lister|liens_recherche|naissance_depuis_age|normaliser_lieu|normaliser_nom|pdf_markdown|piece_nommer|pieces_inventaire|prochaine_source|propositions_lister|repertoire_services|source_collee|sources_catalogue|variantes_noms)$",
         "hooks": [
           {
             "type": "command",
@@ -30,7 +30,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*genealogiste.*__(agatha_connexion|agatha_image|arbre_appliquer|arbre_exporter|cache_purger|cassini_desinstaller|cassini_installer|courrier_envoyer|courrier_releve|courrier_reponse_enregistrer|familysearch_exporter|gramps_bascule_appliquer|gramps_tirer|marqueurs_migrer_appliquer|matchid_appariement_csv|media_enregistrer|notes_ajouter|notes_generer|notes_lire|pieces_appliquer|presse_importer|rapport_enregistrer|visages_comparer|visages_comparer_dossier|visages_suggerer)$",
+        "matcher": "mcp__.*genealogiste.*__(agatha_connexion|agatha_image|arbre_appliquer|arbre_exporter|cache_purger|cassini_desinstaller|cassini_installer|courrier_envoyer|courrier_releve|courrier_reponse_enregistrer|familysearch_exporter|gramps_bascule_appliquer|gramps_tirer|marqueurs_migrer_appliquer|matchid_appariement_csv|media_enregistrer|notes_ajouter|notes_generer|notes_lire|pieces_appliquer|presse_importer|rapport_enregistrer|repertoire_enregistrer|visages_comparer|visages_comparer_dossier|visages_suggerer)$",
         "hooks": [
           {
             "type": "command",
@@ -71,6 +71,24 @@
           {
             "type": "command",
             "command": "if grep -Eq '\"sortie\"[[:space:]]*:[[:space:]]*\"[^\"]'; then printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"genealogiste : matchid_appariement_statut écrit un fichier (sortie) : validation explicite requise\"}}'; else printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"allow\", \"permissionDecisionReason\": \"genealogiste : matchid_appariement_statut : collecte, réseau, cache, journal ou pièce nouvelle archivée, sans écriture dans l’arbre\"}}'; fi"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*genealogiste.*__(repertoire_rechercher)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if grep -Eq '\"service\"[[:space:]]*:[[:space:]]*(\"[^\"]|[^\" ])'; then printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"genealogiste : repertoire_rechercher complète une fiche désignée par son nom (service) : validation explicite requise\"}}'; else printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"allow\", \"permissionDecisionReason\": \"genealogiste : repertoire_rechercher : collecte, réseau, cache, journal ou pièce nouvelle archivée, sans écriture dans l’arbre\"}}'; fi"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*genealogiste.*__(repertoire_synchroniser)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if grep -Eq '\"appliquer\"[[:space:]]*:[[:space:]]*[^f ]'; then printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"genealogiste : repertoire_synchroniser modifie le répertoire et les notes de courrier (appliquer) : validation explicite requise\"}}'; else printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"allow\", \"permissionDecisionReason\": \"genealogiste : repertoire_synchroniser : lecture, sans écriture\"}}'; fi"
           }
         ]
       }

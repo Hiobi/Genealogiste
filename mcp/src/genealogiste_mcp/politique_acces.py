@@ -114,6 +114,17 @@ SERVICES: dict[str, Entree] = {
                             "administratif (valeur appliquée) ; la fiche "
                             "https://www.data.gouv.fr/dataservices/672cf6946a8456f417812b0f annonce 50 appels "
                             "par seconde et par IP : sources contradictoires, la plus stricte est retenue."),
+    # Annuaire de l'administration (#476, sources/annuaire.py) : coordonnées officielles d'une mairie ou d'archives
+    # départementales pour le répertoire des services. Plateforme Opendatasoft de la DILA : aucune limite de débit
+    # publiée pour l'accès anonyme relevée ; 1 s par prudence (valeur du plugin), réponses en cache 30 jours.
+    "api-lannuaire.service-public.fr": Entree(
+        "Annuaire de l'administration (service-public.gouv.fr, DILA)", intervalle=1.0,
+        reference="https://www.data.gouv.fr/datasets/service-public-fr-annuaire-de-l-administration-base-de-"
+                  "donnees-locales/",
+        releve_le="2026-12-18",
+        limites_documentees="Données ouvertes de la DILA sous Licence Ouverte 2.0 (mention de la source et date "
+                            "de mise à jour) ; aucune limite de débit publiée pour l'API. Valeur appliquée : 1 s "
+                            "entre deux requêtes."),
     "www.insee.fr": Entree("INSEE (fichiers du COG)"),
     "n2t.net": Entree("N2T (registre des NAAN ARK)"),
     # Veille des ajouts (#380, sources/veille_ad59.py) : robots.txt puis un flux ou une page par passage. Le forum

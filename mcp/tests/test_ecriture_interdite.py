@@ -30,6 +30,9 @@ BRANCHES = {
     "gramps_envoyer_medias": ({"appliquer": True}, {"appliquer": False}),
     "enquete_ouvrir": ({"sujet": "x", "budget": {"images": 5}}, {"sujet": "x"}),
     "enquete_noter": ({"enquete": "x", "statut": "ouverte"}, {"enquete": "x", "statut": "close"}),
+    "repertoire_synchroniser": ({"appliquer": True}, {"appliquer": False}),
+    "repertoire_rechercher": ({"code_insee": "59574", "enregistrer": True, "service": "Mairie de Somain"},
+                              {"code_insee": "59574", "enregistrer": True, "service": ""}),
 }
 
 
