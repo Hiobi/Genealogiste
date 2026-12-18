@@ -41,10 +41,35 @@ SORT date DESC
 
 ## Courriers sans réponse
 
+Courriers envoyés, sans réponse enregistrée et non clos (`statut: clos` dans la note pour en sortir un).
+
 ```dataview
-TABLE service, destinataire, envoye_le, objet
-WHERE type = "courrier" AND envoye_le AND !reponse_le AND !contains(file.folder, "_genealogiste")
+TABLE service, destinataire, envoye_le, relance_le, objet
+WHERE type = "courrier" AND envoye_le AND !reponse_le AND !suite_de AND statut != "clos" AND !contains(file.folder, "_genealogiste")
 SORT envoye_le ASC
+```
+
+## Courriers sans réponse depuis 30 jours
+
+À relancer : aucun signe depuis la dernière relance, à défaut depuis l'envoi. Le seuil se règle dans la requête
+(`dur(30 days)`).
+
+```dataview
+TABLE service, destinataire, envoye_le, relance_le, objet
+WHERE type = "courrier" AND envoye_le AND !reponse_le AND !suite_de AND statut != "clos" AND date(today) - default(relance_le, envoye_le) >= dur(30 days) AND !contains(file.folder, "_genealogiste")
+SORT default(relance_le, envoye_le) ASC
+```
+
+## Boîte dédiée : derniers messages reçus
+
+Copie locale écrite par `courrier_synchroniser`. `de` est l'adresse réelle de l'expéditeur ; `alertes` liste les
+signes d'hameçonnage relevés. Un message se lit dans sa note : son texte y est dans un bloc de code.
+
+```dataview
+TABLE de, objet, date, expediteur_connu, alertes, courrier
+WHERE type = "message" AND dossier = "recus" AND !contains(file.folder, "_genealogiste")
+SORT date DESC
+LIMIT 30
 ```
 
 ## Répertoire des services

@@ -1732,7 +1732,9 @@ def _courriers_du_service(service, notes: list, services: list, sauf: str = "") 
     """Courriers déjà préparés ou envoyés à ce service, du plus récent au plus ancien, avec leur état."""
     out = [{"id": c.id, "objet": c.champs.get("objet", ""), "contact": c.champs.get("contact", ""),
             "destinataire": c.champs.get("destinataire", ""), "envoye_le": c.champs.get("envoye_le", ""),
-            "reponse_le": c.champs.get("reponse_le", "")}
+            "reponse_le": c.champs.get("reponse_le", ""), "statut": c.champs.get("statut", ""),
+            "relance_le": c.champs.get("relance_le", ""),
+            "suite_de": courriers.lien_nu(c.champs.get("suite_de", ""))}
            for c in notes if c.id != sauf and (s := _service_du_courrier(c, services)) and s.chemin == service.chemin]
     return sorted(out, key=lambda x: (x["envoye_le"] or "9999", x["id"]), reverse=True)
 
@@ -2691,8 +2693,8 @@ def repertoire_services(recherche: str = "") -> dict:
     recherche : mot du nom du service, d'un contact, de la catégorie ou du code (vide : tout). Rend par service :
     categorie, site, adresse postale, formulaires de demande, code du référentiel d'archives (détail :
     archives_service(code)), contacts [{contact, courriel, telephone, source, statut}], dernier_usage,
-    derniere_reponse, courriers [{id, objet, contact, envoye_le, reponse_le}] et sans_reponse (courriers envoyés
-    restés sans réponse). Un contact au statut « à vérifier » vient d'une réponse reçue : jamais un destinataire
+    derniere_reponse, courriers [{id, objet, contact, envoye_le, reponse_le, statut (brouillon | envoye | repondu
+    | clos), relance_le, suite_de}] et sans_reponse (courriers d'origine envoyés, restés sans réponse et non clos). Un contact au statut « à vérifier » vient d'une réponse reçue : jamais un destinataire
     tant que l'utilisateur ne l'a pas validé dans la fiche. Lecture locale, aucune requête. Pour écrire à un
     service : courrier_proposer(personne, service=…, contact=…)."""
     a = app()
@@ -2707,7 +2709,8 @@ def repertoire_services(recherche: str = "") -> dict:
             continue
         lies = _courriers_du_service(s, notes, services)
         out.append({**s.en_dict(), "courriers": lies,
-                    "sans_reponse": sum(1 for x in lies if x["envoye_le"] and not x["reponse_le"])})
+                    "sans_reponse": sum(1 for x in lies if x["envoye_le"] and not x["reponse_le"]
+                                        and not x["suite_de"] and x["statut"] != courriers.CLOS)})
     res = {"dossier": str(a.notes.dir / repertoire.DOSSIER), "total": len(services), "services": out}
     if any(c.get("statut") for s in out for c in s["contacts"]):
         res["avertissement"] = ("Un contact « à vérifier » vient d'une réponse reçue : nom et adresse déclarés par un "

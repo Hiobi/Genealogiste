@@ -1275,3 +1275,67 @@ def test_rattacher_mode_entetes(boite, monkeypatch):
     r = server.courrier_rattacher(boite.id, "77-3")
     assert "texte_externe" not in r and "arbre_appliquer" not in json.dumps(r, ensure_ascii=False)
     assert INJECTION in boite.note.read_text(encoding="utf-8")
+
+
+# ------------------------------------------------------------------ statuts et vue d'ensemble (#478)
+def test_statuts_brouillon_envoye_repondu_clos(capp, faux_smtp, monkeypatch):
+    FauxIMAPReception.instances, FauxIMAPReception.messages, FauxIMAPReception.dossiers = [], {}, {}
+    monkeypatch.setattr(releve.imaplib, "IMAP4_SSL", FauxIMAPReception)
+    monkeypatch.setenv(smtp.RELEVE, "entetes")
+    ident = server.courrier_proposer("I1", DEST, OBJET, CORPS)["id"]
+    note = capp.config.notes_dir / "courriers" / f"{ident}.md"
+
+    def statut():
+        return brouillons.lire(capp.config.notes_dir, ident).champs.get("statut")
+
+    assert statut() == "brouillon" and 'statut: "brouillon"\n' in note.read_text(encoding="utf-8")
+    server.courrier_envoyer(ident)
+    assert statut() == "envoye"
+    (fiche,) = server.repertoire_services()["services"]
+    assert fiche["sans_reponse"] == 1 and fiche["courriers"][0]["statut"] == "envoye"
+    # une relance ne compte pas comme un second courrier sans réponse
+    relance = server.courrier_repondre(ident, corps=REPONSE)["id"]
+    server.courrier_envoyer(relance)
+    (fiche,) = server.repertoire_services()["services"]
+    assert fiche["sans_reponse"] == 1 and {c["suite_de"] for c in fiche["courriers"]} == {"", ident}
+    assert brouillons.lire(capp.config.notes_dir, ident).champs["relance_le"] == "2026-12-17"
+    message_id = brouillons.lire(capp.config.notes_dir, ident).champs["message_id"]
+    FauxIMAPReception.messages = {2: _recu(f"<{ADRESSE_MAIRIE}>", "Re", "Voici.", en_reponse_a=message_id)}
+    server.courrier_reponse_enregistrer(ident, "77-2")
+    assert statut() == "repondu" and server.repertoire_services()["services"][0]["sans_reponse"] == 0
+    # « clos » appartient à l'utilisateur : une réponse tardive ne le rouvre pas
+    note.write_text(note.read_text(encoding="utf-8").replace('statut: "repondu"', "statut: clos"), encoding="utf-8")
+    FauxIMAPReception.messages[3] = _recu(f"<{ADRESSE_MAIRIE}>", "Re", "Encore.", en_reponse_a=message_id,
+                                          mid="<r3@mairie-somain.example>")
+    server.courrier_reponse_enregistrer(ident, "77-3")
+    assert statut() == "clos" and "Encore." in note.read_text(encoding="utf-8")
+
+
+def test_fil_chronologique_dans_la_note(boite, capp):
+    """La note du courrier d'origine garde la trace de chaque étape : envoi, réponses reçues, relances."""
+    relance = server.courrier_repondre(boite.id, corps=REPONSE)["id"]
+    server.courrier_envoyer(relance)
+    boite.imap.messages = {2: _recu(f"Mairie <{ADRESSE_MAIRIE}>", "Re: demande", "Voici.",
+                                    en_reponse_a=boite.message_id, mid="<r1@mairie-somain.example>")}
+    server.courrier_reponse_enregistrer(boite.id, "77-2")
+    suite = server.courrier_repondre(boite.id, "77-2", REPONSE)["id"]
+    server.courrier_envoyer(suite)
+    texte = boite.note.read_text(encoding="utf-8")
+    etapes = [ligne for ligne in texte.splitlines() if ligne.startswith("### ")]
+    assert etapes == ["### Relance du 2026-12-17", "### Réponse du 2026-12-19 (réf. 77-2)",
+                      "### Réponse envoyée le 2026-12-17"]
+    assert f"[[{relance}]]" in texte and f"[[{suite}]]" in texte
+    for cle, valeur in (("envoye_le", "2026-12-17"), ("relance_le", "2026-12-17"), ("reponse_le", "2026-12-19"),
+                        ("statut", "repondu")):
+        assert brouillons.lire(capp.config.notes_dir, boite.id).champs[cle] == valeur
+
+
+def test_tableau_de_bord_sans_reponse_depuis_n_jours():
+    from genealogiste_mcp import obsidian_kit
+
+    racine = Path(obsidian_kit.__file__).parent / "obsidian"
+    vue = (racine / "vues" / "Tableau de bord.md").read_text(encoding="utf-8")
+    assert "## Courriers sans réponse depuis 30 jours" in vue and "dur(30 days)" in vue
+    assert vue.count('!suite_de AND statut != "clos"') == 2 and 'type = "message" AND dossier = "recus"' in vue
+    modele = (racine / "modeles" / "Courrier.md").read_text(encoding="utf-8")
+    assert "statut: brouillon\n" in modele and "relance_le:\n" in modele

@@ -26,6 +26,9 @@ from .smtp import adresse_valide
 DOSSIER = "courriers"
 SECTION = "## Texte envoyé"
 OBJET_MAX, CORPS_MAX = 200, 20000
+# statut d'un courrier (#478) : brouillon -> envoye -> repondu, posés par le serveur ; clos, posé par
+# l'utilisateur dans Obsidian, n'est jamais remplacé
+BROUILLON, ENVOYE, REPONDU, CLOS = "brouillon", "envoye", "repondu", "clos"
 
 
 class CourrierError(RuntimeError):
@@ -99,7 +102,7 @@ def creer(notes_dir: Path, personne_id: str, lien_personne: str, destinataire: s
     while (dossier / f"{ident}.md").exists():
         n += 1
         ident = f"{base} ({n})"
-    champs = {"type": "courrier", "personne": lien_personne, "personne_id": personne_id,
+    champs = {"type": "courrier", "statut": BROUILLON, "personne": lien_personne, "personne_id": personne_id,
               "destinataire": f"{nom} <{adresse}>" if nom else adresse, "objet": objet}
     if service:
         champs.update(service=service, contact=contact)
@@ -169,10 +172,13 @@ def _code(valeur) -> str:
 def marquer_envoye(courrier: Courrier, jour: date, message_id: str = "") -> None:
     """Renseigne ``envoye_le`` (et ``message_id``, qui rattache les réponses, #473) dans le frontmatter."""
     champs = {"envoye_le": jour.isoformat()}
+    if courrier.champs.get("statut") != CLOS:
+        champs["statut"] = json.dumps(ENVOYE)
     if re.fullmatch(r"<[^<>\s\"]{3,250}>", message_id or ""):
         champs["message_id"] = json.dumps(message_id)
     _reecrire(courrier, champs)
-    courrier.champs.update(envoye_le=jour.isoformat(), message_id=message_id)
+    courrier.champs.update(envoye_le=jour.isoformat(), message_id=message_id,
+                           statut=CLOS if courrier.champs.get("statut") == CLOS else ENVOYE)
 
 
 def poser_service(courrier: Courrier, service: str, contact: str = "") -> None:
@@ -309,5 +315,7 @@ def enregistrer_reponse(courrier: Courrier, reference: str, jour: date, expedite
     lies = [f"{r} {cle}".strip() for r, cle in rattaches(courrier) if r != reference]
     lies.append(f"{reference} {cle_message(message_id)}".strip())
     champs["rattaches"] = json.dumps(lies, ensure_ascii=False)
+    if courrier.champs.get("statut") != CLOS:
+        champs["statut"] = json.dumps(REPONDU)
     _reecrire(courrier, champs, "\n".join(bloc))
-    courrier.champs.update(champs)
+    courrier.champs.update({**champs, "statut": CLOS if courrier.champs.get("statut") == CLOS else REPONDU})
