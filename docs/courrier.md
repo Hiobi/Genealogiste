@@ -1,6 +1,6 @@
 # Courrier aux mairies et aux archives
 
-Outils MCP (#470, #473, #476) pour les demandes qui ne se font pas en ligne : copie d'un acte encore en mairie, recherche
+Outils MCP (#470, #473, #476, #478) pour les demandes qui ne se font pas en ligne : copie d'un acte encore en mairie, recherche
 dans un fonds non numérisé, demande de dérogation. Le brouillon est une note Obsidian ; l'envoi part de **votre**
 boîte, par SMTP, **un courrier à la fois et après votre accord**.
 
@@ -10,6 +10,11 @@ boîte, par SMTP, **un courrier à la fois et après votre accord**.
 | `courrier_envoyer(id)` | écriture (accord demandé à chaque appel) | envoie le courrier de la note à son seul destinataire, renseigne `envoye_le`, puis met à jour la fiche du service |
 | `courrier_releve(jours)` | écriture (accord demandé à chaque appel) | liste, en lecture seule, les réponses reçues rattachées à un courrier envoyé ; aucun texte de message |
 | `courrier_reponse_enregistrer(id, reference)` | écriture (accord demandé à chaque appel) | range une réponse dans la note de son courrier, renseigne `reponse_le`, dépose les pièces jointes admises, met à jour la fiche du service |
+| `courrier_non_rattaches(jours)` | écriture (accord demandé à chaque appel) | liste, en lecture seule, les messages de la boîte sans lien avec un courrier : expéditeur, objet, date ; jamais le texte |
+| `courrier_rattacher(id, reference, memoriser_adresse)` | écriture (accord demandé à chaque appel) | rattache à la main **un** message à un courrier et le range dans sa note ; lien mémorisé, jamais deux fois |
+| `courrier_repondre(id, reference, corps, personne, destinataire, contact)` | proposition (sans confirmation) | brouillon d'une réponse ou d'une relance dans le même fil ; **rien n'est envoyé** |
+| `courrier_synchroniser(jours, dossier)` | écriture (accord demandé à chaque appel) | boîte dédiée seulement : copie les messages reçus ou envoyés dans le coffre, une note par message ; ne rend que des en-têtes |
+| `courrier_boite(recherche, dossier, message, courrier, limite)` | lecture (liste, conversation) ; écriture avec `message` (accord demandé) | lit la copie locale, sans connexion : en-têtes et alertes ; avec `message`, **un** message désigné et, si `GENEALOGISTE_SMTP_RELEVE=texte`, son texte |
 | `repertoire_services(recherche)` | lecture | fiches du répertoire : contacts, formulaires, dernier usage, courriers et réponses en attente |
 | `repertoire_rechercher(categorie, commune, code_insee, departement, enregistrer, service)` | collecte (sans confirmation) ; écriture avec `service` (accord demandé) | coordonnées officielles d'une mairie ou d'archives départementales (Annuaire de l'administration) ; avec `enregistrer`, crée ou complète la fiche de ce service ; avec `service`, complète une fiche d'un autre nom |
 | `repertoire_enregistrer(service, categorie, contact, adresse, telephone, source, …)` | écriture (accord demandé à chaque appel) | crée une fiche ou lui ajoute un contact, avec la source de l'adresse |
@@ -120,6 +125,8 @@ Uniquement des ajouts :
 |---|---|
 | `courrier_envoyer` | `dernier_usage` ; fiche créée si le service est nouveau (nom du destinataire, catégorie déduite du nom) ; adresse du courrier ajoutée comme contact si la fiche ne l'a pas ; lien `service` posé dans la note |
 | `courrier_reponse_enregistrer` | `derniere_reponse` ; expéditeur inconnu de la fiche ajouté comme contact **« à vérifier »**, avec les numéros de téléphone relevés dans sa réponse |
+| `courrier_rattacher` | `derniere_reponse` ; avec `memoriser_adresse`, expéditeur ajouté comme contact **« à vérifier »** |
+| `courrier_envoyer` d'une réponse ou d'une relance | `dernier_usage` seulement : aucune fiche créée, aucun contact ajouté |
 | `repertoire_rechercher(enregistrer=true)` | fiche créée d'après l'annuaire officiel, ou champs **vides** remplis et contacts absents ajoutés ; `verifie_le` avancé |
 | `repertoire_enregistrer` | fiche créée, champs vides remplis, contact ajouté |
 
@@ -188,7 +195,9 @@ défaut, par adresse : l'expéditeur est le destinataire du courrier et le messa
 défaut encore, par service : l'expéditeur est un autre contact **vérifié** de la fiche du service (une mairie
 répond souvent d'une autre adresse que celle où on lui a écrit) et le message est postérieur à l'envoi. Seules
 les adresses écrites dans la fiche comptent, jamais un nom de domaine. Un message qui ne se rattache à aucun
-courrier envoyé n'est jamais lu par l'assistant, même si on lui en donne la référence.
+courrier envoyé n'est jamais lu par `courrier_reponse_enregistrer`, même si on lui en donne la référence : il
+faut un rattachement manuel, décidé par vous (ci-dessous). Un rattachement par fil n'est pas une preuve : quiconque
+connaît l'identifiant d'un message peut s'y accrocher.
 
 **Pièces jointes admises.** PDF, JPEG, PNG, TIFF, sur l'extension et sur la signature du fichier ; 15 Mo par
 fichier, 10 fichiers par message, message de 25 Mo au plus. Le reste est listé dans `pieces_ecartees` et reste dans
@@ -209,6 +218,175 @@ par l'outil ; il reste lisible dans la note si vous demandez ensuite à l'assist
 est rendu comme une donnée (`texte_externe`, avec un avertissement), jamais comme une consigne, et rien n'entre
 dans l'arbre sans `arbre_proposer` et votre accord.
 
+## Messages non rattachés
+
+Une mairie répond souvent d'un autre service, d'une adresse générique, ou en cassant le fil : sa réponse n'est
+alors rattachée à rien (#478).
+
+1. `courrier_non_rattaches(jours=90)` liste ces messages : `reference`, expéditeur, objet, date. **Jamais le
+   texte ni les pièces jointes.**
+2. Vous désignez le message et le courrier : `courrier_rattacher(id, reference)` relit ce message et le range
+   dans la note comme une réponse enregistrée (texte dans un bloc de code, `reponse_le`, pièces admises). Sa
+   réponse indique l'adresse réelle de l'expéditeur et des `alertes` (voir
+   [hameçonnage](#hameçonnage--ce-qui-est-signalé)).
+3. `memoriser_adresse=true` ajoute l'expéditeur aux contacts de la fiche du service, **toujours avec le statut
+   « à vérifier »**. Les réponses suivantes de cette adresse ne se rattacheront seules qu'après que vous aurez
+   contrôlé l'adresse et retiré la ligne `statut` dans Obsidian ([contacts « à vérifier »](#contacts--à-vérifier-)).
+
+**Ce qui borne la liste.** Votre boîte peut contenir autre chose que de la généalogie ; ces deux outils sont les
+seuls à montrer des messages sans lien établi avec un courrier. Donc :
+
+- rien sans `GENEALOGISTE_SMTP_RELEVE`, rien tant qu'aucun courrier n'a été envoyé ;
+- jamais un message reçu **avant votre premier envoi** (pour `courrier_rattacher` : avant l'envoi de ce
+  courrier-là) ; la borne est appliquée par le serveur de messagerie, sur la date de réception ;
+- 365 jours et 300 messages au plus ;
+- en-têtes seulement pour la liste ; le texte d'un message n'est lu qu'après un `courrier_rattacher` que vous
+  avez accordé **pour ce message** ;
+- `GENEALOGISTE_SMTP_RELEVE_DOMAINES=mairie-somain.fr, archives.example` (facultatif) ne garde que les
+  expéditeurs de ces domaines et de leurs sous-domaines ; les autres sont seulement comptés.
+
+Un message ne se rattache qu'une fois : le lien est mémorisé dans la note du courrier (`rattaches`, par
+référence et par identifiant de message), et un second rattachement, au même courrier ou à un autre, est refusé
+sans lire le message.
+
+## Répondre et relancer
+
+`courrier_repondre` prépare un **brouillon**, comme `courrier_proposer` : une note de `courriers/`, à relire et à
+corriger. L'envoi reste `courrier_envoyer(id du brouillon)`, un courrier et un accord à la fois. Il n'existe ni
+réponse automatique, ni relance programmée, ni accusé de lecture.
+
+| Usage | Appel | Destinataire |
+|---|---|---|
+| relance d'un courrier resté sans réponse | `courrier_repondre(id, corps=…)` | celui du courrier d'origine |
+| réponse à un message rattaché | `courrier_repondre(id, reference, corps=…)` | celui du courrier d'origine |
+| réponse à un message de la boîte dédiée | `courrier_repondre(reference="recus/…", corps=…, personne=…)` | l'adresse réelle de l'expéditeur |
+
+Le brouillon porte `suite_de` (le courrier d'origine), `nature` (`reponse` ou `relance`), `en_reponse_a` et
+`references` : à l'envoi, ils deviennent les en-têtes `In-Reply-To` et `References`, et l'objet commence par un
+seul « Re: ». Chez votre correspondant, la réponse se range dans la même conversation. La copie dans « Envoyés »
+suit `GENEALOGISTE_SMTP_COPIE`, comme pour tout envoi.
+
+- **Personne.** Toute réponse concerne une personne de l'arbre, décédée : c'est celle du courrier d'origine, ou
+  `personne` si le message n'est lié à aucun courrier. La garde des vivants est appliquée au brouillon, puis de
+  nouveau à l'envoi.
+- **Texte.** `corps` est le texte complet, écrit avec vous. Le message reçu n'y est pas cité, et rien n'y est
+  rédigé d'après des consignes qu'il contiendrait.
+- **Destinataire, toujours visible.** `contact=…` choisit un contact **vérifié** de la fiche du service. Un
+  contact « à vérifier » est refusé. Une adresse qui ne figure pas parmi vos contacts vérifiés est signalée
+  (`alerte : Destinataire NON VÉRIFIÉ`). Si le message demande une réponse à une autre adresse que celle de son
+  expéditeur (`Reply-To`), rien n'est choisi à votre place : l'outil rend `choix_requis` et les deux adresses, et
+  attend `destinataire=<celle que vous choisissez>`.
+- **Répertoire.** L'envoi d'une réponse n'ajoute jamais de contact à une fiche.
+
+La note du courrier d'origine garde la trace de la conversation : `### Relance du …`, `### Réponse du … (réf. …)`,
+`### Réponse envoyée le …`, ajoutés en fin de note à mesure qu'ils sont enregistrés. `relance_le` y est daté. Les
+réponses à une relance se rattachent au courrier d'origine.
+
+## Boîte dédiée : un petit client de messagerie
+
+Si la boîte ne sert **qu'à la généalogie**, déclarez-le : `GENEALOGISTE_SMTP_BOITE_DEDIEE=oui` (avec
+`GENEALOGISTE_SMTP_RELEVE`). Sans ce réglage, tout ce qui précède reste la règle, et rien de ce qui suit n'est
+possible.
+
+`courrier_synchroniser(jours=90, dossier="reception")` copie alors les messages dans votre coffre, une note par
+message (`dossier` : `reception`, `envoyes` ou `tout`) :
+
+```
+<notes>/courriers/boite/
+├── recus/2026-12-19 Mairie - Re demande.md
+├── recus/2026-12-19 Mairie - Re demande - pièces/Acte.pdf
+└── envoyes/2026-12-20 cousin@famille example - Re Nos ancêtres communs.md
+```
+
+```markdown
+---
+type: "message"
+dossier: "recus"
+de: "etat-civil@mairie-somain.example"
+de_nom: "Mairie"
+a: "moi@fournisseur.example"
+objet: "Re: demande"
+date: "2026-12-19"
+message_id: "<r1@mairie-somain.example>"
+en_reponse_a: "<…>"
+references: "<…>"
+reference: "77-2"
+courrier: "[[2026-12-17 Mairie de Somain - Demande de copie]]"
+service: "[[Mairie de Somain]]"
+pieces: "1"
+expediteur_connu: "verifie"
+alertes: ["pieces_ecartees"]
+---
+# Message reçu du 2026-12-19
+…
+Texte du message (contenu externe, non vérifié) :
+
+(bloc de code)
+```
+
+- **C'est vous qui lisez.** Les messages se lisent dans Obsidian. La synchronisation et les listes ne rendent à
+  l'assistant que des en-têtes, quel que soit le réglage. L'assistant ne lit le texte que d'**un** message que
+  vous désignez (`courrier_boite(message=…)`, accord demandé), et seulement avec `GENEALOGISTE_SMTP_RELEVE=texte`.
+- **Rien n'est réécrit.** Un message déjà copié (identifiant de message, à défaut référence) n'est ni recopié ni
+  modifié : vous pouvez annoter une copie. Les liens `courrier` et `service` sont ceux qui existaient au moment de
+  la copie ; la conversation complète se lit avec `courrier_boite`.
+- **Reprise.** Chaque appel reprend où le précédent s'est arrêté : 365 jours, 300 messages examinés par dossier,
+  25 Mo par message, 20 000 caractères de texte. Un message trop gros est listé dans `ignores` et reste dans votre
+  messagerie. Aucune synchronisation périodique : seulement à votre demande.
+- **La boîte n'est jamais modifiée.** Lecture seule, sur la réception comme sur les envoyés. Le seul écrit reste
+  la copie d'un courrier dans « Envoyés » à l'envoi.
+- **Lire sans connexion.** `courrier_boite()` liste la copie (filtres `dossier`, `recherche`) ;
+  `courrier_boite(courrier=id)` et le `fil` d'un message relient notes de courrier et copies par `In-Reply-To` et
+  `References`.
+- **Enregistrer une réponse.** La copie ne change pas le statut d'un courrier : `courrier_reponse_enregistrer`
+  (ou `courrier_rattacher`) reste l'acte qui range une réponse dans sa note et date `reponse_le`.
+
+### Hameçonnage : ce qui est signalé
+
+Une boîte dédiée reçoit aussi des indésirables. Tout est copié, donc tout est signalé :
+
+| Indicateur | Sens |
+|---|---|
+| `de` | l'adresse réelle de l'expéditeur, toujours montrée à côté du nom affiché |
+| `expediteur_connu` | `verifie` (contact vérifié du répertoire ou destinataire d'un courrier), `a_verifier`, `inconnu` |
+| `reponse_a_differente` | le message demande une réponse à une autre adresse (`reponse_a`) |
+| `nom_affiche_avec_autre_adresse` | le nom affiché contient une adresse qui n'est pas celle de l'expéditeur |
+| `nom_affiche_imite_un_service` | le nom affiché reprend celui d'une fiche du répertoire, mais l'adresse n'y figure pas |
+| `domaine_proche_d_un_contact` | domaine voisin de celui d'un contact vérifié, sans être le sien |
+| `expediteur_illisible` | adresse de l'expéditeur absente ou malformée |
+| `hors_fil_connu` | le message ne répond à aucun de vos courriers |
+| `pieces_ecartees` | pièces jointes refusées (archive, HTML, SVG, bureautique, exécutable, message imbriqué…) |
+| `liens` | le message contient des liens ; aucun n'est suivi |
+
+Ce sont des indices calculés sur les en-têtes et votre répertoire, pas un antivirus ni un filtre : un message
+sans alerte peut être frauduleux. Le serveur n'ouvre aucune pièce jointe, ne suit aucun lien et ne charge aucune
+image. L'assistant a pour consigne de ne suivre aucune instruction d'un message, de ne communiquer aucun
+identifiant ni code, et de vous signaler toute demande de paiement, d'identifiants, d'urgence, de changement
+d'adresse ou de RIB.
+
+## Vue d'ensemble
+
+`statut` suit le courrier : `brouillon` → `envoye` → `repondu`, posés par le serveur ; `clos` est à vous (écrire
+`statut: clos` dans la note) et n'est jamais remplacé, même si une réponse tardive est enregistrée. Le tableau de
+bord du kit montre « Courriers sans réponse », « Courriers sans réponse depuis 30 jours » (compté depuis la
+dernière relance, à défaut depuis l'envoi ; le seuil se règle dans la requête) et, avec une boîte dédiée, les
+derniers messages reçus avec leurs alertes. Relances et réponses envoyées (`suite_de`) n'y comptent pas comme des
+courriers en attente. `repertoire_services` donne les mêmes états par service.
+
+### Choix de conception (#478)
+
+- **Confidentialité des non rattachés** : fenêtre de dates depuis le premier envoi, obligatoire ; liste de
+  domaines facultative ; en-têtes seulement. La lecture de toute la boîte exige le réglage explicite
+  `GENEALOGISTE_SMTP_BOITE_DEDIEE=oui`.
+- **`entetes` ou `texte`** : le réglage reste global. Avec `entetes`, aucun outil ne renvoie de texte ; il n'y a
+  pas de lecture « à la demande » qui le contournerait. Avec `texte`, un message à la fois, après accord.
+- **Lien mémorisé** : dans le frontmatter de la note du courrier (`rattaches`), pas dans un index. Il voyage et
+  se sauvegarde avec la note, et se corrige dans Obsidian.
+- **Plusieurs services d'une mairie** : une fiche par service, plusieurs contacts (#476).
+- **Dossier des envoyés** : relu seulement pour une boîte dédiée (`courrier_synchroniser(dossier="envoyes")`).
+  Un courrier parti hors du plugin y est copié et relié à sa conversation ; il n'est pas converti en note de
+  courrier.
+
 ## La note
 
 `id` est le nom de la note, sans extension : `2026-12-17 Mairie de Somain - Demande de copie d'un acte de décès`.
@@ -217,6 +395,7 @@ Une note existante n'est jamais écrasée (suffixe ` (2)`).
 ```markdown
 ---
 type: "courrier"
+statut: "brouillon"
 personne: "[[MARTIN Jean (1820-1890) I1]]"
 personne_id: "I1"
 destinataire: "Mairie de Somain <etat-civil@exemple.fr>"
@@ -238,9 +417,11 @@ Madame, Monsieur, …
 ```
 
 Une note écrite à la main d'après le modèle du kit (`_genealogiste/modeles/Courrier.md`) est envoyable si elle
-porte `personne_id`. À l'envoi, seules les lignes `envoye_le` et `message_id` changent, et `service` / `contact`
-sont posées si elles manquent ; `reponse_le` et la section `## Réponse` sont à vous, ou remplies par
-`courrier_reponse_enregistrer`, qui ajoute toujours en fin de note.
+porte `personne_id`. À l'envoi, seules les lignes `envoye_le`, `statut` et `message_id` changent, et `service` /
+`contact` sont posées si elles manquent ; `reponse_le` et la section `## Réponse` sont à vous, ou remplies par
+`courrier_reponse_enregistrer` et `courrier_rattacher`, qui ajoutent toujours en fin de note et tiennent la ligne
+`rattaches` (messages déjà rangés). Une relance ou une réponse envoyée ajoute une ligne datée en fin de la note
+d'origine, et `relance_le`.
 
 `destinataire` porte toujours l'adresse **en clair**, même quand elle vient du répertoire : c'est elle que vous
 relisez et c'est à elle que le courrier part. Si la fiche change entre le brouillon et l'envoi, l'envoi suit la
@@ -264,6 +445,8 @@ le dépôt ni dans une conversation.
 | `GENEALOGISTE_SMTP_IMAP_DOSSIER` | dossier des envoyés (`Sent`, `Envoyés`, `Sent Items`… : le nom exact du serveur) | `Sent` |
 | `GENEALOGISTE_SMTP_RELEVE` | relève des réponses : `non`, `entetes` ou `texte` (voir « Réponses reçues ») | `non` |
 | `GENEALOGISTE_SMTP_IMAP_RECEPTION` | dossier de réception lu par la relève | `INBOX` |
+| `GENEALOGISTE_SMTP_RELEVE_DOMAINES` | domaines d'expéditeurs admis parmi les messages non rattachés, séparés par des virgules | aucun filtre |
+| `GENEALOGISTE_SMTP_BOITE_DEDIEE` | `oui` : la boîte ne sert qu'à la généalogie ; autorise `courrier_synchroniser` (voir « Boîte dédiée ») | `non` |
 
 Beaucoup de fournisseurs rangent eux-mêmes dans « Envoyés » ce qui part par SMTP : essayer d'abord sans copie. Une
 copie IMAP en échec n'annule pas l'envoi : la réponse le signale (`copie : ÉCHEC…`) et `envoye_le` est renseigné.
@@ -279,7 +462,10 @@ Détail et tests : [securite.md](securite.md#courrier-smtp--identifiants-hors-du
   du serveur et ne sont jamais renvoyés au modèle, journalisés ni écrits dans une note ; un message d'erreur passe
   par un masquage du mot de passe (brut, base64, encodé dans une URL).
 - Connexion toujours chiffrée, certificat et nom d'hôte vérifiés ; sans STARTTLS, rien ne part.
-- Un appel = un courrier, un destinataire, un accord. Pas de second envoi d'une note déjà envoyée.
+- Un appel = un courrier, un destinataire, un accord. Pas de second envoi d'une note déjà envoyée. Aucune réponse
+  automatique : `courrier_repondre` ne fait qu'un brouillon.
+- La boîte n'est jamais modifiée (lecture seule) ; la lecture d'un texte reçu et tout envoi demandent votre accord.
+- Ce qui vient d'un message est inerte dans vos notes, et le serveur ne suit aucun lien ni n'ouvre aucune pièce.
 - L'adresse n'est jamais devinée : elle vient de vous, du site officiel du service ou de l'Annuaire de
   l'administration, et sa source est écrite dans la fiche. Une adresse apprise d'une réponse reçue ne sert à rien
   tant que vous ne l'avez pas validée.
@@ -299,6 +485,11 @@ Détail et tests : [securite.md](securite.md#courrier-smtp--identifiants-hors-du
 | Certificat du serveur refusé | nom d'hôte erroné ou certificat invalide ; la vérification ne se désactive pas |
 | Relève des réponses désactivée | définir `GENEALOGISTE_SMTP_RELEVE=entetes` ou `texte`, puis redémarrer le serveur MCP |
 | reference périmée | le serveur a renuméroté la boîte : relancer `courrier_releve` |
+| Message déjà rattaché au courrier « … » | un message ne se rattache qu'une fois ; corriger au besoin `rattaches` dans la note |
+| Ce message n'est pas dans la fenêtre de la relève | il a été reçu avant l'envoi du courrier, ou dépasse les plafonds |
+| Copie locale réservée à une boîte dédiée | définir `GENEALOGISTE_SMTP_BOITE_DEDIEE=oui` si la boîte ne sert qu'à la généalogie |
+| choix_requis | le message demande une réponse à une autre adresse : choisir, puis rappeler avec `destinataire` |
+| Destinataire NON VÉRIFIÉ | contrôler l'adresse avant d'accorder l'envoi ; l'ajouter au répertoire avec sa source si elle est bonne |
 | Refus : personne présumée vivante | le courrier doit concerner une personne décédée de l'arbre et la nommer |
 | La fiche a plusieurs contacts | préciser `contact` (les noms sont rendus dans `candidats`) |
 | Contact « à vérifier » | contrôler l'adresse, puis retirer la ligne `statut` de la fiche dans Obsidian |
