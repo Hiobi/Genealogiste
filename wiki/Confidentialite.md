@@ -39,6 +39,16 @@ analyse : vérifier les données avant de décider de ce qui peut être partagé
 Une demande externe sur une personne présumée vivante est refusée avant tout contrôle de budget : rien
 n’est envoyé, consommé ni consigné.
 
+Ce refus est la règle par défaut. Vous pouvez le lever vous-même avec `GENEALOGISTE_VIVANTS_RECHERCHE=oui`
+([configuration](Configuration.md)) pour rechercher une personne vivante dans un arbre privé : son nom, ses
+prénoms, sa date et son lieu de naissance partent alors vers les services interrogés et sont inscrits au journal
+de recherche, qui suit l’arbre vers un dépôt distant s’il y en a un (à garder privé). Chaque réponse concernée
+porte une mise en garde, que l’assistant vous relaie. Sans surveillance (`GENEALOGISTE_ECRITURE=interdite`),
+seul `oui+autonome` garde cet effet. Les exports publics, les billets et les fiches de notes masquées ne
+changent pas : rien sur un vivant n’est publié. Une personne peut être exclue de toute recherche et de tout
+contact, quel que soit le réglage (opération `marquer_exclu`, avec un motif) : pour respecter une opposition ou
+protéger un proche. Détail : [personnes vivantes](../docs/securite.md#recherche-de-personnes-vivantes--deux-réglages).
+
 Avec Gramps Web, les vivants sont écrits en clair et Gramps Web ne les cache pas aux comptes Invité : seul le
 drapeau « privé » les protège. `gramps_proteger_vivants` propose de le poser sur les vivants et leurs données (et
 de le retirer à leur décès), toujours après accord ; `diagnostic(vivants=true)` signale une instance exposée

@@ -75,7 +75,9 @@ seule une date ; relevé rattaché à la tombe (`original`) pour ne compter qu'u
 - Chaque assertion porte ses citations (avec `type_source`, `information`, `preuve`, `page`).
 - Journal : toutes les requêtes sont tracées automatiquement ; tracer aussi les consultations manuelles
   (`source_collee`, `journal_ajouter`), **y compris négatives**.
-- Personnes vivantes (naissance estimée < 100 ans, sans décès) : rien vers l'extérieur, masquées à l'export.
+- Personnes vivantes (naissance estimée < 100 ans, sans décès) : rien vers l'extérieur, sauf
+  `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert par l'utilisateur (mise en garde relayée) ; toujours masquées à l'export
+  et dans toute publication ; jamais de recherche sur une personne exclue (`marquer_exclu`).
 
 ## 7. Habitudes du métier (appliquées par le plugin)
 
@@ -153,7 +155,9 @@ texte) ; commande `/genealogiste:contexte` ; signatures et sorties : `docs/conte
   Conforme ne veut pas dire vrai : relire chaque phrase contre sa source.
 - **Traçabilité** : chaque recherche de contexte est tracée au journal (`journal_ajouter`, `source_collee`),
   **y compris négative**, avec lieu, période, termes et source interrogée. Aucun nom de personne vivante ni
-  donnée personnelle ne part vers un service externe : le contexte se cherche par lieu, période et métier.
+  donnée personnelle ne part vers un service externe (sauf `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert par
+  l'utilisateur, mise en garde relayée ; jamais une personne exclue) : le contexte se cherche par lieu, période
+  et métier.
 
 ## 9. Forme des réponses
 

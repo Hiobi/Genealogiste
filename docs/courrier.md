@@ -29,7 +29,9 @@ relevée sur son site officiel ou dans l'Annuaire de l'administration, puis gard
 1. `communicabilite(document, …, lieu, personne)` dit si l'acte est communicable et en ligne, et rend sinon un
    modèle de texte.
 2. `courrier_proposer` enregistre le brouillon. `personne` est l'identifiant de l'arbre de la personne concernée :
-   obligatoire, et jamais une personne présumée vivante. Le destinataire se désigne de deux façons, l'une ou
+   obligatoire, et jamais une personne présumée vivante (sauf `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert, pour un
+   courrier à un service : la réponse porte alors une mise en garde ; jamais une personne exclue ; [personnes vivantes](securite.md#recherche-de-personnes-vivantes--deux-réglages)).
+   Le destinataire se désigne de deux façons, l'une ou
    l'autre : `service` (nom d'une fiche du répertoire) et `contact` (si la fiche en a plusieurs), ou
    `destinataire`, **une** adresse, `Mairie de Somain <etat-civil@exemple.fr>` ou l'adresse seule. `corps` est le
    texte brut complet, signature comprise. La réponse liste dans `deja_envoyes` les courriers déjà adressés au même
@@ -490,7 +492,10 @@ Détail et tests : [securite.md](securite.md#courrier-smtp--identifiants-hors-du
   l'administration, et sa source est écrite dans la fiche. Une adresse apprise d'une réponse reçue ne sert à rien
   tant que vous ne l'avez pas validée.
 - Refus pour une personne présumée vivante, à la création du brouillon puis de nouveau à l'envoi, sur la note
-  telle qu'elle est.
+  telle qu'elle est. Avec `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert, le courrier à un service au sujet d'un vivant
+  est accepté : brouillon et envoi portent `mise_en_garde`, l'entrée du journal la marque `vivants` ; l'accord
+  par envoi ne change pas. Une personne exclue (`marquer_exclu`), sujet du courrier ou nommée dans son texte,
+  est refusée dans tous les cas ([personnes vivantes](securite.md#recherche-de-personnes-vivantes--deux-réglages)).
 - Refus avec `GENEALOGISTE_ECRITURE=interdite` (campagne sans surveillance) et en mode hors ligne.
 - Chaque envoi, réussi ou non, est tracé au journal de recherche (source `courrier` : id, adresse, objet ; jamais
   le texte).
@@ -510,7 +515,7 @@ Détail et tests : [securite.md](securite.md#courrier-smtp--identifiants-hors-du
 | Copie locale réservée à une boîte dédiée | définir `GENEALOGISTE_SMTP_BOITE_DEDIEE=oui` si la boîte ne sert qu'à la généalogie |
 | choix_requis | le message demande une réponse à une autre adresse : choisir, puis rappeler avec `destinataire` |
 | Destinataire NON VÉRIFIÉ | contrôler l'adresse avant d'accorder l'envoi ; l'ajouter au répertoire avec sa source si elle est bonne |
-| Refus : personne présumée vivante | le courrier doit concerner une personne décédée de l'arbre et la nommer |
+| Refus : personne présumée vivante | le courrier doit concerner une personne décédée de l'arbre et la nommer (ou `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert par vous, pour un courrier à un service) |
 | La fiche a plusieurs contacts | préciser `contact` (les noms sont rendus dans `candidats`) |
 | Contact « à vérifier » | contrôler l'adresse, puis retirer la ligne `statut` de la fiche dans Obsidian |
 | Aucune fiche de service | `repertoire_rechercher` (mairie, archives départementales) ou `repertoire_enregistrer` |

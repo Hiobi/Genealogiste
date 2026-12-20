@@ -236,6 +236,11 @@ naissance datée, la borne vient du mariage ou d'un enfant (15 ans avant), d'un 
 (50 ans après lui). Un décès, une inhumation ou une crémation **réfutés** (statut manuel) sont ignorés, et la
 contradiction est signalée (`contradictions`). Le marquage `_VIVANT Y/N` prime.
 
+Règle par défaut : rien sur une personne vivante ne part vers l'extérieur. Deux réglages, fermés par défaut,
+ouvrent la recherche puis le contact de personnes vivantes ; ils ne changent rien à la publication (exports,
+billets, notes masquées). Voir « [Recherche de personnes vivantes : deux réglages](#recherche-de-personnes-vivantes--deux-réglages) »
+plus bas ; ce qui suit décrit le réglage fermé.
+
 **Sorties réseau** (`privacy.external_guard`) : politique unique, appliquée dans le code par tout outil réseau
 qui reçoit un nom, un texte libre ou un identifiant de personne (matchID, WikiTree, Gallica, Wikidata dont
 SPARQL, recherche multi-sources). Refus sans aucun appel réseau si :
@@ -278,7 +283,8 @@ de l'arbre de travail.
   éléments distincts ; les médias d'une personne masquée ne sont pas empaquetés.
 
 `tests/test_publication.py` exporte un arbre piégé dans les quatre formats et vérifie qu'aucune chaîne
-identifiante ne subsiste.
+identifiante ne subsiste. `tests/test_vivants_publication.py` refait la preuve, recherche et contact de vivants
+ouverts, sur tous les formats de `arbre_exporter`, les billets et les notes (voir plus bas).
 
 Texte enrichi des notes (#279) : les exports partent du modèle, qui ne porte que le texte des notes ; ils ne
 contiennent donc ni mise en forme ni lien interne `gramps://` (aucun handle de personne, masquée ou non,
@@ -290,6 +296,90 @@ le HTML rendu (bleach).
 `tests/test_outils.py` vérifie que tout outil réseau recevant un paramètre de personne figure dans la liste des
 outils gardés (exemptions justifiées : communes de l'API Géo, serveur Gramps Web de l'utilisateur), et
 `tests/test_vivants.py` qu'aucun de ces outils ne fait d'appel réseau pour un vivant.
+
+### Recherche de personnes vivantes : deux réglages
+
+Chercher un vivant pour un arbre privé et le publier sont deux choses distinctes. Deux réglages ouvrent la
+première sans toucher à la seconde. Ils sont posés par l'utilisateur dans sa configuration (`.env`), jamais par
+l'assistant, et lus au démarrage du serveur.
+
+| Variable | Valeurs | Défaut | Effet |
+|---|---|---|---|
+| `GENEALOGISTE_VIVANTS_RECHERCHE` | `non` \| `oui` \| `oui+autonome` | `non` | les outils de `GARDE_VIVANTS` acceptent une personne présumée vivante ; `oui+autonome` aussi sans surveillance |
+| `GENEALOGISTE_VIVANTS_CONTACT` | `non` \| `oui` | `non` | répertoire et courrier pour un particulier vivant ; validé au démarrage, **sans autre effet pour l'instant** (lot à venir) |
+
+- **Valeurs strictes** : toute autre valeur (`1`, `true`, `yes`…) est une erreur de configuration au démarrage ;
+  un réglage qui lève une protection ne s'ouvre pas par une valeur approximative. `CONTACT=oui` sans
+  `RECHERCHE` ouvert (`oui` ou `oui+autonome`) est aussi une erreur : on ne contacte pas sans avoir cherché.
+- **Ce que `RECHERCHE` ouvre** (`vivants_reglages.recherche_ouverte`, passé à `privacy.external_guard`) : un
+  vivant désigné par `personne=`, par nom et prénom ou dans un texte libre n'est plus refusé. La requête part
+  avec tous ses éléments (nom, prénoms, date et lieu de naissance, texte) : rien n'est retiré ni dégradé.
+  Un courrier à un **service** au sujet d'un vivant (demande d'un acte récent à une mairie :
+  `courrier_proposer`, `courrier_repondre`, `courrier_envoyer`) suit la même règle ; l'envoi garde son accord
+  par appel. L'appariement par lot matchID garde les lignes de vivants. Les classes de permission des outils
+  ne changent pas : l'accord est donné une fois, par le réglage.
+- **Ce qui reste refusé, réglage ouvert** : un identifiant **inconnu** de l'arbre (erreur de saisie) et toute
+  personne **exclue** (ci-dessous).
+- **Sans surveillance** : `oui` suppose un utilisateur présent. Avec `GENEALOGISTE_ECRITURE=interdite`
+  (campagne, tâche planifiée), `oui` est **sans effet** : le vivant est refusé comme réglage fermé, et le refus
+  nomme `GENEALOGISTE_VIVANTS_RECHERCHE=oui+autonome`, seule valeur qui autorise la recherche de vivants sans
+  surveillance. L'envoi d'un courrier, en classe écriture, reste refusé dans tous les cas. L'agent chercheur en
+  `MODE AUTONOME` ne cherche un vivant que s'il a lu `oui+autonome` dans `diagnostic`.
+- **Mise en garde** (`mise_en_garde` dans la réponse de l'outil) : dès qu'un appel a désigné au moins un vivant,
+  la réponse porte `{"texte": …, "vivants": ["I9", …]}` : le texte fixe de `vivants_reglages.MISE_EN_GARDE_RECHERCHE`
+  et les identifiants d'arbre des vivants désignés (jamais un nom), cible et tiers nommés à côté d'elle, une
+  fois chacun. Elle est posée aussi sur une réponse en erreur (la requête a pu partir), jamais sur un refus
+  (rien n'est parti). L'assistant la relaie telle quelle.
+- **Journal** : l'entrée de la recherche porte `vivants` (les mêmes identifiants, rien d'autre). Ses
+  `parametres` restent **complets**, comme pour toute requête tracée : nom, prénoms, dates et texte envoyés y
+  figurent en clair. Le journal est versionné avec l'arbre et **poussé vers le dépôt distant** s'il y en a un
+  (`GENEALOGISTE_GIT_REMOTE`) : ce dépôt doit rester privé. La mise en garde le dit, et `diagnostic` le rappelle.
+- **Diagnostic** : contrôle `vivants_reglages` de `diagnostic` (et lignes de `make check`) : `ok` réglages
+  fermés ; `attention` dès qu'un réglage est ouvert, avec l'état lu (`recherche`, `contact`,
+  `recherche_effective` : faux pour `oui` en écriture interdite), le texte des mises en garde et, si un dépôt
+  distant est configuré, le rappel que le journal y est poussé (l'adresse du dépôt n'est jamais reprise). En
+  mode gramps, `diagnostic(vivants=true)` ajoute au constat `gramps_vivants` (vivants non privés sur une
+  instance à comptes Invité ou à inscription libre) que la recherche est ouverte : les vivants retrouvés puis
+  ajoutés à l'arbre y seraient lisibles de la même façon (comptes et réglage seulement, jamais un nom).
+- **Publication : inchangée.** `privacy.publication`, `arbre_exporter`, les billets et la protection Gramps ne
+  lisent aucun de ces réglages. `tests/test_vivants_publication.py` le prouve, les deux réglages à `oui` et
+  après une recherche réellement partie sur le vivant : export public de chaque format (`gedcom7`, `gedcom551`,
+  `geneweb`, `gramps`, `gpkg`, `mermaid_asc`, `mermaid_desc`, `svg_asc`, `svg_desc`, `fiche`) sans nom, prénom,
+  naissance, coordonnée ni pièce d'un vivant, et sans marqueur d'exclusion ; billet public nommant un vivant
+  refusé dans les mêmes termes ; fiches de notes masquées avec `GENEALOGISTE_NOTES_VIVANTS=masquer`.
+- **Coffre de notes** : espace privé, jamais publié. Une note de courrier au sujet d'un vivant le nomme en
+  clair dans `<notes>/courriers/`, même avec `GENEALOGISTE_NOTES_VIVANTS=masquer` ; ce réglage masque la fiche
+  de la personne, pas la fiche d'une source dont le titre la nomme (comportement antérieur à ces réglages).
+
+**Exclusion d'une personne** : marqueur « ne pas chercher, ne pas contacter », prioritaire sur les deux
+réglages. Il sert à respecter une opposition ou à protéger un proche.
+
+- Posé ou levé par proposition seulement : opération `marquer_exclu` (`personne`, `exclu`, `motif`
+  obligatoire dans les deux sens), diff puis accord ([opérations](operations.md)). Le motif va dans
+  l'historique, jamais dans l'arbre.
+- Forme : `_EXCLU Y` en GEDCOM ([extensions](gedcom-extensions.md)) ; en mode gramps, attribut **privé**
+  `Genealogiste-Exclu` (`Sosa-Exclu` lu aussi), reposé privé s'il a été rendu public à la main
+  ([Gramps Web](gramps-web.md)). Jamais écrit dans un export public, chez un défunt non plus.
+- Effet : la personne, vivante **ou décédée**, est refusée par tout outil gardé, réglage ouvert ou fermé,
+  qu'elle soit désignée par son identifiant, par nom et prénom ou dans un texte libre (corps d'un courrier,
+  requête SPARQL, ligne d'un lot matchID, retirée et listée dans `lignes_exclues`). Le refus précède tout
+  signalement ; l'identifiant d'une autre personne n'en dispense pas ; `ne_vers` ne dispense que d'un homonyme
+  demandé par `nom` / `prenom`, jamais d'un exclu nommé dans `texte`.
+- **« Exclusion perdue »** : toute proposition qui ferait disparaître le marqueur sans `marquer_exclu` (import
+  en remplacement d'un fichier qui ne le porte pas, suppression de la personne, fusion puis suppression de la
+  fiche gardée) porte un avertissement « Exclusion perdue : <id> <nom> » dans `avertissements` et une ligne
+  courte au résumé ; de même l'annulation (`arbre_annuler_modification`) de la modification qui l'avait posé.
+  Rien n'est bloqué : l'utilisateur décide en voyant l'alerte.
+
+**Limites connues de la garde (réglage fermé)** : deux comportements antérieurs à ces réglages, conservés à
+l'identique (le réglage fermé ne devait rien changer) et figés par `tests/test_vivants.py`. Points ouverts, à
+trancher par le mainteneur ; réglage ouvert, ces deux cas sont signalés (`mise_en_garde`), et une personne
+exclue y est refusée dans les deux réglages.
+
+1. Un tiers vivant nommé à côté d'une cible décédée désignée par `personne=` n'est pas refusé : dès que le nom
+   de la cible figure dans la requête, le reste du texte n'est plus contrôlé.
+2. Avec `ne_vers`, un vivant nommé dans un texte libre dont la naissance est incompatible avec `ne_vers` n'est
+   pas refusé : la date demandée dispense de lui comme d'un homonyme ancien.
 
 ### Fiche du chercheur de Gramps (#282)
 
@@ -353,7 +443,9 @@ rempart contre un Invité est le drapeau privé, posé objet par objet.
   des transactions ; aucun attribut écrit dans Gramps).
 - **Diagnostic** (`diagnostic(vivants=true)`, explicite : lecture de l'arbre et 30 requêtes `/api/living/` au
   plus) : vivants non privés alors que l'instance a des comptes Invité ou l'inscription libre (comptes seulement),
-  privés à retirer, divergence entre la règle du plugin et celle de Gramps ; jamais de nom. Par défaut, une ligne
+  privés à retirer, divergence entre la règle du plugin et celle de Gramps ; jamais de nom. Recherche de
+  personnes vivantes ouverte (`GENEALOGISTE_VIVANTS_RECHERCHE`) : le constat d'exposition le dit, les vivants
+  retrouvés puis ajoutés à l'arbre étant lisibles de la même façon tant qu'ils ne sont pas privés. Par défaut, une ligne
   « non lancé », en `attention` sans rien lire si l'inscription libre est ouverte et le réglage vaut `off`.
 - **Limite par version** : avant l'API 3.25.0 (constaté sur 3.13.0), la recherche plein texte trouve encore une
   famille ou un événement partagés en cherchant le nom du vivant (le nom n'est pas renvoyé) : mettre à jour.
@@ -1073,7 +1165,7 @@ aucun écrit IMAP hors la copie dans « Envoyés », en-têtes de fil contrôlé
 ## Tests
 
 `tests/test_chemins.py`, `tests/test_reseau.py`, `tests/test_outils.py`, `tests/test_vivants.py`,
-`tests/test_publication.py`, `tests/test_ecritures.py`, `tests/test_integrite.py`,
+`tests/test_publication.py`, `tests/test_vivants_publication.py`, `tests/test_ecritures.py`, `tests/test_integrite.py`,
 `tests/test_agatha_images.py` (garde des images AGATHA) et `tests/test_garanties.py`. Ce dernier vérifie les propriétés globales : aucun outil réseau gardé n'interroge un
 service pour un vivant, quel que soit le paramètre qui le désigne (outils et paramètres découverts dans le
 catalogue), et aucun export, graphique, fiche ou note de recherche ne nomme une personne masquée. Aucune résolution DNS réelle pendant les tests : la

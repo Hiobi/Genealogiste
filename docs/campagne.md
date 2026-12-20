@@ -37,7 +37,8 @@ Rien n'est écrit dans l'arbre pendant la campagne.
   le rapport ne quitte pas le répertoire de données. Il n'est ni commité ni poussé vers
   `GENEALOGISTE_GIT_REMOTE`, et aucune requête réseau n'est faite.
 - Les personnes y sont désignées par leur id d'arbre ; la commande n'y recopie rien d'une personne vivante
-  (les vivants ne sont d'ailleurs pas recherchés). Le rapport reste soumis aux mêmes précautions que le
+  (les vivants ne sont d'ailleurs pas recherchés, sauf `GENEALOGISTE_VIVANTS_RECHERCHE=oui+autonome` : `oui` seul
+  est sans effet sans surveillance, [personnes vivantes](securite.md#recherche-de-personnes-vivantes--deux-réglages)). Le rapport reste soumis aux mêmes précautions que le
   répertoire de données : si celui-ci est synchronisé (Nextcloud, sauvegarde, `make sauvegarde`), le rapport
   suit le même chemin que l'arbre. Pour le publier dans un vault, le copier soi-même après relecture.
 - `rapport_enregistrer` (rapport de preuve) reste une écriture : il remplace un fichier existant, peut écrire

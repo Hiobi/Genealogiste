@@ -155,7 +155,7 @@ dossier existant, base depuis zéro, arbre GEDCOM ou Gramps Web. Obsidian n’es
 - Des gardes limitent les recherches externes sur les personnes présumées vivantes ; les exports masquent
   les vivants et les objets privés par défaut. Relisez toujours ce que vous comptez partager.
   Deux réglages, fermés par défaut, lèvent ces gardes
-  ([personnes vivantes](docs/securite.md#personnes-vivantes--rien-vers-lextérieur)) :
+  ([personnes vivantes](docs/securite.md#recherche-de-personnes-vivantes--deux-réglages)) :
 
   | Variable | Valeurs | Défaut | Effet |
   |---|---|---|---|

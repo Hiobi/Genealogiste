@@ -104,8 +104,10 @@ INSTRUCTIONS = """Assistant généalogique (méthode du Genealogical Proof Stand
 Règles : ne jamais inventer (donnée sans source = « non sourcée ») ; toute écriture dans l'arbre (fichier GEDCOM ou
 Gramps Web selon le backend) passe par arbre_proposer (diff) puis arbre_appliquer UNIQUEMENT après accord explicite de
 l'utilisateur ; une annulation aussi (arbre_annuler_modification puis arbre_appliquer) ; jamais de fusion
-automatique ; rien sur les personnes vivantes vers l'extérieur ; chaque recherche est tracée au journal (y compris
-négative) ; toujours indiquer la prochaine source à consulter pour un fait non confirmé."""
+automatique ; rien sur les personnes vivantes vers l'extérieur, sauf GENEALOGISTE_VIVANTS_RECHERCHE ouvert par
+l'utilisateur (mise en garde relayée) ; jamais dans une publication ; jamais une personne exclue ; chaque recherche
+est tracée au journal (y compris négative) ; toujours indiquer la prochaine source à consulter pour un fait non
+confirmé."""
 
 mcp = ServeurMCP("genealogiste", instructions=INSTRUCTIONS, log_level="WARNING")
 # Budget d'enquête (#211) : tous les outils réseau de collecte du catalogue acceptent enquete=<id> (enveloppe).

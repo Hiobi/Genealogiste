@@ -27,7 +27,9 @@ recherche sur une personne présumée vivante sauf si `diagnostic(reseau=false)`
    personnes de l'enquête ; à la clôture (`enquete_noter(id, statut="close")`), `signets_a_retirer` signale ceux que le plugin a
    posés, à retirer par `gramps_reglages(signets={"enquete": id, "action": "retirer"})` après accord (docs/enquetes.md).
 1. **Cadrage** : identifier le sujet (`arbre_recherche` si un nom est donné), puis `arbre_cercle(id, cercle)`
-   (défaut `famille`). Les personnes présumées vivantes sont exclues de toute recherche externe.
+   (défaut `famille`). Les personnes présumées vivantes sont exclues de toute recherche externe, sauf
+   `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert par l'utilisateur (relayer la `mise_en_garde` de chaque réponse) ;
+   rien d'un vivant dans une publication ; jamais une personne exclue (`marquer_exclu`).
    Annoncer en une ligne le périmètre (n personnes) avant de lancer.
 2. **Recherche en parallèle** : lancer un agent **`chercheur`** par personne du cercle (en commençant par
    celles qui ont le plus d'actions urgentes), dans le même message pour qu'ils travaillent en parallèle.
