@@ -162,6 +162,15 @@ def test_consignes_nuancent_l_interdit_sur_les_vivants(rel):
     assert "exclue" in texte and ("mise_en_garde" in texte or "mise en garde" in texte), rel
 
 
+@pytest.mark.parametrize("rel", ["agents/chercheur.md", "commands/acte.md", "commands/enquete.md",
+                                 "commands/cherche.md", "commands/descendance.md"])
+def test_consignes_disent_le_defaut_ferme_et_ou_lire_l_etat(rel):
+    texte = " ".join((ROOT / rel).read_text(encoding="utf-8").split())
+    assert "`diagnostic(reseau=false)`, contrôle `vivants_reglages`" in texte, rel
+    if rel != "commands/descendance.md":
+        assert "fermé par défaut ; état : `diagnostic(reseau=false)`, contrôle `vivants_reglages`" in texte, rel
+
+
 def test_skill_droit_section_rechercher_un_vivant():
     texte = (ROOT / "skills/droit-communicabilite/SKILL.md").read_text(encoding="utf-8")
     section = texte.split("## Rechercher un vivant", 1)[1].split("\n## ", 1)[0]
@@ -175,11 +184,14 @@ def test_securite_documente_les_reglages_et_les_limites_connues():
     section = texte.split("### Recherche de personnes vivantes : deux réglages", 1)[1].split("\n### ", 1)[0]
     for attendu in ("GENEALOGISTE_VIVANTS_RECHERCHE", "GENEALOGISTE_VIVANTS_CONTACT", "oui+autonome",
                     "GENEALOGISTE_ECRITURE=interdite", "`mise_en_garde`", "`vivants`", "GENEALOGISTE_GIT_REMOTE",
-                    "`vivants_reglages`", "marquer_exclu", "Exclusion perdue", "Publication : inchangée",
-                    "**Limites connues de la garde (réglage fermé)**"):
+                    "`vivants_reglages`", "marquer_exclu", "Exclusion perdue", "Publication : inchangée"):
         assert attendu in section, attendu
-    limites = section.split("**Limites connues de la garde (réglage fermé)**", 1)[1]
-    assert "\n1. " in limites and "\n2. " in limites and "`ne_vers`" in limites and "`personne=`" in limites
+    limites = texte.split("\n### Limites connues de la garde (réglage fermé)\n", 1)[1].split("\n### ", 1)[0]
+    assert all(f"\n{n}. " in limites for n in (1, 2, 3))
+    assert "`ne_vers`" in limites and "`personne=`" in limites and "index.md" in limites and "source" in limites
+    from genealogiste_mcp import privacy
+    assert "« Limites connues de la garde (réglage fermé) », points 1 et 2" in " ".join(
+        privacy.external_guard.__doc__.split())
     lien = "docs/securite.md#recherche-de-personnes-vivantes--deux-réglages"
     assert lien in (ROOT / "README.md").read_text(encoding="utf-8")
     for page in ("wiki/Configuration.md", "wiki/Confidentialite.md"):

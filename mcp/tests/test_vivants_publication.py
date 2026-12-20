@@ -30,7 +30,8 @@ MATCHID_VIDE = {"response": {"total": 0, "persons": []}}
 INTERDITS = ["Lucas", "Chloé", "Chloe", "ROUSSEL", "14 JUL 1990", "1990-07-14", "14 juillet 1990", "Tulle",
              "rue des Acacias", "courriel.example", "05 55 00 00 00", "portrait-lucas",
              "Acte de naissance de Lucas"]
-ANNEE_NAISSANCE = re.compile(r"(?<![0-9a-f-])1990(?![0-9a-f-])")  # hors identifiants et horodatages
+# Année de naissance, « 1990-07-14 » compris ; hors horodatages et groupes d'un UUID (toujours précédés d'un tiret).
+ANNEE_NAISSANCE = re.compile(r"(?<![0-9a-f-])1990(?![0-9a-f])")
 MARQUEURS_EXCLU = ["_EXCLU", "Genealogiste-Exclu", "Sosa-Exclu", "exclu"]
 
 
@@ -211,11 +212,27 @@ def _vault(a) -> dict[str, str]:
     return {str(p.relative_to(racine)): p.read_text(encoding="utf-8") for p in racine.rglob("*.md")}
 
 
+TITRE_S9 = "Acte de naissance de Lucas MARTIN, Tulle"
+FICHE_S9 = f"sources/S9 - {TITRE_S9}.md"
+# Seules mentions d'un vivant admises dans le coffre en mode masquer : la limite connue des fiches de sources.
+MENTIONS_CONNUES = {(FICHE_S9, "<nom du fichier>"), (FICHE_S9, f'titre: "{TITRE_S9}"'),
+                    (FICHE_S9, f"# S9 — {TITRE_S9}"), (FICHE_S9, f"- **Titre** : {TITRE_S9}"),
+                    ("index.md", f"- [[S9 - {TITRE_S9}]]")}
+
+
+def _mentions(notes: dict[str, str]) -> set[tuple[str, str]]:
+    """Toute mention d'un vivant dans le coffre entier : (fichier, ligne), le nom du fichier compris."""
+    def nomme(ligne: str) -> bool:
+        return any(s.lower() in ligne.lower() for s in INTERDITS) or bool(ANNEE_NAISSANCE.search(ligne))
+    out = {(nom, "<nom du fichier>") for nom in notes if nomme(nom)}
+    return out | {(nom, ligne) for nom, texte in notes.items() for ligne in texte.splitlines() if nomme(ligne)}
+
+
 def test_notes_masquer_respecte(app_tout_ouvert):
     """GENEALOGISTE_NOTES_VIVANTS=masquer (défaut) : fiches des vivants masquées, réglages ouverts et recherche
-    partie ; ni ces fiches, ni celles des proches, des familles et des patronymes, ni l'index des personnes ne
-    portent nom, naissance, coordonnée ou trace de la recherche. Hors de ce contrat (docs/notes.md), inchangé : la
-    fiche d'une source garde son titre, même s'il nomme un vivant (coffre : espace privé, jamais publié)."""
+    partie ; ni ces fiches, ni celles des proches, des familles et des patronymes ne portent nom, naissance,
+    coordonnée ou trace de la recherche. Le coffre ENTIER est relevé : les seules mentions d'un vivant sont
+    celles, connues, de la fiche d'une source à son nom (test suivant) ; toute autre mention est une fuite."""
     a = app_tout_ouvert
     assert a.config.notes_vivants == "masquer"
     r = server.notes_generer()
@@ -229,10 +246,33 @@ def test_notes_masquer_respecte(app_tout_ouvert):
     for nom, texte in notes.items():
         if nom.startswith(("personnes/", "familles/", "patronymes/")):
             _sans_vivant(nom + "\n" + texte, nom)
-    _sans_vivant("\n".join(x for x in notes["index.md"].splitlines() if not x.startswith("- [[S")), "index.md")
+    assert _mentions(notes) == MENTIONS_CONNUES
     lue = server.notes_lire(VIVANT)
     _sans_vivant(json.dumps(lue, ensure_ascii=False), "notes_lire")
     assert "erreur" in server.notes_ajouter(VIVANT, "piste", "piste")
+
+
+def test_notes_masquer_limite_connue_fiche_de_source_au_nom_d_un_vivant(app_tout_ouvert):
+    """Fige une LIMITE CONNUE du mode masquer, pas une garantie voulue : la fiche d'une source citée pour un seul
+    vivant est générée avec son titre et listée dans index.md ; si le titre nomme le vivant, son nom et son lieu
+    de naissance sont dans le nom du fichier, le titre, l'en-tête et l'index. Comportement antérieur aux réglages
+    de recherche (identique réglages fermés), laissé tel quel dans ce lot : le corriger renommerait des fichiers
+    dans les coffres existants. Point ouvert, docs/securite.md, « Limites connues de la garde (réglage fermé) »,
+    point 3. Le coffre n'est pas publié ; un export public retire cette source (test_export_public_sans_vivant)."""
+    server.notes_generer()
+    notes = _vault(app_tout_ouvert)
+    assert FICHE_S9 in notes and f"- [[S9 - {TITRE_S9}]]" in notes["index.md"].splitlines()
+    assert {m for m in _mentions(notes) if m[0] == FICHE_S9} == {m for m in MENTIONS_CONNUES if m[0] == FICHE_S9}
+    _sans_vivant(notes[f"personnes/{VIVANT} - personne vivante.md"], "fiche de la personne")  # elle reste masquée
+
+
+def test_notes_masquer_limite_connue_identique_reglages_fermes(app_factory, tmp_path):
+    """La limite ne vient pas des réglages : mêmes mentions, recherche et contact fermés."""
+    a = app_factory(famille=True, notes_dir=tmp_path / "vault")
+    a.store.write(_pieger(a.store.load()))
+    a.store.commit("arbre piégé (fictif)")
+    server.notes_generer()
+    assert _mentions(_vault(a)) == MENTIONS_CONNUES
 
 
 def test_notes_complet_reste_un_choix_distinct(app_factory, tmp_path):

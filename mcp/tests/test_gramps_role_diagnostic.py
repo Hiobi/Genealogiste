@@ -63,7 +63,10 @@ def test_diagnostic_vivants_non_prives_comptes_invites_et_recherche_ouverte(tmp_
     v = _diagnostic_vivants(tmp_path, **reglages)
     reglage = reglages["vivants_recherche"]
     assert v["etat"] == "attention" and "1 compte(s) Invité" in v["detail"]
-    assert f"Recherche de personnes vivantes ouverte (GENEALOGISTE_VIVANTS_RECHERCHE={reglage})" in v["detail"]
+    effet = ", sans effet sans surveillance" if reglages.get("ecriture") == "interdite" else ""
+    assert (f"Recherche de personnes vivantes ouverte (GENEALOGISTE_VIVANTS_RECHERCHE={reglage}{effet})"
+            in v["detail"])
+    assert ("sans effet" in v["detail"]) == bool(effet)
     assert "gramps_proteger_vivants" in v["remede"]
     assert v["valeurs"]["recherche_vivants"] == reglage and v["valeurs"]["comptes_invites"] == 1
     assert v["valeurs"]["vivants_non_prives"] >= 1

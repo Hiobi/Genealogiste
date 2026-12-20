@@ -22,7 +22,8 @@ ce qu'elles prouvent.
 ## Méthode (les deux modes)
 1. Reformuler la question et les données de départ (avec leur source). Si `personne=<id>` est connu,
    lire `arbre_personne` et `arbre_vivant` : **aucune recherche externe sur une personne vivante**, sauf
-   `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert par l'utilisateur (la `mise_en_garde` de la réponse lui est alors
+   `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert par l'utilisateur (fermé par défaut ; état :
+   `diagnostic(reseau=false)`, contrôle `vivants_reglages` ; la `mise_en_garde` de la réponse lui est alors
    relayée telle quelle) ; jamais dans une publication ; jamais une personne exclue (`marquer_exclu` : le refus
    de la garde n'est pas contourné). Mode autonome : règle plus stricte, voir « Mode autonome ».
 2. Construire les variantes : `normaliser_nom` (latin, variantes, « dit »), fourchette de dates ±2 ans

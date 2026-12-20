@@ -18,7 +18,7 @@ PLAFOND_REQUETES = 30  # requêtes /api/living/ au plus par diagnostic
 PAUSE = 0.1  # secondes entre deux requêtes
 FENETRE = (85, 125)  # zone d'incertitude : naissance au plus tard il y a 85 à 125 ans, sans décès
 REGLE_PLUGIN = 100  # privacy.LIVING_YEARS
-RECHERCHE_OUVERTE = (" Recherche de personnes vivantes ouverte (GENEALOGISTE_VIVANTS_RECHERCHE={reglage}) : les "
+RECHERCHE_OUVERTE = (" Recherche de personnes vivantes ouverte (GENEALOGISTE_VIVANTS_RECHERCHE={reglage}{effet}) : les "
                      "vivants retrouvés puis ajoutés à l'arbre sont écrits en clair sur cette instance et lisibles "
                      "de la même façon tant qu'ils ne sont pas privés.")
 REMEDE_PROTEGER = ("gramps_proteger_vivants prépare le marquage privé des vivants et de leurs données propres "
@@ -94,11 +94,14 @@ def _exposition(a, etat: dict, inscription: bool | None) -> dict:
     invites = comptes_invites(a)
     valeurs = {"vivants": etat["vivants"], "vivants_non_prives": n, "comptes_invites": invites,
                "inscription_libre": inscription}
-    # Réglage ouvert (même sans effet en écriture interdite) : dit avec le constat d'exposition, jamais seul.
+    # Réglage ouvert : dit avec le constat d'exposition, jamais seul. `oui` en écriture interdite est sans effet
+    # (vivants_reglages.recherche_ouverte) : dit aussi, le réglage restant ouvert pour une session surveillée.
     reglage = getattr(a.config, "vivants_recherche", "non")
     ouverte = ""
     if reglage != "non":
-        ouverte = RECHERCHE_OUVERTE.format(reglage=reglage)
+        sans_effet = reglage == "oui" and getattr(a.config, "ecriture", "") == "interdite"
+        ouverte = RECHERCHE_OUVERTE.format(reglage=reglage,
+                                           effet=", sans effet sans surveillance" if sans_effet else "")
         valeurs["recherche_vivants"] = reglage
     if n == 0:
         return _ctl("gramps_vivants", "ok", f"{etat['vivants']} personne(s) présumée(s) vivante(s), toutes privées",

@@ -284,7 +284,9 @@ de l'arbre de travail.
 
 `tests/test_publication.py` exporte un arbre piégé dans les quatre formats et vérifie qu'aucune chaîne
 identifiante ne subsiste. `tests/test_vivants_publication.py` refait la preuve, recherche et contact de vivants
-ouverts, sur tous les formats de `arbre_exporter`, les billets et les notes (voir plus bas).
+ouverts, sur tous les formats de `arbre_exporter` et sur les billets. Pour les notes, la preuve porte sur les
+fiches de personnes, de familles et de patronymes ; la fiche d'une source citée pour un seul vivant garde son
+titre (limite connue, point 3 plus bas), et le test relève tout le coffre pour qu'aucune autre mention n'y entre.
 
 Texte enrichi des notes (#279) : les exports partent du modèle, qui ne porte que le texte des notes ; ils ne
 contiennent donc ni mise en forme ni lien interne `gramps://` (aucun handle de personne, masquée ou non,
@@ -346,10 +348,11 @@ l'assistant, et lus au démarrage du serveur.
   après une recherche réellement partie sur le vivant : export public de chaque format (`gedcom7`, `gedcom551`,
   `geneweb`, `gramps`, `gpkg`, `mermaid_asc`, `mermaid_desc`, `svg_asc`, `svg_desc`, `fiche`) sans nom, prénom,
   naissance, coordonnée ni pièce d'un vivant, et sans marqueur d'exclusion ; billet public nommant un vivant
-  refusé dans les mêmes termes ; fiches de notes masquées avec `GENEALOGISTE_NOTES_VIVANTS=masquer`.
+  refusé dans les mêmes termes ; fiches de personnes, de familles et de patronymes sans mention d'un vivant
+  avec `GENEALOGISTE_NOTES_VIVANTS=masquer` (limite connue pour les fiches de sources : point 3 ci-dessous).
 - **Coffre de notes** : espace privé, jamais publié. Une note de courrier au sujet d'un vivant le nomme en
   clair dans `<notes>/courriers/`, même avec `GENEALOGISTE_NOTES_VIVANTS=masquer` ; ce réglage masque la fiche
-  de la personne, pas la fiche d'une source dont le titre la nomme (comportement antérieur à ces réglages).
+  de la personne, pas la fiche d'une source dont le titre la nomme (limite connue, point 3 ci-dessous).
 
 **Exclusion d'une personne** : marqueur « ne pas chercher, ne pas contacter », prioritaire sur les deux
 réglages. Il sert à respecter une opposition ou à protéger un proche.
@@ -371,15 +374,24 @@ réglages. Il sert à respecter une opposition ou à protéger un proche.
   courte au résumé ; de même l'annulation (`arbre_annuler_modification`) de la modification qui l'avait posé.
   Rien n'est bloqué : l'utilisateur décide en voyant l'alerte.
 
-**Limites connues de la garde (réglage fermé)** : deux comportements antérieurs à ces réglages, conservés à
-l'identique (le réglage fermé ne devait rien changer) et figés par `tests/test_vivants.py`. Points ouverts, à
-trancher par le mainteneur ; réglage ouvert, ces deux cas sont signalés (`mise_en_garde`), et une personne
-exclue y est refusée dans les deux réglages.
+### Limites connues de la garde (réglage fermé)
+
+Trois comportements antérieurs aux réglages de recherche de vivants, conservés à l'identique (le réglage fermé
+ne devait rien changer) et figés par des tests nommés comme tels. Points ouverts, à trancher par le mainteneur.
 
 1. Un tiers vivant nommé à côté d'une cible décédée désignée par `personne=` n'est pas refusé : dès que le nom
    de la cible figure dans la requête, le reste du texte n'est plus contrôlé.
 2. Avec `ne_vers`, un vivant nommé dans un texte libre dont la naissance est incompatible avec `ne_vers` n'est
    pas refusé : la date demandée dispense de lui comme d'un homonyme ancien.
+3. Notes, `GENEALOGISTE_NOTES_VIVANTS=masquer` : la fiche d'une source citée pour un seul vivant est générée
+   avec son titre et listée dans `index.md`. Si ce titre nomme le vivant (« Acte de naissance de … »), son nom
+   figure dans le nom du fichier, le titre et l'en-tête de la fiche, et dans la ligne d'`index.md`. Le coffre
+   n'est pas publié, mais `masquer` ne tient pas là ce que son nom laisse attendre. Indépendant des réglages
+   de recherche.
+
+Points 1 et 2 (`tests/test_vivants.py`) : réglage ouvert, ces deux cas sont signalés (`mise_en_garde`), et une
+personne exclue y est refusée dans les deux réglages. Point 3 (`tests/test_vivants_publication.py`) : le test
+relève tout le coffre et n'admet que ces mentions.
 
 ### Fiche du chercheur de Gramps (#282)
 

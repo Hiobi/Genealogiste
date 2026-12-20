@@ -438,7 +438,7 @@ def external_guard(tree: Tree, personne: str = "", nom: str = "", prenom: str = 
     d'elle-même) ou nommé dans ``texte`` avec une naissance incompatible avec ``ne_vers`` (``_designe``).
 
     ``recherche=False``, vivants : comportement d'origine conservé à l'identique, avec ses deux limites connues
-    (docs/securite.md, « Limites connues de la garde (réglage fermé) ») : le nom de la cible décédée dispense aussi
+    (docs/securite.md, « Limites connues de la garde (réglage fermé) », points 1 et 2) : le nom de la cible décédée dispense aussi
     d'un tiers vivant nommé à côté d'elle, et ``ne_vers`` dispense aussi d'un vivant nommé dans ``texte``.
 
     Fonction pure : ni configuration ni état d'appel ici, l'appelant fournit ``recherche`` et
