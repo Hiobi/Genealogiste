@@ -41,6 +41,10 @@ class ServeurMCP(MCPServer):
         # Garde-fou d'appel (#159) : garde(nom, fn, args, kwargs) -> réponse de refus ou None, appelé avant la
         # fonction de l'outil, y compris quand elle est appelée directement (hors protocole MCP).
         self.garde = None
+        # Cadre d'appel : ouvrir() -> jeton avant chaque appel d'outil (direct ou par le protocole, dans le fil
+        # d'exécution de l'outil), completer(résultat) -> résultat rendu, clore(jeton) dans tous les cas (exception
+        # comprise). Sert l'état propre à un appel (variables de contexte) et ce qui en découle dans la réponse.
+        self.cadre = None
         # Budget d'enquête (#211) : outils (noms) dont l'enveloppe accepte le paramètre facultatif « enquete »
         # (ajouté à la signature exposée s'il manque) ; l'enveloppe délègue chacun de leurs appels à
         # mesure(nom, fn, args, kwargs, enquete) — enquete vide s'il n'est pas fourni — qui l'exécute sous la
@@ -63,21 +67,41 @@ class ServeurMCP(MCPServer):
             if enquete and inspect.iscoroutinefunction(fn):
                 raise TypeError(f"{nom} : paramètre enquete ajouté par l'enveloppe, outil asynchrone non pris en charge")
             if inspect.iscoroutinefunction(fn):
-                @functools.wraps(fn)
-                async def garde_async(*a, **kw):
+                async def appeler_async(*a, **kw):
                     if self.garde is not None and (refus := self.garde(nom, fn, a, kw)) is not None:
                         return refus
                     return await fn(*a, **kw)
+
+                @functools.wraps(fn)
+                async def garde_async(*a, **kw):
+                    cadre = self.cadre
+                    if cadre is None:
+                        return await appeler_async(*a, **kw)
+                    jeton = cadre.ouvrir()
+                    try:
+                        return cadre.completer(await appeler_async(*a, **kw))
+                    finally:
+                        cadre.clore(jeton)
                 enveloppe = garde_async
             else:
-                @functools.wraps(fn)
-                def garde_sync(*a, **kw):
+                def appeler_sync(*a, **kw):
                     eid = kw.pop("enquete", "") if enquete else ""
                     if self.garde is not None and (refus := self.garde(nom, fn, a, kw)) is not None:
                         return refus
                     if enquete and self.mesure is not None:
                         return self.mesure(nom, fn, a, kw, eid)
                     return fn(*a, **kw)
+
+                @functools.wraps(fn)
+                def garde_sync(*a, **kw):
+                    cadre = self.cadre
+                    if cadre is None:
+                        return appeler_sync(*a, **kw)
+                    jeton = cadre.ouvrir()
+                    try:
+                        return cadre.completer(appeler_sync(*a, **kw))
+                    finally:
+                        cadre.clore(jeton)
                 enveloppe = garde_sync
                 if enquete:
                     sig = inspect.signature(fn, eval_str=True)

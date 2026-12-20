@@ -274,8 +274,47 @@ def set_app(a: App | None) -> None:
 
 def _garde(personne: str = "", nom: str = "", prenom: str = "", ne_vers: str = "", texte: str = "") -> dict | None:
     """Politique de sortie réseau (privacy.external_guard) : appelée par TOUT outil qui envoie des noms ou un
-    identifiant de personne à un service externe (vérifié par test_outils)."""
-    return privacy.external_guard(app().tree(), personne, nom, prenom, ne_vers, texte)
+    identifiant de personne à un service externe (vérifié par test_outils). Recherche de personnes vivantes
+    ouverte (vivants_reglages.recherche_ouverte) : un vivant non exclu n'est plus refusé mais relevé pour la mise
+    en garde de la réponse et la trace au journal (AVERTISSEMENTS_VIVANTS)."""
+    a = app()
+    return privacy.external_guard(a.tree(), personne, nom, prenom, ne_vers, texte,
+                                  recherche=vivants_reglages.recherche_ouverte(a.config), avertir=_avertir_vivant)
+
+
+# Vivants désignés pendant l'appel d'outil en cours (variable de contexte, comme http_mod.HOTES_APPEL : elle suit
+# l'appel dans son fil d'exécution) ; définie dans privacy pour que Journal.add la lise sans importer le serveur.
+AVERTISSEMENTS_VIVANTS = privacy.AVERTISSEMENTS_VIVANTS
+
+
+def _avertir_vivant(avertissement: dict) -> None:
+    """Relève un vivant désigné par la requête en cours, une fois par identifiant. Hors d'un appel d'outil
+    (variable non posée) : rien n'est relevé."""
+    releves = AVERTISSEMENTS_VIVANTS.get()
+    if releves is not None and all(r["vivant"] != avertissement["vivant"] for r in releves):
+        releves.append(avertissement)
+
+
+class _MiseEnGardeVivants:
+    """Cadre d'appel des outils (ServeurMCP.cadre) : relevé des vivants remis à zéro avant chaque appel d'outil,
+    mise en garde ajoutée à la réponse quand une requête sur un vivant est partie, relevé rendu ensuite (aucun
+    état d'un appel au suivant). Un outil appelé depuis un autre partage le relevé de l'appel englobant."""
+
+    def ouvrir(self):
+        if AVERTISSEMENTS_VIVANTS.get() is not None:
+            return None
+        return AVERTISSEMENTS_VIVANTS.set([])
+
+    def completer(self, resultat):
+        releves = AVERTISSEMENTS_VIVANTS.get()
+        if releves and isinstance(resultat, dict) and "refus" not in resultat and "erreur" not in resultat:
+            resultat["mise_en_garde"] = {"texte": vivants_reglages.MISE_EN_GARDE_RECHERCHE,
+                                         "vivants": [r["vivant"] for r in releves]}
+        return resultat
+
+    def clore(self, jeton) -> None:
+        if jeton is not None:
+            AVERTISSEMENTS_VIVANTS.reset(jeton)
 
 
 def _groupes_noms():
@@ -486,6 +525,7 @@ def _garde_ecriture(nom: str, fn, args: tuple, kwargs: dict) -> dict | None:
 
 
 mcp.garde = _garde_ecriture
+mcp.cadre = _MiseEnGardeVivants()
 mcp.mesure = _mesure_enquete
 mcp.observateur = _Observateur()
 # Outils de lecture pure (catalogue) : servis sans attendre une écriture en cours (#151).
@@ -512,16 +552,29 @@ def matchid_appariement_csv(chemin_csv: str, colonnes: dict, sep: str = ",", for
                             candidats: int = 1) -> dict:
     """Appariement par lot matchID d'un CSV. colonnes = {firstName:'Prenom', lastName:'Nom', birthDate:'Naissance',
     birthCity:..., deathDate:...}. Peut exiger un jeton (GENEALOGISTE_MATCHID_TOKEN). Les lignes désignant une
-    personne présumée vivante de l'arbre ne sont pas envoyées (lignes_exclues)."""
-    t = app().tree()
+    personne présumée vivante de l'arbre ne sont pas envoyées (lignes_exclues) ; recherche de personnes vivantes
+    ouverte : elles partent et la réponse porte mise_en_garde. Les lignes désignant une personne exclue
+    (marquer_exclu) ne partent jamais (lignes_exclues)."""
+    a = app()
+    t = a.tree()
     index = privacy.living_index(t)
+    recherche = vivants_reglages.recherche_ouverte(a.config)
+    exclus: list[str] = []
 
     def exclure(c: dict) -> bool:
         nom = c.get("lastName", "") or c.get("legalName", "")
-        return privacy.external_guard(t, nom=nom, prenom=c.get("firstName", ""), ne_vers=c.get("birthDate", ""),
-                                      index=index) is not None
+        refus = privacy.external_guard(t, nom=nom, prenom=c.get("firstName", ""), ne_vers=c.get("birthDate", ""),
+                                       index=index, recherche=recherche, avertir=_avertir_vivant)
+        if refus and "exclu" in refus:
+            exclus.append(refus["exclu"])
+        return refus is not None
 
-    return matchid.bulk_submit(app().sctx, chemin_csv, colonnes, sep, format_date, candidats, exclure)
+    out = matchid.bulk_submit(a.sctx, chemin_csv, colonnes, sep, format_date, candidats, exclure)
+    if exclus and out.get("lignes_exclues"):
+        out["note"] = (f"{len(out['lignes_exclues'])} ligne(s) non envoyée(s) : personnes exclues de toute "
+                       "recherche (marquer_exclu) ou présumées vivantes de l'arbre. Numéros de ligne du fichier "
+                       "d'origine.")
+    return out
 
 
 @mcp.tool()

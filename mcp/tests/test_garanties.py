@@ -1,7 +1,8 @@
 """#54 : garanties transversales, vérifiées par propriété plutôt que cas par cas.
 
 - aucun outil réseau gardé n'envoie de requête pour un vivant, quel que soit le paramètre qui le désigne
-  (catalogue outils.GARDE_VIVANTS, paramètres découverts par introspection) ;
+  (catalogue outils.GARDE_VIVANTS, paramètres découverts par introspection) ; recherche de personnes vivantes
+  ouverte (GENEALOGISTE_VIVANTS_RECHERCHE), chacun rend la mise en garde pour un vivant et refuse un exclu ;
 - aucun export, dans aucun format, ni aucune note de recherche ne contient le nom d'un vivant ou d'une personne
   privée ;
 - les autres garanties ont leur test dédié : chemins (test_chemins), réseau interne (test_reseau), concurrence
@@ -49,6 +50,54 @@ def test_aucune_requete_pour_un_vivant(app_famille, nom, kwargs):
         route = mock.route().mock(return_value=httpx.Response(200, json={}))
         r = getattr(server, nom)(**kwargs)
     assert "refus" in r, (nom, kwargs, r)
+    assert not route.called
+
+
+# Recherche de personnes vivantes ouverte : réponses minimales par service, pour que l'outil aboutisse. Ces outils
+# rendent quand même une erreur (réponse factice non reconnue, paramètres factices insuffisants) : la garde y est
+# vérifiée par le relevé seul, la mise en garde n'accompagnant qu'une réponse sans refus ni erreur.
+SRU_VIDE = ('<srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/">'
+            "<srw:numberOfRecords>0</srw:numberOfRecords></srw:searchRetrieveResponse>")
+# courrier_proposer : sans coffre de notes ici ; son acceptation est vérifiée par
+# test_vivants.test_courrier_service_sujet_vivant.
+ERREUR_ADMISE = {"anom_recherche", "archives_registres", "contexte_bibliographie", "courrier_proposer"}
+
+
+def _reseau_factice(mock):
+    mock.route(host="gallica.bnf.fr").mock(return_value=httpx.Response(200, text=SRU_VIDE))
+    return mock.route().mock(return_value=httpx.Response(200, json={}))
+
+
+@pytest.mark.parametrize("nom,kwargs", list(_appels()))
+def test_reglage_ouvert_mise_en_garde_pour_un_vivant(app_recherche_ouverte, monkeypatch, nom, kwargs):
+    """Réglage ouvert : aucun outil gardé ne refuse un vivant non exclu, chacun le relève (une fois) et toute
+    réponse aboutie porte la mise en garde avec son identifiant."""
+    releves, avertir = [], server._avertir_vivant
+    monkeypatch.setattr(server, "_avertir_vivant", lambda av: (releves.append(av["vivant"]), avertir(av))[1])
+    with respx.mock(assert_all_called=False) as mock:
+        _reseau_factice(mock)
+        r = getattr(server, nom)(**kwargs)
+    assert "refus" not in r, (nom, kwargs, r)
+    assert set(releves) == {"I9"}, (nom, kwargs, releves)
+    if nom in ERREUR_ADMISE:
+        assert "erreur" in r or r["mise_en_garde"]["vivants"] == ["I9"], (nom, kwargs, r)
+    else:
+        assert "erreur" not in r and r["mise_en_garde"]["vivants"] == ["I9"], (nom, kwargs, r)
+    assert server.AVERTISSEMENTS_VIVANTS.get() is None  # rien ne reste pour l'appel suivant
+
+
+@pytest.mark.parametrize("nom,kwargs", list(_appels()))
+def test_reglage_ouvert_aucune_requete_pour_un_exclu(app_recherche_ouverte, nom, kwargs):
+    """Réglage ouvert : la personne exclue (marquer_exclu) reste refusée par tout outil gardé, quel que soit le
+    paramètre qui la désigne ; rien ne part."""
+    p = server.arbre_proposer([{"op": "marquer_exclu", "personne": "I9", "exclu": True, "motif": "demande (fictif)"}],
+                              "Exclusion", "Test (fictif).")
+    server.arbre_appliquer(p["jeton"])
+    with respx.mock(assert_all_called=False) as mock:
+        route = mock.route().mock(return_value=httpx.Response(200, json={}))
+        r = getattr(server, nom)(**kwargs)
+    assert r.get("exclu") == "I9" and "marquer_exclu" in r["refus"], (nom, kwargs, r)
+    assert "mise_en_garde" not in r
     assert not route.called
 
 

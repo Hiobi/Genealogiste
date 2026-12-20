@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .fichiers import ajouter_jsonl, lire_jsonl, verrou
+from .privacy import AVERTISSEMENTS_VIVANTS
 
 VERROU = ".journal.lock"
 
@@ -32,7 +33,9 @@ class Journal:
         personne: str | None = None,
         note: str = "",
     ) -> str:
-        """statut : positif | negatif | erreur | manuel | bloque_antirobot."""
+        """statut : positif | negatif | erreur | manuel | bloque_antirobot. Recherche de personnes vivantes
+        ouverte : l'entrée d'un appel d'outil qui désigne des vivants porte ``vivants`` (leurs identifiants,
+        relevés par la garde réseau) ; ``parametres`` reste tel quel."""
         entry = {
             "id": uuid.uuid4().hex[:12],
             "date": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -47,6 +50,8 @@ class Journal:
             "personne": personne,
             "note": note,
         }
+        if vivants := AVERTISSEMENTS_VIVANTS.get():
+            entry["vivants"] = [v["vivant"] for v in vivants]
         with self._lock, verrou(self.path.parent, VERROU):  # plusieurs serveurs sur les mêmes données
             ajouter_jsonl(self.path, entry)
         return entry["id"]

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import copy
 import re
+from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import fields, is_dataclass
 from datetime import date
 
@@ -339,18 +341,40 @@ def _tokens(*textes: str) -> set[str]:
     return {t for s in textes for t in basic(s or "").replace("'", " ").replace("-", " ").split() if len(t) > 1}
 
 
+def _fiche(pid: str, p: Person, naissance: list[int] | None) -> dict | None:
+    """Personne réduite à ce qui sert au rapprochement (None sans nom ou sans prénom : rien à rapprocher)."""
+    noms = [_tokens(n.nom) for n in p.noms if _tokens(n.nom)]
+    prenoms = _tokens(*(n.prenoms for n in p.noms))
+    if not (noms and prenoms):
+        return None
+    return {"id": pid, "noms": noms, "prenoms": prenoms, "naissance": naissance}
+
+
 def living_index(tree: Tree, today: date | None = None) -> list[dict]:
     """Vivants de l'arbre réduits à ce qui sert au rapprochement : noms, prénoms, intervalle de naissance."""
     out = []
     for pid, p in tree.personnes.items():
         st = is_living(tree, p, today)
-        if not st["vivant"]:
-            continue
-        noms = [_tokens(n.nom) for n in p.noms if _tokens(n.nom)]
-        prenoms = _tokens(*(n.prenoms for n in p.noms))
-        if noms and prenoms:
-            out.append({"id": pid, "noms": noms, "prenoms": prenoms,
-                        "naissance": st.get("naissance_intervalle")})
+        if st["vivant"] and (fiche := _fiche(pid, p, st.get("naissance_intervalle"))):
+            out.append(fiche)
+    return out
+
+
+def excluded_index(tree: Tree, today: date | None = None) -> list[dict]:
+    """Personnes exclues (``marquer_exclu``), vivantes ou non, réduites comme ``living_index``. Un exclu présumé
+    vivant garde l'intervalle de naissance de ``is_living`` (aucun s'il est marqué vivant à la main : toute date
+    demandée le désigne) ; un exclu décédé, celui de ``birth_bounds``."""
+    out = []
+    for pid in sorted(excluded_ids(tree)):
+        p = tree.personnes[pid]
+        st = is_living(tree, p, today)
+        if st["vivant"]:
+            naissance = st.get("naissance_intervalle")
+        else:
+            y, _ = birth_bounds(tree, p)
+            naissance = list(y) if y else None
+        if fiche := _fiche(pid, p, naissance):
+            out.append(fiche)
     return out
 
 
@@ -369,35 +393,69 @@ def _names_match(person: dict, mots: set[str]) -> bool:
     return bool(person["prenoms"] & reste)
 
 
+# Vivants désignés pendant l'appel d'outil en cours, quand la recherche de personnes vivantes est ouverte
+# (GENEALOGISTE_VIVANTS_RECHERCHE) : [{"vivant": <id>}, …], sans doublon. Posée par l'enveloppe des outils du
+# serveur, lue par elle (mise_en_garde de la réponse) et par Journal.add (clé vivants) ; None hors d'un appel
+# d'outil : rien n'est relevé. ``external_guard`` n'y touche pas : il reçoit ``avertir``.
+AVERTISSEMENTS_VIVANTS: ContextVar[list[dict] | None] = ContextVar("genealogiste_avertissements_vivants",
+                                                                  default=None)
+
+
+def _refus_exclu(pid: str) -> dict:
+    return {"refus": f"{pid} est exclu(e) de toute recherche (marquer_exclu) : aucune donnée n'est envoyée.",
+            "exclu": pid}
+
+
 def external_guard(tree: Tree, personne: str = "", nom: str = "", prenom: str = "", ne_vers: str = "",
-                   texte: str = "", today: date | None = None, index: list[dict] | None = None) -> dict | None:
+                   texte: str = "", today: date | None = None, index: list[dict] | None = None,
+                   recherche: bool = False, avertir: Callable[[dict], None] | None = None) -> dict | None:
     """Politique unique des sorties réseau (RGPD) : refus (dict) ou None si la requête peut partir.
 
     - identifiant fourni : il doit exister dans l'arbre et désigner une personne non présumée vivante ;
     - noms ou texte libre : refus s'ils désignent un vivant de l'arbre (nom et prénom présents), sauf naissance
-      demandée incompatible avec la sienne, ou requête portant sur la personne décédée désignée par l'identifiant.
+      demandée incompatible avec la sienne, ou requête portant sur la personne décédée désignée par l'identifiant ;
+    - personne exclue (``marquer_exclu``), vivante ou non, désignée par l'identifiant, les noms ou le texte :
+      refus dans tous les cas, quel que soit ``recherche`` ; l'identifiant d'une autre personne n'en dispense pas.
+
+    ``recherche=True`` (recherche de personnes vivantes ouverte, ``vivants_reglages.recherche_ouverte``) : un vivant
+    non exclu n'est plus refusé ; chaque vivant désigné est signalé par ``avertir({"vivant": <id>})``. Fonction
+    pure : ni configuration ni état d'appel ici, l'appelant fournit ``recherche`` et ``avertir``.
     """
+    def signaler(pid: str) -> None:
+        if avertir is not None:
+            avertir({"vivant": pid})
+
     cible = None
     if personne:
         if personne not in tree.personnes:
             return {"refus": f"Identifiant inconnu dans l'arbre : {personne}. Aucune donnée n'est envoyée à un "
                              "service externe ; vérifier l'identifiant (arbre_recherche)."}
-        st = is_living(tree, tree.personnes[personne], today)
-        if st["vivant"]:
-            return {"refus": f"{personne} est présumé(e) vivant(e) ({st['raison']}) : aucune donnée n'est envoyée "
-                             "à un service externe (RGPD). Marquer _VIVANT N si la personne est décédée."}
         p = tree.personnes[personne]
+        if p.exclu:
+            return _refus_exclu(personne)
+        st = is_living(tree, p, today)
+        if st["vivant"]:
+            if not recherche:
+                return {"refus": f"{personne} est présumé(e) vivant(e) ({st['raison']}) : aucune donnée n'est "
+                                 "envoyée à un service externe (RGPD). Marquer _VIVANT N si la personne est "
+                                 "décédée."}
+            signaler(personne)
         cible = {"noms": [_tokens(n.nom) for n in p.noms if _tokens(n.nom)],
                  "prenoms": _tokens(*(n.prenoms for n in p.noms))}
     mots = _tokens(nom, prenom, texte)
     if not mots:
         return None
+    for x in excluded_index(tree, today):  # avant la dispense de la cible : un exclu n'est jamais dispensé
+        if _names_match(x, mots) and _compatible(x["naissance"], ne_vers):
+            return _refus_exclu(x["id"])
     if cible and cible["noms"] and _names_match(cible, mots):
         return None
     for v in living_index(tree, today) if index is None else index:
         if _names_match(v, mots) and _compatible(v["naissance"], ne_vers):
-            return {"refus": f"La recherche désigne une personne présumée vivante de l'arbre ({v['id']}) : aucune "
-                             "donnée n'est envoyée à un service externe (RGPD). Pour un homonyme décédé, préciser "
-                             "ne_vers ou l'identifiant de la personne recherchée (personne).",
-                    "vivant": v["id"]}
+            if not recherche:
+                return {"refus": f"La recherche désigne une personne présumée vivante de l'arbre ({v['id']}) : "
+                                 "aucune donnée n'est envoyée à un service externe (RGPD). Pour un homonyme "
+                                 "décédé, préciser ne_vers ou l'identifiant de la personne recherchée (personne).",
+                        "vivant": v["id"]}
+            signaler(v["id"])
     return None

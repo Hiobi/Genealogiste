@@ -7,7 +7,7 @@ import httpx
 import pytest
 import respx
 
-from genealogiste_mcp import server
+from genealogiste_mcp import privacy, server, vivants_reglages
 from genealogiste_mcp.models import Assertion, ChildLink, Event, Family, Name, Person, Tree
 from genealogiste_mcp.privacy import external_guard, is_living
 
@@ -173,10 +173,223 @@ def test_csv_colonne_absente(app_famille, reseau, tmp_path):
 # ---------------------------------------------------------------- marqueur d'exclusion
 
 def test_excluded_ids(app_famille):
-    from genealogiste_mcp import privacy
     assert privacy.excluded_ids(app_famille.tree()) == set()
     p = server.arbre_proposer([{"op": "marquer_exclu", "personne": "I4", "exclu": True, "motif": "demande (fictif)"},
                                {"op": "marquer_exclu", "personne": "I9", "exclu": True, "motif": "demande (fictif)"}],
                               "Exclusion", "Test (fictif).")
     server.arbre_appliquer(p["jeton"])
     assert privacy.excluded_ids(app_famille.tree()) == {"I4", "I9"}  # défunt ou vivant : le marqueur seul compte
+
+
+# ---------------------------------------------------------------- garde levée par réglage (recherche de vivants)
+
+VIVANT_ID = "I9"  # Lucas MARTIN, né en 1990
+REFUS_VIVANT_PAR_ID = ("I9 est présumé(e) vivant(e) (naissance au plus tard 1990 (BIRT 1990) ; seuil 100 ans) : aucune "
+                       "donnée n'est envoyée à un service externe (RGPD). Marquer _VIVANT N si la personne est "
+                       "décédée.")
+REFUS_VIVANT_PAR_NOM = ("La recherche désigne une personne présumée vivante de l'arbre (I9) : aucune donnée n'est "
+                        "envoyée à un service externe (RGPD). Pour un homonyme décédé, préciser ne_vers ou "
+                        "l'identifiant de la personne recherchée (personne).")
+MATCHID_VIDE = {"response": {"total": 0, "persons": []}}
+SRU_VIDE = ('<srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/">'
+            "<srw:numberOfRecords>0</srw:numberOfRecords></srw:searchRetrieveResponse>")
+
+
+def _refus_exclu(pid: str) -> dict:
+    return {"refus": f"{pid} est exclu(e) de toute recherche (marquer_exclu) : aucune donnée n'est envoyée.",
+            "exclu": pid}
+
+
+def _exclure(*ids: str) -> None:
+    p = server.arbre_proposer([{"op": "marquer_exclu", "personne": i, "exclu": True, "motif": "demande (fictif)"}
+                               for i in ids], "Exclusion", "Test (fictif).")
+    server.arbre_appliquer(p["jeton"])
+
+
+def test_ferme_refus_inchange(app_famille, reseau):
+    """Réglage fermé (défaut) : refus identiques à l'octet près, aucune mise en garde, aucun appel."""
+    assert server.matchid_recherche(personne=VIVANT_ID, nom="Martin") == {"refus": REFUS_VIVANT_PAR_ID}
+    assert server.matchid_recherche(nom="Martin", prenom="Lucas") == {"refus": REFUS_VIVANT_PAR_NOM,
+                                                                      "vivant": VIVANT_ID}
+    assert not reseau.called
+    assert server.journal_lister() == []
+
+
+def test_ouvert_vivant_par_id_part(app_recherche_ouverte, reseau):
+    reseau.mock(return_value=httpx.Response(200, json=MATCHID_VIDE))
+    r = server.matchid_recherche(personne=VIVANT_ID, nom="MARTIN", prenom="Lucas", ne_vers="1990")
+    assert "refus" not in r
+    assert r["mise_en_garde"] == {"texte": vivants_reglages.MISE_EN_GARDE_RECHERCHE, "vivants": [VIVANT_ID]}
+    envoye = reseau.calls[0].request.url.params
+    assert envoye["birthDate"] == "1990"  # date de naissance envoyée, rien de retiré
+    assert (envoye["lastName"], envoye["firstName"]) == ("MARTIN", "Lucas")
+
+
+def test_ouvert_vivant_par_nom_seul_part(app_recherche_ouverte, reseau):
+    reseau.mock(return_value=httpx.Response(200, json=MATCHID_VIDE))
+    r = server.matchid_recherche(nom="Martin", prenom="Lucas")  # sans personne=
+    assert "refus" not in r and reseau.called
+    assert r["mise_en_garde"]["vivants"] == [VIVANT_ID]
+
+
+def test_ouvert_id_inconnu_refuse(app_recherche_ouverte, reseau):
+    r = server.matchid_recherche(nom="Zzyzx", personne="I404")
+    assert r["refus"].startswith("Identifiant inconnu dans l'arbre : I404.")
+    assert "mise_en_garde" not in r and not reseau.called
+
+
+@pytest.mark.parametrize("exclu", ["I9", "I2"])  # exclu vivant, exclu décédé
+def test_ouvert_exclu_par_id_refuse(app_recherche_ouverte, reseau, exclu):
+    _exclure(exclu)
+    r = server.matchid_recherche(personne=exclu, nom="Zzyzx")
+    assert r == _refus_exclu(exclu)
+    assert not reseau.called
+
+
+def test_ouvert_exclu_par_nom_dans_texte_refuse(app_recherche_ouverte, reseau):
+    _exclure("I2")
+    r = server.wikidata_sparql(requete='SELECT ?p WHERE { ?p rdfs:label "Marie DUPONT"@fr }')
+    assert r == _refus_exclu("I2")
+    assert not reseau.called
+
+
+def test_ferme_exclu_decede_refuse(app_famille, reseau):
+    """Réglage fermé : un exclu décédé est refusé aussi, par identifiant comme par nom."""
+    _exclure("I2")
+    assert server.matchid_recherche(personne="I2", nom="Dupont", prenom="Marie") == _refus_exclu("I2")
+    assert server.matchid_recherche(nom="Dupont", prenom="Marie") == _refus_exclu("I2")
+    assert not reseau.called
+
+
+def test_double_garde_une_seule_mise_en_garde(app_recherche_ouverte, reseau):
+    """gallica_recherche garde le texte puis le lieu : le même vivant relevé deux fois n'apparaît qu'une fois."""
+    reseau.mock(return_value=httpx.Response(200, text=SRU_VIDE))
+    r = server.gallica_recherche(texte="Lucas Martin", lieu="Rochefort, chez Lucas Martin")
+    assert "refus" not in r and "erreur" not in r and reseau.called
+    assert r["mise_en_garde"]["vivants"] == [VIVANT_ID]
+
+
+def test_pas_d_etat_residuel(app_recherche_ouverte, reseau):
+    reseau.mock(return_value=httpx.Response(200, json=MATCHID_VIDE))
+    assert "mise_en_garde" in server.matchid_recherche(personne=VIVANT_ID, nom="Martin", prenom="Lucas")
+    assert privacy.AVERTISSEMENTS_VIVANTS.get() is None  # relevé rendu en fin d'appel
+    r = server.matchid_recherche(personne="I1", nom="Martin", prenom="Jean")  # décédé
+    assert "refus" not in r and "mise_en_garde" not in r
+    avec, sans = server.journal_lister(source="matchid")
+    assert avec["vivants"] == [VIVANT_ID] and "vivants" not in sans
+
+
+def test_journal_marque_vivants(app_recherche_ouverte, reseau):
+    reseau.mock(return_value=httpx.Response(200, json=MATCHID_VIDE))
+    server.matchid_recherche(personne=VIVANT_ID, nom="MARTIN", prenom="Lucas", ne_vers="1990")
+    (e,) = server.journal_lister()
+    assert e["vivants"] == [VIVANT_ID] and e["personne"] == VIVANT_ID
+    assert e["parametres"] == {"lastName": "MARTIN", "firstName": "Lucas", "birthDate": "1990", "size": 20,
+                               "page": 1, "fuzzy": "true"}  # paramètres complets, tels qu'envoyés
+
+
+def test_csv_matchid_ouvert(app_recherche_ouverte, reseau, tmp_path):
+    _exclure("I3")  # Pierre MARTIN, décédé
+    f = tmp_path / "lot.csv"
+    f.write_text("Nom;Prenom;Naissance\nMARTIN;Lucas;1990\nMARTIN;Pierre;1846\nDUPONT;Marie;1824\n", encoding="utf-8")
+    reseau.mock(return_value=httpx.Response(200, json={"id": "j1", "msg": "started"}))
+    r = server.matchid_appariement_csv(str(f), COLONNES, sep=";")
+    assert r["job"] == "j1" and r["lignes_exclues"] == [3]
+    assert "marquer_exclu" in r["note"]
+    assert r["mise_en_garde"]["vivants"] == [VIVANT_ID]
+    corps = reseau.calls[0].request.content
+    assert b"Lucas" in corps and b"Marie" in corps and b"Pierre" not in corps
+    assert server.journal_lister(source="matchid")[-1]["vivants"] == [VIVANT_ID]
+
+
+def test_csv_matchid_ferme_exclu_retire(app_famille, reseau, tmp_path):
+    """Réglage fermé : la ligne d'un vivant reste retirée, celle d'un exclu décédé l'est aussi."""
+    _exclure("I3")
+    f = tmp_path / "lot.csv"
+    f.write_text("Nom;Prenom;Naissance\nMARTIN;Lucas;1990\nMARTIN;Pierre;1846\nDUPONT;Marie;1824\n", encoding="utf-8")
+    reseau.mock(return_value=httpx.Response(200, json={"id": "j1", "msg": "started"}))
+    r = server.matchid_appariement_csv(str(f), COLONNES, sep=";")
+    assert r["lignes_exclues"] == [2, 3] and "mise_en_garde" not in r
+    corps = reseau.calls[0].request.content
+    assert b"Marie" in corps and b"Lucas" not in corps and b"Pierre" not in corps
+
+
+@pytest.mark.parametrize("reglage", ["non", "oui"])
+def test_courrier_service_sujet_vivant(app_factory, tmp_path, reglage):
+    """Courrier à un service au sujet d'un vivant : refusé réglage fermé, accepté avec mise en garde sinon."""
+    a = app_factory(famille=True, vivants_recherche=reglage, notes_dir=tmp_path / "vault")
+    r = server.courrier_proposer(personne=VIVANT_ID, destinataire="Mairie <etat-civil@mairie.example>",
+                                 objet="Demande de copie d'acte",
+                                 corps="Madame, Monsieur, je sollicite l'acte de naissance de Lucas MARTIN.")
+    if reglage == "non":
+        assert r == {"refus": REFUS_VIVANT_PAR_ID}
+        assert not (a.config.notes_dir / "courriers").exists()
+    else:
+        assert "refus" not in r and "erreur" not in r and r["id"]
+        assert r["mise_en_garde"] == {"texte": vivants_reglages.MISE_EN_GARDE_RECHERCHE, "vivants": [VIVANT_ID]}
+
+
+def test_ouvert_sans_surveillance_reste_ferme(app_factory, reseau):
+    """`oui` avec écriture interdite n'ouvre rien (vivants_reglages.recherche_ouverte) : refus du réglage fermé."""
+    app_factory(famille=True, vivants_recherche="oui", ecriture="interdite")
+    assert server.matchid_recherche(personne=VIVANT_ID, nom="Martin") == {"refus": REFUS_VIVANT_PAR_ID}
+    assert not reseau.called
+
+
+def test_ouvert_par_le_protocole_mcp(app_recherche_ouverte, reseau):
+    """Appel par le protocole (fonction exécutée dans un fil de travail) : le relevé posé par l'enveloppe est
+    celui que voient la garde et le journal ; rien ne reste pour l'appel suivant."""
+    import asyncio
+    import json
+
+    reseau.mock(return_value=httpx.Response(200, json=MATCHID_VIDE))
+
+    async def scenario():
+        vivant = await server.mcp.call_tool("matchid_recherche", {"nom": "Martin", "prenom": "Lucas"})
+        defunt = await server.mcp.call_tool("matchid_recherche", {"nom": "Martin", "prenom": "Jean",
+                                                                 "personne": "I1"})
+        return [json.loads(r.content[0].text) for r in (vivant, defunt)]
+
+    vivant, defunt = asyncio.run(scenario())
+    assert vivant["mise_en_garde"]["vivants"] == [VIVANT_ID] and "mise_en_garde" not in defunt
+    avec, sans = server.journal_lister(source="matchid")
+    assert avec["vivants"] == [VIVANT_ID] and "vivants" not in sans
+
+
+def test_garde_hors_appel_d_outil_ne_releve_rien(app_recherche_ouverte):
+    """_garde appelée hors de l'enveloppe d'un outil (variable non posée) : pas de refus, pas d'erreur."""
+    assert server._garde(personne=VIVANT_ID) is None
+    assert server.AVERTISSEMENTS_VIVANTS is privacy.AVERTISSEMENTS_VIVANTS
+    assert privacy.AVERTISSEMENTS_VIVANTS.get() is None
+
+
+# ---------------------------------------------------------------- garde levée : politique (unité, fonction pure)
+
+def _ouvert(tree, **kw):
+    vus: list[dict] = []
+    return external_guard(tree, recherche=True, avertir=vus.append, **kw), vus
+
+
+def test_garde_ouverte_avertit_sans_refuser(tree):
+    assert _ouvert(tree, personne="I9") == (None, [{"vivant": "I9"}])
+    assert _ouvert(tree, texte="Lucas MARTIN, cultivateur") == (None, [{"vivant": "I9"}])
+    assert _ouvert(tree, personne="I1", nom="Martin", prenom="Lucas") == (None, [{"vivant": "I9"}])
+    assert _ouvert(tree, personne="I1", nom="Martin", prenom="Jean") == (None, [])  # défunt : rien à signaler
+    assert external_guard(tree, personne="I9", recherche=True) is None  # avertir facultatif
+
+
+def test_garde_exclu_jamais_dispense_par_la_cible(tree):
+    """I1 et I4 s'appellent Jean MARTIN : la requête sur I1 (décédé, non exclu) qui porte ce nom désigne aussi
+    l'exclu I4 ; refusée, réglage ouvert ou fermé, sauf naissance demandée incompatible avec celle de l'exclu."""
+    tree.personnes["I4"].exclu = True
+    for recherche in (False, True):
+        r = external_guard(tree, personne="I1", nom="Martin", prenom="Jean", recherche=recherche)
+        assert r == _refus_exclu("I4")
+        assert external_guard(tree, personne="I1", nom="Martin", prenom="Jean", ne_vers="1790",
+                              recherche=recherche) is None
+
+
+def test_garde_exclu_vivant_refuse_sans_avertir(tree):
+    tree.personnes["I9"].exclu = True
+    assert _ouvert(tree, personne="I9") == (_refus_exclu("I9"), [])
+    assert _ouvert(tree, nom="Martin", prenom="Lucas") == (_refus_exclu("I9"), [])
