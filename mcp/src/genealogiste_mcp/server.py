@@ -1824,7 +1824,10 @@ def _refus_contact_vivant(personne: str, texte: str, adresse: str, services: lis
     cet appel), n'est accepté que vers un contact vérifié d'une fiche du répertoire dont la catégorie est un service
     institutionnel (repertoire.CATEGORIES_INSTITUTIONNELLES : mairie, archives, paroisse) ; toute autre adresse est
     refusée, celle d'une fiche « autre » comprise (fiche possible d'un particulier : créée d'office après un envoi
-    au sujet d'un défunt, ou par repertoire_enregistrer). Catégorie lue dans la fiche à chaque appel. Appelé après
+    au sujet d'un défunt, ou par repertoire_enregistrer). Un contact ajouté d'office après un envoi
+    (Contact.appris_d_un_envoi : par courrier_envoyer ou repertoire_synchroniser, fiche créée d'après le nom
+    affiché ou adresse ajoutée à une fiche existante) ne compte pas non plus : son adresse n'a d'autre source que
+    l'envoi. Catégorie et source lues dans la fiche à chaque appel. Appelé après
     _garde par courrier_proposer et courrier_repondre (avant toute écriture), rejoué par
     courrier_envoyer sur le destinataire lu dans la note (avant toute connexion). Recherche fermée (ou `oui` sans
     effet) : rien ici, la garde a déjà refusé tout vivant ; contact ouvert : rien non plus."""
@@ -1837,20 +1840,32 @@ def _refus_contact_vivant(personne: str, texte: str, adresse: str, services: lis
     if not vivants:
         return None
     voulue = (adresse or "").strip().lower()
-    fiches = [s for s in services if voulue and voulue in s.adresses()]  # contacts vérifiés seulement
-    if any(s.champs.get("categorie") in repertoire.CATEGORIES_INSTITUTIONNELLES for s in fiches):
+    # contacts vérifiés qui portent cette adresse, avec leur fiche ; puis ceux d'un service institutionnel
+    portent = [(s, c) for s in services for c in s.contacts
+               if voulue and c.courriel.lower() == voulue and not c.a_verifier]
+    services_sur = [(s, c) for s, c in portent
+                    if s.champs.get("categorie") in repertoire.CATEGORIES_INSTITUTIONNELLES]
+    if any(not c.appris_d_un_envoi for _, c in services_sur):
         return None
     institutionnels = ", ".join(repertoire.CATEGORIES_INSTITUTIONNELLES)
-    if fiches:
-        motif = (f"son destinataire est un contact de la fiche « {fiches[0].nom} », de catégorie "
-                 f"« {fiches[0].champs.get('categorie') or 'inconnue'} », qui n'est pas un service institutionnel "
+    if services_sur:
+        motif = (f"l'adresse de son destinataire ne figure dans la fiche « {services_sur[0][0].nom} » que comme "
+                 f"« {repertoire.SOURCE_ENVOI} » : elle y a été ajoutée d'office après un envoi, d'après le nom "
+                 "affiché du destinataire, ce qui n'établit pas qu'elle est celle du service. L'utilisateur doit la "
+                 "contrôler sur le site officiel du service puis remplacer lui-même, dans la fiche, la ligne "
+                 "« source » de ce contact par sa vraie source (repertoire_enregistrer ne modifie pas un contact "
+                 "existant), ou désigner un autre contact de la fiche")
+    elif portent:
+        motif = (f"son destinataire est un contact de la fiche « {portent[0][0].nom} », de catégorie "
+                 f"« {portent[0][0].champs.get('categorie') or 'inconnue'} », qui n'est pas un service institutionnel "
                  f"({institutionnels}) et peut être celle d'un particulier")
     else:
         motif = "son destinataire n'est pas un contact vérifié d'une fiche du répertoire"
     return {"refus": "Ce courrier concerne ou nomme une personne présumée vivante de l'arbre "
                      f"({', '.join(vivants)}) et {motif} : avec GENEALOGISTE_VIVANTS_CONTACT=non, un tel courrier "
                      f"ne part que vers un service institutionnel du répertoire (catégorie {institutionnels}), "
-                     "jamais vers une adresse libre ni vers une fiche « autre ». Deux voies : écrire à un service, "
+                     "à une adresse enregistrée avec sa source, jamais vers une adresse libre, une fiche « autre » "
+                     "ou une adresse seulement apprise d'un envoi. Deux voies : écrire à un service, "
                      "enregistré d'abord (repertoire_rechercher pour une mairie ou des archives départementales, "
                      "sinon repertoire_enregistrer, adresse et source montrées à l'utilisateur) puis désigné par "
                      "service=… ; ou, pour écrire à un particulier au sujet d'un vivant, "
@@ -2213,7 +2228,7 @@ def _repertoire_apres_envoi(notes_dir: Path, c, jour: date) -> dict:
         actions.append("fiche créée")
     if adresse.lower() not in fiche.adresses(verifiees=False):
         nouveau = repertoire.Contact(c.champs.get("contact") or "Courriel", adresse,
-                                     source=f"adresse du courrier envoyé le {jour.isoformat()} :", lien=c.id)
+                                     source=repertoire.source_envoi(jour), lien=c.id)
         if repertoire.ajouter_contact(fiche, nouveau):
             actions.append(f"contact ajouté : {nouveau.nom}")
     if repertoire.plus_recent(fiche.champs.get("dernier_usage", ""), jour):
