@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from datetime import date
 
+from . import vivants_reglages
+
 PLAFOND_REQUETES = 30  # requêtes /api/living/ au plus par diagnostic
 PAUSE = 0.1  # secondes entre deux requêtes
 FENETRE = (85, 125)  # zone d'incertitude : naissance au plus tard il y a 85 à 125 ans, sans décès
@@ -99,7 +101,7 @@ def _exposition(a, etat: dict, inscription: bool | None) -> dict:
     reglage = getattr(a.config, "vivants_recherche", "non")
     ouverte = ""
     if reglage != "non":
-        sans_effet = reglage == "oui" and getattr(a.config, "ecriture", "") == "interdite"
+        sans_effet = not vivants_reglages.recherche_ouverte(a.config)
         ouverte = RECHERCHE_OUVERTE.format(reglage=reglage,
                                            effet=", sans effet sans surveillance" if sans_effet else "")
         valeurs["recherche_vivants"] = reglage

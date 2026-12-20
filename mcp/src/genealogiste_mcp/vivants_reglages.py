@@ -23,8 +23,9 @@ MISE_EN_GARDE_CONTACT = (
     "peut s'opposer à tout échange : elle est alors exclue de toute recherche (marquer_exclu). L'utilisateur répond "
     "de ce qui est envoyé."
 )
-DEPOT_DISTANT = ("Un dépôt distant est configuré (GENEALOGISTE_GIT_REMOTE) : le journal de recherche, où ces "
-                 "personnes sont inscrites, y est poussé ; ce dépôt doit rester privé.")
+DEPOT_DISTANT = ("Un dépôt distant est configuré (GENEALOGISTE_GIT_REMOTE) : le journal de recherche et l'état des "
+                 "enquêtes (enquetes/<id>.json), où ces personnes et les paramètres de leurs recherches sont "
+                 "inscrits, y sont poussés ; ce dépôt doit rester privé.")
 
 # Complète le refus d'un vivant quand `oui` est sans effet (serveur en écriture interdite, donc sans surveillance).
 REFUS_SANS_SURVEILLANCE = ("Recherche de vivants sans effet avec GENEALOGISTE_ECRITURE=interdite ; "

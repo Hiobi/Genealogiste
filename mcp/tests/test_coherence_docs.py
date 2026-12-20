@@ -163,12 +163,19 @@ def test_consignes_nuancent_l_interdit_sur_les_vivants(rel):
 
 
 @pytest.mark.parametrize("rel", ["agents/chercheur.md", "commands/acte.md", "commands/enquete.md",
-                                 "commands/cherche.md", "commands/descendance.md"])
+                                 "commands/cherche.md", "commands/descendance.md", "skills/genealogiste/SKILL.md",
+                                 "skills/methodologie-gps/SKILL.md"])
 def test_consignes_disent_le_defaut_ferme_et_ou_lire_l_etat(rel):
     texte = " ".join((ROOT / rel).read_text(encoding="utf-8").split())
     assert "`diagnostic(reseau=false)`, contrôle `vivants_reglages`" in texte, rel
     if rel != "commands/descendance.md":
         assert "fermé par défaut ; état : `diagnostic(reseau=false)`, contrôle `vivants_reglages`" in texte, rel
+
+
+def test_instructions_du_serveur_disent_le_defaut_ferme_et_ou_lire_l_etat():
+    """Instructions du serveur MCP : texte brut (sans accents graves), même consigne que les commandes."""
+    texte = " ".join(server.INSTRUCTIONS.split())
+    assert "fermé par défaut ; état : diagnostic(reseau=false), contrôle vivants_reglages" in texte
 
 
 def test_skill_droit_section_rechercher_un_vivant():
