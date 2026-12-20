@@ -194,7 +194,7 @@ def test_securite_documente_les_reglages_et_les_limites_connues():
                     "`vivants_reglages`", "marquer_exclu", "Exclusion perdue", "Publication : inchangée"):
         assert attendu in section, attendu
     limites = texte.split("\n### Limites connues de la garde (réglage fermé)\n", 1)[1].split("\n### ", 1)[0]
-    assert all(f"\n{n}. " in limites for n in (1, 2, 3))
+    assert all(f"\n{n}. " in limites for n in (1, 2, 3, 4)) and "`lieu_naissance`" in limites
     assert "`ne_vers`" in limites and "`personne=`" in limites and "index.md" in limites and "source" in limites
     from genealogiste_mcp import privacy
     assert "« Limites connues de la garde (réglage fermé) », points 1 et 2" in " ".join(
