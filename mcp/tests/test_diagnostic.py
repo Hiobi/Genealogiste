@@ -170,8 +170,15 @@ def test_mises_en_garde_texte():
         "usage professionnel dans le cadre d'un mandat ; dans le second le RGPD s'applique en entier et le "
         "professionnel en répond. Rien de ce qui concerne un vivant ne doit être publié : exports publics et billets "
         "restent masqués. Une personne peut être exclue de toute recherche (marquer_exclu).")
-    assert "GENEALOGISTE_VIVANTS_CONTACT" in vivants_reglages.MISE_EN_GARDE_CONTACT
-    assert "marquer_exclu" in vivants_reglages.MISE_EN_GARDE_CONTACT
+    # la parenthèse dit ce que le réglage fait aujourd'hui (borne du courrier), sans rien annoncer d'un lot futur
+    assert vivants_reglages.MISE_EN_GARDE_CONTACT == (
+        "Contact de personnes vivantes ouvert (GENEALOGISTE_VIVANTS_CONTACT). Le répertoire et le courrier "
+        "s'ouvrent aux particuliers vivants (réglage fermé : un courrier qui nomme un vivant ne part que vers une "
+        "mairie, un service d'archives ou une paroisse du répertoire ; ouvert : il peut partir vers un "
+        "particulier). Une adresse n'est jamais devinée : elle vient de l'utilisateur ou d'une source qu'il a "
+        "validée. Chaque envoi demande un accord explicite. La personne contactée peut s'opposer à tout échange : "
+        "elle est alors exclue de toute recherche (marquer_exclu). L'utilisateur répond de ce qui est envoyé.")
+    assert "ultérieur" not in vivants_reglages.MISE_EN_GARDE_CONTACT
 
 
 def test_diagnostic_reglages_fermes(app):

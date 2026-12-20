@@ -18,10 +18,11 @@ MISE_EN_GARDE_RECHERCHE = (
 )
 MISE_EN_GARDE_CONTACT = (
     "Contact de personnes vivantes ouvert (GENEALOGISTE_VIVANTS_CONTACT). Le répertoire et le courrier s'ouvrent "
-    "aux particuliers vivants (effectif dans un lot ultérieur). Une adresse n'est jamais devinée : elle vient de "
-    "l'utilisateur ou d'une source qu'il a validée. Chaque envoi demande un accord explicite. La personne contactée "
-    "peut s'opposer à tout échange : elle est alors exclue de toute recherche (marquer_exclu). L'utilisateur répond "
-    "de ce qui est envoyé."
+    "aux particuliers vivants (réglage fermé : un courrier qui nomme un vivant ne part que vers une mairie, un "
+    "service d'archives ou une paroisse du répertoire ; ouvert : il peut partir vers un particulier). Une adresse "
+    "n'est jamais devinée : elle vient de l'utilisateur ou d'une source qu'il a validée. Chaque envoi demande un "
+    "accord explicite. La personne contactée peut s'opposer à tout échange : elle est alors exclue de toute "
+    "recherche (marquer_exclu). L'utilisateur répond de ce qui est envoyé."
 )
 DEPOT_DISTANT = ("Un dépôt distant est configuré (GENEALOGISTE_GIT_REMOTE) : le journal de recherche et l'état des "
                  "enquêtes (enquetes/<id>.json), où ces personnes et les paramètres de leurs recherches sont "
