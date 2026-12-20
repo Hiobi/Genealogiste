@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import os
 import shutil
 from pathlib import Path
@@ -70,24 +71,62 @@ def config(tmp_path) -> Config:
 
 
 @pytest.fixture
-def app(config):
-    """Application MCP isolée (données temporaires, pas d'attente réelle)."""
+def config_factory(config):
+    """Fabrique de configurations isolées : `config_factory(vivants_recherche="oui", ecriture="interdite")` rend une
+    copie de la configuration de test avec ces champs. Les champs sont posés tels quels, sans les validateurs de
+    `load_config`."""
+    return lambda **reglages: dataclasses.replace(config, **reglages)
+
+
+def _app(config) -> server.App:
     sleeps: list[float] = []
     a = server.App(config, sleeper=sleeps.append)
     a.sleeps = sleeps
     server.set_app(a)
-    yield a
+    return a
+
+
+def _charger_famille(a: server.App) -> None:
+    shutil.copy(FIX / "famille.ged", a.store.path)
+    # normalisation par l'écrivain pour partir d'un état stable
+    a.store.write(a.store.load())
+    a.store.commit("fixture")
+
+
+@pytest.fixture
+def app(config):
+    """Application MCP isolée (données temporaires, pas d'attente réelle)."""
+    yield _app(config)
     server.set_app(None)
 
 
 @pytest.fixture
-def app_famille(app, fixtures):
+def app_famille(app):
     """Application dont l'arbre de travail est la fixture famille.ged (commitée)."""
-    shutil.copy(fixtures / "famille.ged", app.store.path)
-    # normalisation par l'écrivain pour partir d'un état stable
-    app.store.write(app.store.load())
-    app.store.commit("fixture")
+    _charger_famille(app)
     return app
+
+
+@pytest.fixture
+def app_factory(config_factory):
+    """Fabrique d'applications isolées, construites avec leur configuration (rien n'est modifié après coup : dépôt,
+    client HTTP et garde voient les réglages demandés) : `app_factory(vivants_recherche="oui", famille=True)`.
+    `famille=True` charge famille.ged comme `app_famille`. L'application rendue devient l'application courante du
+    serveur : une seule à la fois par test."""
+    def fabrique(famille: bool = False, **reglages) -> server.App:
+        a = _app(config_factory(**reglages))
+        if famille:
+            _charger_famille(a)
+        return a
+    yield fabrique
+    server.set_app(None)
+
+
+@pytest.fixture
+def app_recherche_ouverte(app_factory):
+    """Application (arbre famille.ged) dont la recherche de personnes vivantes est ouverte
+    (GENEALOGISTE_VIVANTS_RECHERCHE=oui, écriture autorisée)."""
+    return app_factory(famille=True, vivants_recherche="oui")
 
 
 CAS_CONTEXTE = ("mineur_artois_oklahoma", "cultivateur_ancien_regime", "soldat_1914_1918", "lieu_non_documente")

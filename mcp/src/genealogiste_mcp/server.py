@@ -30,6 +30,7 @@ from . import (
     privacy,
     sites_tiers,
     sondage,
+    vivants_reglages,
 )
 from . import http as http_mod
 from . import pdf_markdown as pdf_md
@@ -5141,6 +5142,8 @@ def main() -> None:
         # Courrier SMTP (#470) : présence seulement, jamais une valeur (hôte, compte et mot de passe compris).
         print("Courrier SMTP :", ", ".join(f"{v.removeprefix(courrier_smtp.PREFIXE)} {e}"
                                            for v, e in courrier_smtp.presence().items()))
+        # Recherche de personnes vivantes (lot 1) : état des réglages, puis mises en garde si l'un est ouvert.
+        print("\n".join(vivants_reglages.lignes(a.config)))
         langues = pdf_md._tesseract_langues(a.config.tesseract)
         if langues is None:
             cmd = pdf_md.commande_installation(["fra"]).get("commande") or "voir docs/pieces.md"

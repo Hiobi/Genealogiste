@@ -172,6 +172,14 @@ def test_vivants_contact_exige_recherche():
         config.vivants_contact_mode("oui", "non")
     assert config.vivants_contact_mode("oui", "oui") == "oui"
     assert config.vivants_contact_mode(None, "oui") == "non"
+    assert config.vivants_contact_mode("oui", "oui+autonome") == "oui"
+
+
+def test_vivants_reglages_valeur_blanche():
+    """Une valeur faite d'espaces vaut le défaut fermé, comme une valeur vide."""
+    assert config.vivants_recherche_mode("  ") == "non"
+    assert config.vivants_contact_mode(" \t", "oui") == "non"
+    assert config.VIVANTS_RECHERCHE == ("non", "oui", "oui+autonome") and config.VIVANTS_CONTACT == ("non", "oui")
 
 
 @pytest.mark.parametrize("v", ["1", "true", "peut-etre"])

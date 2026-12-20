@@ -360,21 +360,27 @@ def notes_vivants_mode(value: str | None) -> str:
     return v
 
 
+VIVANTS_RECHERCHE_OUVERTE = ("oui", "oui+autonome")
+VIVANTS_RECHERCHE = ("non", *VIVANTS_RECHERCHE_OUVERTE)
+VIVANTS_CONTACT = ("non", "oui")
+
+
 def vivants_recherche_mode(value: str | None) -> str:
     """GENEALOGISTE_VIVANTS_RECHERCHE : fermé par défaut. 1 / true ne sont pas acceptés : un réglage qui lève une
     protection ne s'ouvre pas par une valeur approximative."""
-    v = (value or "non").strip().lower()
-    if v not in ("non", "oui", "oui+autonome"):
-        raise ValueError(f"GENEALOGISTE_VIVANTS_RECHERCHE={value!r} : valeurs possibles non | oui | oui+autonome")
+    v = (value or "").strip().lower() or "non"
+    if v not in VIVANTS_RECHERCHE:
+        raise ValueError(f"GENEALOGISTE_VIVANTS_RECHERCHE={value!r} : valeurs possibles "
+                         f"{' | '.join(VIVANTS_RECHERCHE)}")
     return v
 
 
 def vivants_contact_mode(value: str | None, recherche: str) -> str:
     """GENEALOGISTE_VIVANTS_CONTACT : fermé par défaut ; `oui` sans recherche de vivants ouverte est une erreur."""
-    v = (value or "non").strip().lower()
-    if v not in ("non", "oui"):
-        raise ValueError(f"GENEALOGISTE_VIVANTS_CONTACT={value!r} : valeurs possibles non | oui")
-    if v == "oui" and recherche == "non":
+    v = (value or "").strip().lower() or "non"
+    if v not in VIVANTS_CONTACT:
+        raise ValueError(f"GENEALOGISTE_VIVANTS_CONTACT={value!r} : valeurs possibles {' | '.join(VIVANTS_CONTACT)}")
+    if v == "oui" and recherche not in VIVANTS_RECHERCHE_OUVERTE:
         raise ValueError("GENEALOGISTE_VIVANTS_CONTACT=oui exige GENEALOGISTE_VIVANTS_RECHERCHE=oui "
                          "(ou oui+autonome)")
     return v
