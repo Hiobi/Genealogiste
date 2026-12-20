@@ -418,6 +418,22 @@ def _refus_exclu(pid: str) -> dict:
             "exclu": pid}
 
 
+def excluded_named(tree: Tree, *textes: str, index_exclus: list[dict] | None = None) -> dict | None:
+    """Contrôle réservé aux personnes exclues (``marquer_exclu``), sur la RÉUNION de textes : refus d'exclusion
+    (celui d'``external_guard``) dès que ces textes, pris ensemble, portent le nom et un prénom d'un exclu, même
+    répartis entre deux champs (nom dans l'un, prénom dans l'autre). Aucune dispense : ni date de naissance
+    demandée, ni identifiant d'une autre personne. Sert aux paramètres qu'``external_guard`` ne reçoit pas (lieu,
+    titre, lieu de naissance…). Sans exclu dans l'arbre : None, quels que soient les textes."""
+    exclus = excluded_index(tree) if index_exclus is None else index_exclus
+    if not exclus:
+        return None
+    mots = _tokens(*(t for t in textes if isinstance(t, str)))
+    for x in exclus:
+        if _names_match(x, mots):
+            return _refus_exclu(x["id"])
+    return None
+
+
 def external_guard(tree: Tree, personne: str = "", nom: str = "", prenom: str = "", ne_vers: str = "",
                    texte: str = "", today: date | None = None, index: list[dict] | None = None,
                    recherche: bool = False, avertir: Callable[[dict], None] | None = None,
@@ -430,7 +446,8 @@ def external_guard(tree: Tree, personne: str = "", nom: str = "", prenom: str = 
     - personne exclue (``marquer_exclu``), vivante ou non, désignée par l'identifiant, les noms ou le texte :
       refus dans tous les cas, quel que soit ``recherche``, avant tout signalement ; l'identifiant d'une autre
       personne n'en dispense pas, et une naissance demandée incompatible ne dispense que d'une correspondance
-      faite sur ``nom`` / ``prenom``, jamais d'un exclu nommé dans ``texte`` (``_designe``).
+      faite sur ``nom`` / ``prenom``, jamais d'un exclu nommé dans ``texte`` (``_designe``). Les outils du
+      serveur appliquent d'abord ``excluded_named`` à tous leurs paramètres textuels, sans cette dispense.
 
     ``recherche=True`` (recherche de personnes vivantes ouverte, ``vivants_reglages.recherche_ouverte``) : un vivant
     non exclu n'est plus refusé ; chaque vivant désigné est signalé par ``avertir({"vivant": <id>})``, y compris un

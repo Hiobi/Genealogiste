@@ -416,6 +416,36 @@ GARDE_AVANT_BUDGET: dict[str, tuple[dict[str, str], ...]] = {
     "pistes_contexte": ({"personne": "personne", "texte": "themes"}, {"texte": "lieu"}),
 }
 
+# Contrôle des personnes exclues (marquer_exclu) sur TOUS les paramètres textuels qu'un outil gardé envoie sur le
+# réseau, et non les seuls champs passés à _garde : paramètres passés tels quels à server._garde_exclus, dans
+# l'ordre de la signature (réunion des textes : un nom réparti entre deux champs est reconnu ; ne_vers ne dispense
+# pas). Tout paramètre texte (str) y figure, sauf `personne` et `enquete`, identifiants locaux jamais envoyés.
+# Rejoué avant le budget d'enquête pour les outils de GARDE_AVANT_BUDGET (server._garde_avant_budget).
+# Tuple vide : le contrôle ne porte pas sur des paramètres. matchid_appariement_csv contrôle chaque ligne du
+# fichier (nom et prénom) ; courrier_envoyer relit destinataire, objet et texte dans la note ; courrier_repondre
+# contrôle l'objet repris du courrier d'origine avec corps, destinataire et contact, puis le destinataire résolu.
+# Vérifié par test_garanties (déclaration complète, appel lu dans le code, refus pour chaque paramètre).
+GARDE_EXCLUS: dict[str, tuple[str, ...]] = {
+    "matchid_recherche": ("nom", "prenom", "ne_vers", "lieu_naissance", "decede_vers", "lieu_deces", "sexe",
+                          "texte"),
+    "matchid_appariement_csv": (),
+    "wikitree_recherche": ("nom", "prenom", "ne_vers", "lieu", "decede_vers"),
+    "gallica_recherche": ("texte", "type_doc", "titre", "debut", "fin", "lieu"),
+    "gallica_recherche_document": ("ark", "texte"),
+    "wikidata_personne": ("nom", "prenom", "ne_vers", "lieu"),
+    "wikidata_sparql": ("requete",),
+    "recherche_multi": ("nom", "prenom", "ne_vers", "lieu", "decede_vers"),
+    "archives_registres": ("service", "commune", "type_acte"),
+    "anom_recherche": ("territoire", "nom", "prenom", "commune", "type_acte"),
+    "presse_recherche": ("texte", "lieu", "periode", "services"),
+    "contexte_bibliographie": ("sujet", "lieu", "periode", "echelle"),
+    "contexte_local": ("lieu", "periode", "echelles", "themes"),
+    "pistes_contexte": ("lieu", "periode", "echelles", "themes"),
+    "courrier_proposer": ("destinataire", "objet", "corps", "service", "contact"),
+    "courrier_envoyer": (),
+    "courrier_repondre": (),
+}
+
 # Paramètres qui désignent une personne ; exemptions justifiées (outil réseau, paramètre sans rapport).
 PARAMS_PERSONNE = {"nom", "prenom", "texte", "personne", "requete", "chemin_csv"}
 EXEMPTIONS = {

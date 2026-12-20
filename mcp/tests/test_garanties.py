@@ -101,6 +101,101 @@ def test_reglage_ouvert_aucune_requete_pour_un_exclu(app_recherche_ouverte, nom,
     assert not route.called
 
 
+# ---- exclus : tout paramètre textuel envoyé (relecture finale, I1)
+
+# Paramètres texte (str) laissés hors du contrôle des exclus (server._garde_exclus), avec leur raison.
+HORS_EXCLUS = {
+    "personne": "identifiant local, jamais envoyé ; un exclu désigné par son identifiant est refusé par _garde",
+    "enquete": "identifiant local d'une enquête (recherche_multi), jamais envoyé",
+}
+# Outils dont le contrôle ne porte pas sur des paramètres passés tels quels (tests dédiés).
+HORS_PARAMETRES_EXCLUS = {
+    "matchid_appariement_csv": "chemin_csv est un chemin local, sep et format_date décrivent le fichier ; les "
+                               "lignes sont contrôlées une à une (test_vivants, lignes_exclues)",
+    "courrier_envoyer": "id = nom d'une note locale ; destinataire, objet et texte sont relus dans la note "
+                        "(test_courrier)",
+    "courrier_repondre": "id et reference sont locaux ; objet repris du courrier d'origine, destinataire résolu : "
+                         "contrôlés avec corps, destinataire et contact (test_courrier)",
+}
+# Paramètres qui ne sont pas du texte libre (listes de codes) : hors de la propriété, raison donnée.
+LISTES_DE_CODES = {
+    ("contexte_bibliographie", "services"): "codes de services du référentiel, jamais envoyés comme texte",
+    ("recherche_multi", "sources"): "noms de sources internes (matchid, wikitree…), jamais envoyés",
+}
+OBLIGATOIRES_EXCLUS = {**FACTICES, "personne": "I1"}  # Jean MARTIN, décédé (courrier_proposer exige personne)
+
+
+def _fn(nom: str):
+    outil = getattr(server, nom)
+    return getattr(outil, "__wrapped__", outil)
+
+
+def _params_texte(nom: str) -> list[str]:
+    return [p for p, v in inspect.signature(_fn(nom)).parameters.items()
+            if v.annotation in ("str", str) and p not in HORS_EXCLUS]
+
+
+def _appels_exclus():
+    for nom in sorted(outils.GARDE_VIVANTS - HORS_PARAMETRES_EXCLUS.keys()):
+        params = inspect.signature(_fn(nom)).parameters
+        for param in _params_texte(nom):
+            kwargs = {p: OBLIGATOIRES_EXCLUS[p] for p, v in params.items() if v.default is inspect.Parameter.empty}
+            kwargs[param] = "Lucas MARTIN"
+            yield pytest.param(nom, kwargs, id=f"{nom}-{param}")
+
+
+def test_controle_des_exclus_declare_pour_chaque_outil_garde():
+    """Le catalogue (outils.GARDE_EXCLUS) déclare, pour chaque outil gardé, TOUS ses paramètres texte sauf les
+    exceptions motivées ci-dessus ; un paramètre texte ajouté à un outil sans y entrer échoue ici."""
+    assert set(outils.GARDE_EXCLUS) == outils.GARDE_VIVANTS
+    assert all(HORS_EXCLUS.values()) and all(HORS_PARAMETRES_EXCLUS.values()) and all(LISTES_DE_CODES.values())
+    for nom in sorted(outils.GARDE_VIVANTS - HORS_PARAMETRES_EXCLUS.keys()):
+        assert list(outils.GARDE_EXCLUS[nom]) == _params_texte(nom), nom
+    for (nom, param), _raison in LISTES_DE_CODES.items():
+        assert "list[str]" in str(inspect.signature(_fn(nom)).parameters[param].annotation)
+
+
+@pytest.mark.parametrize("nom", sorted(outils.GARDE_VIVANTS))
+def test_controle_des_exclus_appele_dans_le_code(nom):
+    """Structurel : chaque outil gardé appelle _garde_exclus avant son premier appel _garde (ou external_guard) ;
+    hors exceptions, il lui passe exactement les paramètres déclarés, tels quels et dans l'ordre."""
+    import ast
+    import textwrap
+
+    arbre = ast.parse(textwrap.dedent(inspect.getsource(_fn(nom))))
+    appels = sorted((n for n in ast.walk(arbre) if isinstance(n, ast.Call)
+                     and isinstance(n.func, (ast.Name, ast.Attribute))),
+                    key=lambda n: (n.lineno, n.col_offset))
+    noms = [n.func.id if isinstance(n.func, ast.Name) else n.func.attr for n in appels]
+    if nom == "matchid_appariement_csv":  # lignes contrôlées une à une : excluded_index passé à external_guard
+        assert "excluded_index" in noms
+        return
+    assert noms.index("_garde_exclus") < noms.index("_garde"), nom
+    if nom in HORS_PARAMETRES_EXCLUS:
+        return
+    (appel,) = [n for n in appels if isinstance(n.func, ast.Name) and n.func.id == "_garde_exclus"]
+    assert not appel.keywords and all(isinstance(x, ast.Name) for x in appel.args), nom
+    assert [x.id for x in appel.args] == list(outils.GARDE_EXCLUS[nom]), nom
+
+
+@pytest.mark.parametrize("reglage", ["non", "oui"])
+@pytest.mark.parametrize("nom,kwargs", list(_appels_exclus()))
+def test_aucune_requete_pour_un_exclu_quel_que_soit_le_parametre(app_factory, tmp_path, reglage, nom, kwargs):
+    """Pour tout outil gardé et tout paramètre texte qu'il envoie, y écrire le nom complet d'une personne exclue
+    donne un refus d'exclusion et aucune requête, réglage ouvert ou fermé ; rien n'est écrit (courrier)."""
+    a = app_factory(famille=True, vivants_recherche=reglage, notes_dir=tmp_path / "vault")
+    p = server.arbre_proposer([{"op": "marquer_exclu", "personne": "I9", "exclu": True, "motif": "demande (fictif)"}],
+                              "Exclusion", "Test (fictif).")
+    server.arbre_appliquer(p["jeton"])
+    with respx.mock(assert_all_called=False) as mock:
+        route = mock.route().mock(return_value=httpx.Response(200, json={}))
+        r = getattr(server, nom)(**kwargs)
+    assert r == {"refus": "I9 est exclu(e) de toute recherche (marquer_exclu) : aucune donnée n'est envoyée.",
+                 "exclu": "I9"}, (nom, kwargs, r)
+    assert not route.called
+    assert not (a.config.notes_dir / "courriers").exists()
+
+
 def test_catalogue_couvre_tous_les_parametres_de_personne():
     assert list(_appels()), "aucun outil gardé"
     couverts = {n for n, *_ in (p.values for p in _appels())}

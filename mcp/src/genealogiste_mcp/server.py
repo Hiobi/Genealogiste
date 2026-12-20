@@ -105,9 +105,9 @@ Règles : ne jamais inventer (donnée sans source = « non sourcée ») ; toute 
 Gramps Web selon le backend) passe par arbre_proposer (diff) puis arbre_appliquer UNIQUEMENT après accord explicite de
 l'utilisateur ; une annulation aussi (arbre_annuler_modification puis arbre_appliquer) ; jamais de fusion
 automatique ; rien sur les personnes vivantes vers l'extérieur, sauf GENEALOGISTE_VIVANTS_RECHERCHE ouvert par
-l'utilisateur (mise en garde relayée) ; jamais dans une publication ; jamais une personne exclue ; chaque recherche
-est tracée au journal (y compris négative) ; toujours indiquer la prochaine source à consulter pour un fait non
-confirmé."""
+l'utilisateur (mise en garde relayée) ; jamais dans une publication ; jamais une personne exclue ; ce réglage est
+fermé par défaut ; état : diagnostic(reseau=false), contrôle vivants_reglages ; chaque recherche est tracée au
+journal (y compris négative) ; toujours indiquer la prochaine source à consulter pour un fait non confirmé."""
 
 mcp = ServeurMCP("genealogiste", instructions=INSTRUCTIONS, log_level="WARNING")
 # Budget d'enquête (#211) : tous les outils réseau de collecte du catalogue acceptent enquete=<id> (enveloppe).
@@ -292,6 +292,16 @@ def _garde(personne: str = "", nom: str = "", prenom: str = "", ne_vers: str = "
     return refus
 
 
+def _garde_exclus(*textes: str) -> dict | None:
+    """Contrôle réservé aux personnes exclues (marquer_exclu), sur la RÉUNION de tous les paramètres textuels
+    qu'un outil gardé envoie sur le réseau (outils.GARDE_EXCLUS : lieu, titre, lieu de naissance… compris, et non
+    les seuls champs passés à _garde) : refus d'exclusion (le même que celui de la garde) dès que ces textes,
+    ensemble, portent le nom et un prénom d'un exclu, même répartis entre deux champs ; `ne_vers` ne dispense
+    jamais ici. Appelé par chaque outil de outils.GARDE_VIVANTS avant _garde et avant toute requête, rejoué avant
+    le budget d'enquête (_garde_avant_budget). Sans personne exclue dans l'arbre : sans effet."""
+    return privacy.excluded_named(app().tree(), *textes)
+
+
 # Vivants désignés pendant l'appel d'outil en cours (variable de contexte, comme http_mod.HOTES_APPEL : elle suit
 # l'appel dans son fil d'exécution) ; définie dans privacy pour que Journal.add la lise sans importer le serveur.
 AVERTISSEMENTS_VIVANTS = privacy.AVERTISSEMENTS_VIVANTS
@@ -444,15 +454,19 @@ def _mesure_enquete(nom: str, fn, args: tuple, kwargs: dict, enquete: str):
 
 
 def _garde_avant_budget(nom: str, fn, appel: dict) -> dict | None:
-    """Garde « vivants » de l'outil (outils.GARDE_AVANT_BUDGET), rejouée avant le contrôle de budget : mêmes
-    appels _garde que l'outil, dans le même ordre et avec les mêmes paramètres (défauts de la signature pour ceux
-    omis) ; premier refus renvoyé, comme dans l'outil (#347 : tous les appels, pas seulement le premier)."""
+    """Garde « vivants » de l'outil (outils.GARDE_AVANT_BUDGET), rejouée avant le contrôle de budget : contrôle
+    des exclus (_garde_exclus, outils.GARDE_EXCLUS) puis mêmes appels _garde que l'outil, dans le même ordre et
+    avec les mêmes paramètres (défauts de la signature pour ceux omis) ; premier refus renvoyé, comme dans l'outil
+    (#347 : tous les appels, pas seulement le premier)."""
     appels_garde = outils.GARDE_AVANT_BUDGET.get(nom)
     if not appels_garde:
         return None
     valeurs = {p: v.default for p, v in inspect.signature(fn).parameters.items()
                if v.default is not inspect.Parameter.empty}
     valeurs.update(appel)
+    # personnes exclues d'abord, comme dans l'outil : réunion des paramètres textuels envoyés (outils.GARDE_EXCLUS)
+    if refus := _garde_exclus(*(valeurs.get(param) or "" for param in outils.GARDE_EXCLUS[nom])):
+        return refus
     for correspondance in appels_garde:
         if refus := _garde(**{arg: valeurs.get(param) or "" for arg, param in correspondance.items()}):
             return refus
@@ -553,6 +567,8 @@ def matchid_recherche(nom: str = "", prenom: str = "", ne_vers: str = "", lieu_n
                       taille: int = 20, page: int = 1, personne: str = "") -> dict:
     """Fichier des décès INSEE (depuis 1970) via matchID. Dates : '12/03/1920', '1920', 'vers 1920'
     (±2 ans). personne = id de l'arbre (journal). Résultats classés par score explicite."""
+    if refus := _garde_exclus(nom, prenom, ne_vers, lieu_naissance, decede_vers, lieu_deces, sexe, texte):
+        return refus
     return _garde(personne, nom, prenom, ne_vers, texte) or matchid.search(
         app().sctx, nom, prenom, ne_vers, lieu_naissance, decede_vers, lieu_deces, sexe, texte, taille, page,
         personne or None)
@@ -604,6 +620,8 @@ def matchid_appariement_statut(job: str, sortie: str = "") -> dict:
 def wikitree_recherche(nom: str, prenom: str = "", ne_vers: str = "", lieu: str = "", decede_vers: str = "",
                        limite: int = 20, personne: str = "") -> dict:
     """searchPerson WikiTree (arbre collaboratif = piste, source composite)."""
+    if refus := _garde_exclus(nom, prenom, ne_vers, lieu, decede_vers):
+        return refus
     return _garde(personne, nom, prenom, ne_vers) or wikitree.search(app().sctx, nom, prenom, ne_vers, lieu, decede_vers, limite,
                                                       personne or None)
 
@@ -642,6 +660,8 @@ def gallica_recherche(texte: str, type_doc: str = "", titre: str = "", debut: st
     les mots, dans le texte, le titre ou la notice), debut/fin, type_doc='presse'. Pagination explicite : nombre
     (50 au plus), depart ; la réponse donne pagination {depart, nombre, total, suivant}. Variantes du patronyme :
     variantes_noms, puis une requête par variante."""
+    if refus := _garde_exclus(texte, type_doc, titre, debut, fin, lieu):
+        return refus
     if refus := _garde(personne, texte=texte) or _garde(texte=lieu):
         return refus
     return gallica.search(app().sctx, texte, type_doc, titre, debut, fin, exact, nombre, depart, personne or None,
@@ -653,7 +673,7 @@ def gallica_recherche_document(ark: str, texte: str) -> dict:
     """Pages d'un document Gallica contenant le texte (ContentSearch) avec extraits et liens image. Chaque
     résultat donne vue (numéro de vue fN ; « page » en est l'ancien nom) et page_imprimee (foliotation du service
     Pagination, null si non relevée ou vue non paginée ; jamais déduite de la vue)."""
-    return _garde(texte=texte) or gallica.search_in_document(app().sctx, ark, texte)
+    return _garde_exclus(ark, texte) or _garde(texte=texte) or gallica.search_in_document(app().sctx, ark, texte)
 
 
 @mcp.tool()
@@ -708,6 +728,8 @@ def presse_recherche(texte: str, lieu: str = "", periode: str = "", services: st
     « 1906 » ou « 1900-1910 ». Résultats : références primaires (titre du périodique, date, ARK), extrait OCR
     marqué « lecture OCR non vérifiée », inscrites au registre des références consultées. Europeana (clé
     personnelle requise) : notices de documents datés, identifiant europeana, sans extrait ni texte des journaux."""
+    if refus := _garde_exclus(texte, lieu, periode, services):
+        return refus
     if refus := _garde(texte=texte) or _garde(texte=lieu):
         return refus
     a = app()
@@ -900,6 +922,8 @@ def archives_planche(source: str, de: int, a: int = 0, pas: int = 1, bandeau: st
 def wikidata_personne(nom: str, prenom: str = "", ne_vers: str = "", lieu: str = "", limite: int = 20,
                       personne: str = "") -> dict:
     """Recherche d'une personnalité dans Wikidata (dates avec précision, lieux, parents)."""
+    if refus := _garde_exclus(nom, prenom, ne_vers, lieu):
+        return refus
     return _garde(personne, nom, prenom, ne_vers) or wikidata.search_person(app().sctx, nom, prenom, ne_vers, lieu,
                                                                              limite, personne or None)
 
@@ -907,7 +931,7 @@ def wikidata_personne(nom: str, prenom: str = "", ne_vers: str = "", lieu: str =
 @mcp.tool()
 def wikidata_sparql(requete: str) -> dict:
     """Requête SPARQL en lecture seule sur query.wikidata.org."""
-    return _garde(texte=requete) or wikidata.sparql(app().sctx, requete)
+    return _garde_exclus(requete) or _garde(texte=requete) or wikidata.sparql(app().sctx, requete)
 
 
 @mcp.tool()
@@ -934,6 +958,8 @@ def contexte_bibliographie(sujet: str = "", lieu: str = "", periode: str = "", e
     (défaut : services actifs ; ["IDREF"], sur demande seulement : notices d'autorité pour désambiguïser un auteur
     ou une collectivité, pas de la littérature) ; personne : id de l'arbre dont lieux, période et métier sourcés
     complètent les arguments absents (jamais son nom). Vide : résultat vide explicite. Notices seules : « non lu »."""
+    if refus := _garde_exclus(sujet, lieu, periode, echelle):
+        return refus
     if refus := _garde(personne=personne, texte=sujet):
         return refus
     a = app()
@@ -1026,6 +1052,8 @@ def contexte_local(personne: str = "", lieu: str = "", periode: str = "", echell
     références consultées, rattachement (atteste seulement par une citation de l'arbre ; sinon compatible ou
     non_demontre) et mention « tendance générale » au-delà de la commune. Écartés comptés avec motif ; rien trouvé :
     resultat « contexte non documenté »."""
+    if refus := _garde_exclus(lieu, periode, echelles, themes):
+        return refus
     if refus := _garde(personne=personne, texte=themes) or _garde(texte=lieu):
         return refus
     a = app()
@@ -1093,6 +1121,8 @@ def pistes_contexte(personne: str = "", lieu: str = "", periode: str = "", echel
     a_determiner), statut (a_tester | confirmee | refutee | contexte_seul ; confirmee seulement par un fait sourcé
     de l'arbre). Rien n'est écrit : depot donne les paramètres d'enquete_noter et, pour une piste à tester, le
     chemin vers la file comme tâche ; une piste contexte_seul n'y va jamais."""
+    if refus := _garde_exclus(lieu, periode, echelles, themes):
+        return refus
     if refus := _garde(personne=personne, texte=themes) or _garde(texte=lieu):
         return refus
     a = app()
@@ -1113,7 +1143,7 @@ def recherche_multi(nom: str, prenom: str = "", ne_vers: str = "", lieu: str = "
     enquete (facultatif) : id d'enquête où noter la demande ; deja_fait signale la même requête déjà notée.
     Avec enquete, les requêtes émises par les sources consomment le budget de l'enquête (budget = reste) ;
     budget épuisé : refus avant la requête, sources restantes consignées au reste à faire, enquête bloquée."""
-    refus = _garde(personne, nom, prenom, ne_vers)
+    refus = _garde_exclus(nom, prenom, ne_vers, lieu, decede_vers) or _garde(personne, nom, prenom, ne_vers)
     if refus:
         return refus
     a = app()
@@ -1385,6 +1415,8 @@ def archives_registres(service: str, commune: str, annee: int, type_acte: str = 
     annuels) ; dix résultats par page. Chaque résultat : type_document, bornes, paroisse, disponible, id_externe et
     url de la fiche permanente. Les images ne sont pas téléchargées (compte obligatoire) : images donne la voie
     manuelle."""
+    if refus := _garde_exclus(service, commune, type_acte):
+        return refus
     if refus := _garde(personne=personne, texte=commune):
         return refus
     a = app()
@@ -1488,6 +1520,8 @@ def anom_recherche(territoire: str = "ALGERIE", nom: str = "", prenom: str = "",
     prénoms partent vers l'ANOM : refus si présumée vivante, sauf GENEALOGISTE_VIVANTS_RECHERCHE ouvert (mise en
     garde). personne : id local (garde des vivants et journal), jamais envoyé. Défi anti-robot ou refus 403 : statut bloque_antirobot et suite manuelle
     (formulaire de l'ANOM), sans nouvel essai. Les anciennes URL caomec2 (osd.php) sont mortes : citer l'ARK."""
+    if refus := _garde_exclus(territoire, nom, prenom, commune, type_acte):
+        return refus
     if refus := _garde(personne=personne, nom=nom, prenom=prenom, texte=commune):
         return refus
     return anom.rechercher(app().sctx, territoire, nom, prenom, commune, type_acte, annee, annee_fin, page,
@@ -1771,6 +1805,43 @@ def _refus_courrier(refus: dict) -> dict:
     return refus
 
 
+def _refus_contact_vivant(personne: str, texte: str, adresse: str, services: list) -> dict | None:
+    """Contact de vivants fermé (GENEALOGISTE_VIVANTS_CONTACT=non) alors que la recherche est ouverte : un courrier
+    dont le sujet est vivant, ou dont l'objet ou le texte nomme un vivant de l'arbre (ceux que la garde relève pour
+    cet appel), n'est accepté que vers un contact vérifié d'une fiche du répertoire ; toute autre adresse est
+    refusée. Appelé après _garde par courrier_proposer et courrier_repondre (avant toute écriture), rejoué par
+    courrier_envoyer sur le destinataire lu dans la note (avant toute connexion). Recherche fermée (ou `oui` sans
+    effet) : rien ici, la garde a déjà refusé tout vivant ; contact ouvert : rien non plus."""
+    a = app()
+    if a.config.vivants_contact == "oui" or not vivants_reglages.recherche_ouverte(a.config):
+        return None
+    vivants: list[str] = []
+    privacy.external_guard(a.tree(), personne, texte=texte, recherche=True,
+                           avertir=lambda av: vivants.append(av["vivant"]))
+    if not vivants:
+        return None
+    connu = repertoire.par_adresse(services, adresse) if adresse else None
+    if connu and not connu[1].a_verifier:
+        return None
+    return {"refus": "Ce courrier concerne ou nomme une personne présumée vivante de l'arbre "
+                     f"({', '.join(vivants)}) et son destinataire n'est pas un contact vérifié d'une fiche du "
+                     "répertoire : avec GENEALOGISTE_VIVANTS_CONTACT=non, un tel courrier ne part que vers un "
+                     "service du répertoire, jamais vers une adresse libre. Enregistrer d'abord le service "
+                     "(repertoire_rechercher pour une mairie ou des archives départementales, sinon "
+                     "repertoire_enregistrer, adresse et source montrées à l'utilisateur), puis le désigner par "
+                     "service=…. Écrire à un particulier au sujet d'un vivant demande "
+                     "GENEALOGISTE_VIVANTS_CONTACT=oui, posé par l'utilisateur dans sa configuration.",
+            "vivants": vivants}
+
+
+def _adresse_seule(destinataire: str) -> str:
+    """Adresse électronique d'un destinataire (« Nom <adresse> » ou adresse seule) ; vide si elle est illisible."""
+    try:
+        return courrier_smtp.adresse_valide(destinataire)[1]
+    except ValueError:
+        return ""
+
+
 def _refus_repertoire(exc: repertoire.RepertoireError) -> dict:
     out = {"erreur": str(exc)}
     if exc.candidats:
@@ -1836,7 +1907,8 @@ def courrier_proposer(personne: str, destinataire: str = "", objet: str = "", co
     personne, personne_id, destinataire, objet, service, contact, envoye_le et reponse_le vides ; texte sous
     « ## Texte envoyé »). RIEN n'est envoyé. personne : identifiant de l'arbre de la personne concernée,
     obligatoire (refus sinon, rien d'écrit) ; refus si présumée vivante, sauf GENEALOGISTE_VIVANTS_RECHERCHE ouvert
-    (mise en garde). Destinataire, l'un OU l'autre : service (nom
+    (mise en garde ; le courrier qui concerne ou nomme un vivant ne part alors que vers un service du répertoire,
+    service=…, tant que GENEALOGISTE_VIVANTS_CONTACT=non). Destinataire, l'un OU l'autre : service (nom
     d'une fiche du répertoire, voir repertoire_services) et, si la fiche a plusieurs contacts, contact (son nom) ;
     ou destinataire, UNE adresse, « Mairie de Somain <etat-civil@exemple.fr> » ou l'adresse seule, fournie par
     l'utilisateur ou relevée sur le site officiel du service. Ne jamais deviner une adresse : service inconnu ou
@@ -1852,6 +1924,8 @@ def courrier_proposer(personne: str, destinataire: str = "", objet: str = "", co
     # présumée vivante ; objet et texte suivent la politique commune des sorties réseau.
     if not (personne or "").strip():
         return dict(PERSONNE_COURRIER_REQUISE)
+    if refus := _garde_exclus(destinataire, objet, corps, service, contact):
+        return refus
     if refus := _garde(personne=personne.strip(), texte=f"{objet}\n{corps}"):
         return _refus_courrier(refus)
     if not a.notes.enabled():
@@ -1886,6 +1960,8 @@ def courrier_proposer(personne: str, destinataire: str = "", objet: str = "", co
                                  "(relevée dans une réponse reçue, dont l'expéditeur peut être usurpé) : "
                                  "l'utilisateur doit la contrôler puis retirer la ligne « statut » de la fiche.",
                         "service": fiche.nom, "contact": choisi.nom}
+    if refus := _refus_contact_vivant(pid, f"{objet}\n{corps}", _adresse_seule(destinataire), services):
+        return refus
     try:
         c = courriers.creer(a.notes.dir, pid, a.notes.link(tree, "personne", pid), destinataire, objet, corps,
                             a.notes.today(), service=fiche.lien if fiche else "",
@@ -1991,6 +2067,8 @@ def courrier_repondre(id: str = "", reference: str = "", corps: str = "", person
                 "personne, la personne de l'arbre que la réponse concerne."}
     objet = _objet_de_reponse(copie.champs.get("objet", "") if copie else origine.champs.get("objet", ""))
     # Garde des vivants avant toute écriture, comme courrier_proposer ; rejouée par courrier_envoyer.
+    if refus := _garde_exclus(objet, corps, destinataire, contact):
+        return refus
     if refus := _garde(personne=pid, texte=f"{objet}\n{corps}"):
         return _refus_courrier(refus)
     tree = a.tree()
@@ -2056,6 +2134,10 @@ def courrier_repondre(id: str = "", reference: str = "", corps: str = "", person
         vers = origine.champs["destinataire"]
     else:
         vers = f"{_nom_affiche(fiche.nom)} <{adresse}>" if choisi else adresse
+    if refus := _garde_exclus(vers, objet, corps):  # destinataire résolu : nom affiché de la fiche ou de l'origine
+        return refus
+    if refus := _refus_contact_vivant(pid, f"{objet}\n{corps}", adresse, services):
+        return refus
     try:
         c = courriers.creer(a.notes.dir, pid, a.notes.link(tree, "personne", pid), vers, objet, corps,
                             a.notes.today(), service=fiche.lien if fiche and (choisi or adresse == origine_adresse)
@@ -2155,8 +2237,14 @@ def courrier_envoyer(id: str) -> dict:
     except courriers.CourrierError as exc:
         return {"erreur": str(exc)}
     # Garde rejouée sur la note relue : personne_id et texte ont pu changer depuis le brouillon.
+    if refus := _garde_exclus(c.champs.get("destinataire", ""), objet, texte):
+        return {**refus, "id": c.id}
     if refus := _garde(personne=pid, texte=f"{objet}\n{texte}"):
         return {**_refus_courrier(refus), "id": c.id}
+    # Contact de vivants fermé : le destinataire lu dans la note doit être un contact vérifié d'une fiche du
+    # répertoire (la note a pu être modifiée ; son lien « service » ne suffit pas).
+    if refus := _refus_contact_vivant(pid, f"{objet}\n{texte}", adresse, repertoire.lister(a.notes.dir)):
+        return {**refus, "id": c.id}
     if a.config.offline:
         return {"erreur": "Mode hors ligne (GENEALOGISTE_OFFLINE) : aucun envoi.", "id": c.id}
     en_reponse_a, references = courriers.fil_sortant(c)

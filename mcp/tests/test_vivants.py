@@ -316,8 +316,10 @@ def test_csv_matchid_ferme_exclu_retire(app_famille, reseau, tmp_path):
 
 @pytest.mark.parametrize("reglage", ["non", "oui"])
 def test_courrier_service_sujet_vivant(app_factory, tmp_path, reglage):
-    """Courrier à un service au sujet d'un vivant : refusé réglage fermé, accepté avec mise en garde sinon."""
+    """Courrier à un service au sujet d'un vivant : refusé réglage fermé, accepté avec mise en garde sinon. Le
+    service est une fiche du répertoire (contact de vivants fermé : une adresse libre serait refusée, test_courrier)."""
     a = app_factory(famille=True, vivants_recherche=reglage, notes_dir=tmp_path / "vault")
+    _fiche_mairie()
     r = server.courrier_proposer(personne=VIVANT_ID, destinataire="Mairie <etat-civil@mairie.example>",
                                  objet="Demande de copie d'acte",
                                  corps="Madame, Monsieur, je sollicite l'acte de naissance de Lucas MARTIN.")
@@ -458,6 +460,13 @@ TIERS_ID = "I20"  # Paul DURAND, vivant, ajouté par _avec_tiers_vivant
 DEST = "Mairie <etat-civil@mairie.example>"
 
 
+def _fiche_mairie() -> None:
+    """Inscrit la mairie de DEST au répertoire : son adresse devient le contact vérifié d'une fiche de service."""
+    r = server.repertoire_enregistrer("Mairie", contact="État civil", adresse="etat-civil@mairie.example",
+                                      source="https://mairie.example/contact")
+    assert r["cree"] is True, r
+
+
 def _tiers(tree: Tree) -> Tree:
     tree.personnes[TIERS_ID] = Person(TIERS_ID, noms=[Name(prenoms="Paul", nom="DURAND")],
                                       evenements=[Event("BIRT", date="1985")])
@@ -489,6 +498,7 @@ def test_ouvert_tiers_vivant_a_cote_d_une_cible_decedee(app_recherche_ouverte, r
 def test_ouvert_courrier_tiers_vivant_dans_le_corps(app_factory, tmp_path):
     a = app_factory(famille=True, vivants_recherche="oui", notes_dir=tmp_path / "vault")
     _avec_tiers_vivant(a)
+    _fiche_mairie()  # contact de vivants fermé : le destinataire doit être une fiche du répertoire
     r = server.courrier_proposer(personne="I1", destinataire=DEST, objet="Acte de décès de Jean MARTIN",
                                  corps="Madame, Monsieur, je sollicite l'acte de décès de Jean MARTIN, à la "
                                        "demande de Paul DURAND.")
@@ -651,3 +661,142 @@ def test_mise_en_garde_sur_une_copie(app_recherche_ouverte, monkeypatch):
     monkeypatch.setattr(matchid, "search", lambda *a, **kw: rendu)
     r = server.matchid_recherche(personne=VIVANT_ID)
     assert r["mise_en_garde"]["vivants"] == [VIVANT_ID] and r is not rendu and "mise_en_garde" not in rendu
+
+
+# ---------------------------------------------------------------- exclus : tous les paramètres textuels (relecture finale, I1)
+
+# Paramètres que la garde ne reçoit pas (lieu, titre, lieu de naissance) et nom réparti entre deux champs gardés
+# séparément : relevés à la relecture finale, la requête partait avec I9 exclu.
+EXCLU_HORS_GARDE = [
+    ("contexte_bibliographie", {"sujet": "mines", "lieu": "Lucas MARTIN"}),
+    ("gallica_recherche", {"texte": "mine", "titre": "Lucas MARTIN"}),
+    ("wikitree_recherche", {"nom": "DUPONT", "prenom": "Marie", "lieu": "Lucas MARTIN"}),
+    ("matchid_recherche", {"nom": "DUPONT", "lieu_naissance": "Lucas MARTIN"}),
+    ("matchid_recherche", {"nom": "DUPONT", "lieu_deces": "chez Lucas Martin"}),
+    ("gallica_recherche", {"texte": "MARTIN", "lieu": "Lucas"}),  # nom et prénom répartis entre deux champs
+    ("wikidata_personne", {"nom": "MARTIN", "lieu": "Lucas"}),
+    ("matchid_recherche", {"nom": "MARTIN", "prenom": "Lucas", "ne_vers": "1850"}),  # ne_vers ne dispense pas ici
+]
+IDS_HORS_GARDE = [f"{nom}-{'-'.join(kw)}" for nom, kw in EXCLU_HORS_GARDE]
+
+
+@pytest.mark.parametrize("reglage", ["non", "oui"])
+@pytest.mark.parametrize("nom,kwargs", EXCLU_HORS_GARDE, ids=IDS_HORS_GARDE)
+def test_exclu_nomme_dans_un_parametre_hors_garde_refuse(app_factory, reseau, reglage, nom, kwargs):
+    """Personne exclue nommée dans un paramètre textuel que `_garde` ne reçoit pas, ou dont le nom est réparti
+    entre deux champs : refus d'exclusion, aucune requête, réglage ouvert ou fermé (`server._garde_exclus`)."""
+    app_factory(famille=True, vivants_recherche=reglage)
+    _exclure(VIVANT_ID)
+    assert getattr(server, nom)(**kwargs) == _refus_exclu(VIVANT_ID)
+    assert not reseau.called
+    assert server.journal_lister() == []
+
+
+def test_exclu_decede_nomme_dans_un_lieu_refuse(app_famille, reseau):
+    _exclure("I2")  # Marie DUPONT, décédée
+    assert server.wikitree_recherche(nom="Martin", prenom="Jean", lieu="chez Marie Dupont") == _refus_exclu("I2")
+    assert not reseau.called
+
+
+def test_excluded_named(tree):
+    """Contrôle pur : réunion des textes, aucune dispense, sans effet sans exclu."""
+    assert privacy.excluded_named(tree, "Lucas MARTIN", "Marie DUPONT") is None  # aucun exclu dans l'arbre
+    tree.personnes["I9"].exclu = True
+    assert privacy.excluded_named(tree, "MARTIN", "", "Rochefort, chez Lucas") == _refus_exclu("I9")
+    assert privacy.excluded_named(tree, "Lucas MARTIN") == _refus_exclu("I9")
+    assert privacy.excluded_named(tree, "MARTIN", "Jean") is None  # nom seul, autre prénom
+    assert privacy.excluded_named(tree, "Lucas", "Dupont") is None
+    assert privacy.excluded_named(tree, "Lucas MARTIN", index_exclus=[]) is None  # l'index fourni fait foi
+    assert privacy.excluded_named(tree, None, 3, "Lucas MARTIN") == _refus_exclu("I9")  # valeurs non textuelles ignorées
+
+
+APPELS_SANS_EXCLU = [
+    ("matchid_recherche", {"nom": "DUPONT", "lieu_naissance": "Lucas MARTIN"}),
+    ("matchid_recherche", {"nom": "Martin", "prenom": "Lucas"}),
+    ("matchid_recherche", {"personne": "I1", "nom": "Martin", "prenom": "Jean", "ne_vers": "1820"}),
+    ("matchid_recherche", {"personne": "I404", "nom": "Zzyzx"}),
+    ("gallica_recherche", {"texte": "mine", "titre": "Lucas MARTIN", "lieu": "Somain"}),
+    ("gallica_recherche", {"texte": "MARTIN", "lieu": "Lucas"}),
+    ("wikitree_recherche", {"nom": "DUPONT", "prenom": "Marie", "lieu": "Lucas MARTIN"}),
+    ("wikidata_sparql", {"requete": 'SELECT ?p WHERE { ?p rdfs:label "Marie Dupont"@fr }'}),
+    ("contexte_bibliographie", {"sujet": "mines", "lieu": "Lucas MARTIN"}),
+]
+
+
+@pytest.mark.parametrize("reglage", ["non", "oui"])
+def test_sans_exclu_le_controle_des_exclus_ne_change_rien(app_factory, monkeypatch, reglage):
+    """Aucune personne exclue dans l'arbre : `_garde_exclus` ne refuse rien et ne change ni les refus, ni les
+    réponses, ni les requêtes envoyées (comparaison avec le contrôle neutralisé)."""
+    a = app_factory(famille=True, vivants_recherche=reglage)
+
+    def releve() -> list:
+        vus = []
+        a.cache.purge()  # deux relevés comparables : aucune réponse servie par le cache
+        for nom, kwargs in APPELS_SANS_EXCLU:
+            with respx.mock(assert_all_called=False) as mock:
+                mock.route(host="gallica.bnf.fr").mock(return_value=httpx.Response(200, text=SRU_VIDE))
+                mock.route().mock(return_value=httpx.Response(200, json=MATCHID_VIDE))
+                r = getattr(server, nom)(**kwargs)
+                envois = [(c.request.method, str(c.request.url), c.request.content) for c in mock.calls]
+            vus.append((nom, sans_journal(r), envois))
+        return vus
+
+    def sans_journal(x):  # identifiants d'entrées du journal : propres à chaque appel
+        if isinstance(x, dict):
+            return {k: sans_journal(v) for k, v in x.items() if k != "journal"}
+        return [sans_journal(v) for v in x] if isinstance(x, list) else x
+
+    assert server._garde_exclus("Lucas MARTIN", "Marie DUPONT", "Jean", "Martin") is None
+    avec = releve()
+    monkeypatch.setattr(server, "_garde_exclus", lambda *textes: None)
+    assert releve() == avec
+    assert any(envois for _, _, envois in avec)  # des requêtes sont réellement parties
+
+
+@pytest.mark.parametrize("reglage", ["non", "oui"])
+def test_garde_limite_connue_vivant_nomme_hors_des_champs_gardes(app_factory, reseau, reglage):
+    """Fige une LIMITE CONNUE, pas une garantie voulue (docs/securite.md, « Limites connues de la garde », point
+    4) : un vivant NON exclu nommé dans un paramètre que `_garde` ne reçoit pas (`lieu`, `titre`,
+    `lieu_naissance`, `lieu_deces`…), ou dont nom et prénom sont répartis entre deux champs gardés séparément,
+    n'est ni refusé réglage fermé ni signalé réglage ouvert. Seul le contrôle des exclus porte sur tous les
+    paramètres ; étendre la garde des vivants changerait le réglage fermé : point laissé au mainteneur."""
+    cas = [("matchid_recherche", {"nom": "DUPONT", "lieu_naissance": "Lucas MARTIN"}),
+           ("matchid_recherche", {"nom": "DUPONT", "lieu_deces": "Lucas MARTIN"}),
+           ("wikitree_recherche", {"nom": "DUPONT", "prenom": "Marie", "lieu": "Lucas MARTIN"}),
+           ("gallica_recherche", {"texte": "mine", "titre": "Lucas MARTIN"}),
+           ("gallica_recherche", {"texte": "MARTIN", "lieu": "Lucas"})]
+    app_factory(famille=True, vivants_recherche=reglage)
+    for nom, kwargs in cas:
+        envois = reseau.call_count
+        r = getattr(server, nom)(**kwargs)
+        assert "refus" not in r and "mise_en_garde" not in r, (reglage, nom, r)
+        assert reseau.call_count > envois, (reglage, nom)
+
+
+# ---------------------------------------------------------------- `oui` sans surveillance : chemins restants (L58)
+
+def test_ecriture_interdite_refus_complete_avant_le_budget(app_recherche_ouverte, reseau, monkeypatch):
+    """`oui` en écriture interdite, appel lié à une enquête : le refus du vivant vient du pré-contrôle
+    (_garde_avant_budget), complété de la phrase qui nomme `oui+autonome` ; le budget n'est pas consulté."""
+    eid = server.enquete_ouvrir("Sans surveillance (fictif)")["id"]
+    app_recherche_ouverte.config.ecriture = "interdite"
+    avant = server.enquete_etat(eid)
+    monkeypatch.setattr(server, "_budget_avant", lambda *a, **kw: pytest.fail("budget consulté avant la garde"))
+    assert server.matchid_recherche(nom="Martin", prenom="Lucas", enquete=eid) == {
+        "refus": f"{REFUS_VIVANT_PAR_NOM} {SANS_EFFET_ECRITURE_INTERDITE}", "vivant": VIVANT_ID}
+    assert server.matchid_recherche(personne=VIVANT_ID, nom="Martin", enquete=eid) == {
+        "refus": f"{REFUS_VIVANT_PAR_ID} {SANS_EFFET_ECRITURE_INTERDITE}"}
+    assert not reseau.called
+    apres = server.enquete_etat(eid)
+    assert (apres["requetes"], apres["reste_a_faire"], apres["consomme"]) == (
+        avant["requetes"], avant["reste_a_faire"], avant["consomme"])
+
+
+def test_ecriture_interdite_courrier_sujet_vivant_refuse(app_factory, tmp_path):
+    """`oui` en écriture interdite : le brouillon d'un courrier au sujet d'un vivant est refusé comme réglage
+    fermé (refus complété), rien n'est écrit."""
+    a = app_factory(famille=True, vivants_recherche="oui", ecriture="interdite", notes_dir=tmp_path / "vault")
+    r = server.courrier_proposer(personne=VIVANT_ID, destinataire=DEST, objet="Demande de copie d'acte",
+                                 corps="Madame, Monsieur, je sollicite l'acte de naissance de Lucas MARTIN.")
+    assert r == {"refus": f"{REFUS_VIVANT_PAR_ID} {SANS_EFFET_ECRITURE_INTERDITE}"}
+    assert not (a.config.notes_dir / "courriers").exists()
