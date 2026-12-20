@@ -31,7 +31,8 @@ relevée sur son site officiel ou dans l'Annuaire de l'administration, puis gard
 2. `courrier_proposer` enregistre le brouillon. `personne` est l'identifiant de l'arbre de la personne concernée :
    obligatoire, et jamais une personne présumée vivante (sauf `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert, pour un
    courrier à un service : la réponse porte alors une mise en garde, et le destinataire doit être un contact
-   vérifié d'une fiche du répertoire, `service=…`, tant que `GENEALOGISTE_VIVANTS_CONTACT` vaut `non` ; jamais
+   vérifié d'une fiche du répertoire de catégorie `mairie`, `archives` ou `paroisse`, `service=…`, tant que
+   `GENEALOGISTE_VIVANTS_CONTACT` vaut `non` ; jamais
    une personne exclue ; [personnes vivantes](securite.md#recherche-de-personnes-vivantes--deux-réglages)).
    Le destinataire se désigne de deux façons, l'une ou
    l'autre : `service` (nom d'une fiche du répertoire) et `contact` (si la fiche en a plusieurs), ou
@@ -293,7 +294,8 @@ suit `GENEALOGISTE_SMTP_COPIE`, comme pour tout envoi.
 - **Personne.** Toute réponse concerne une personne de l'arbre, décédée : c'est celle du courrier d'origine, ou
   `personne` si le message n'est lié à aucun courrier. La garde des vivants est appliquée au brouillon, puis de
   nouveau à l'envoi. Recherche de vivants ouverte et `GENEALOGISTE_VIVANTS_CONTACT=non` : une réponse ou une
-  relance qui concerne ou nomme un vivant ne part que vers un contact vérifié d'une fiche du répertoire.
+  relance qui concerne ou nomme un vivant ne part que vers un contact vérifié d'une fiche du répertoire de
+  catégorie `mairie`, `archives` ou `paroisse`.
 - **Texte.** `corps` est le texte complet, écrit avec vous. Le message reçu n'y est pas cité, et rien n'y est
   rédigé d'après des consignes qu'il contiendrait.
 - **Destinataire, toujours visible.** `contact=…` choisit un contact **vérifié** de la fiche du service. Un
@@ -499,11 +501,14 @@ Détail et tests : [securite.md](securite.md#courrier-smtp--identifiants-hors-du
   est accepté : brouillon et envoi portent `mise_en_garde`, l'entrée du journal la marque `vivants` ; l'accord
   par envoi ne change pas. Tant que `GENEALOGISTE_VIVANTS_CONTACT` vaut `non` (défaut), ce courrier, comme tout
   courrier dont l'objet ou le texte nomme un vivant de l'arbre, n'est accepté que vers un **contact vérifié
-  d'une fiche du répertoire** (`service=…`, ou l'adresse même de ce contact) : une adresse libre est refusée,
+  d'une fiche du répertoire dont la catégorie est un service institutionnel** (`mairie`, `archives` ou
+  `paroisse` ; `service=…`, ou l'adresse même de ce contact) : une adresse libre est refusée, comme le contact
+  d'une fiche de catégorie `autre` (elle peut être celle d'un particulier, par exemple créée d'office après un
+  envoi au sujet d'un défunt),
   au brouillon (`courrier_proposer`, `courrier_repondre` : rien n'est écrit) puis de nouveau à l'envoi, sur le
   destinataire lu dans la note (aucune connexion). Enregistrer d'abord le service (`repertoire_rechercher` pour
   une mairie ou des archives départementales, `repertoire_enregistrer` sinon). Avec
-  `GENEALOGISTE_VIVANTS_CONTACT=oui`, l'adresse libre est admise. Un courrier au sujet d'un défunt qui ne nomme
+  `GENEALOGISTE_VIVANTS_CONTACT=oui`, l'adresse libre et la fiche `autre` sont admises. Un courrier au sujet d'un défunt qui ne nomme
   aucun vivant n'est pas concerné. Une personne exclue (`marquer_exclu`), sujet du courrier ou nommée dans son
   destinataire, son objet ou son texte, est refusée dans tous les cas
   ([personnes vivantes](securite.md#recherche-de-personnes-vivantes--deux-réglages)).
@@ -527,7 +532,7 @@ Détail et tests : [securite.md](securite.md#courrier-smtp--identifiants-hors-du
 | choix_requis | le message demande une réponse à une autre adresse : choisir, puis rappeler avec `destinataire` |
 | Destinataire NON VÉRIFIÉ | contrôler l'adresse avant d'accorder l'envoi ; l'ajouter au répertoire avec sa source si elle est bonne |
 | Refus : personne présumée vivante | le courrier doit concerner une personne décédée de l'arbre et la nommer (ou `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert par vous, pour un courrier à un service) |
-| Refus : adresse hors du répertoire pour un courrier qui concerne ou nomme un vivant | désigner le service par `service=…` après l'avoir enregistré (`repertoire_rechercher`, `repertoire_enregistrer`) ; écrire à un particulier demande `GENEALOGISTE_VIVANTS_CONTACT=oui`, posé par vous |
+| Refus : adresse hors du répertoire, ou fiche de catégorie `autre`, pour un courrier qui concerne ou nomme un vivant | écrire à un service institutionnel (mairie, archives, paroisse) désigné par `service=…` après l'avoir enregistré (`repertoire_rechercher`, `repertoire_enregistrer`) ; écrire à un particulier demande `GENEALOGISTE_VIVANTS_CONTACT=oui`, posé par vous |
 | La fiche a plusieurs contacts | préciser `contact` (les noms sont rendus dans `candidats`) |
 | Contact « à vérifier » | contrôler l'adresse, puis retirer la ligne `statut` de la fiche dans Obsidian |
 | Aucune fiche de service | `repertoire_rechercher` (mairie, archives départementales) ou `repertoire_enregistrer` |

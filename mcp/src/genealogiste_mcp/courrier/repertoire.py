@@ -35,6 +35,10 @@ from .smtp import adresse_valide
 
 DOSSIER = "repertoire"
 CATEGORIES = {"mairie": "mairies", "archives": "archives", "paroisse": "paroisses", "autre": "autres"}
+# Catégories tenues pour des services institutionnels (mairie, service d'archives, paroisse ou diocèse) : les
+# seules vers lesquelles un courrier nommant un vivant part quand le contact de vivants est fermé
+# (server._refus_contact_vivant). « autre » peut être la fiche d'un particulier : jamais ici.
+CATEGORIES_INSTITUTIONNELLES = ("mairie", "archives", "paroisse")
 SECTION = "## Contacts"
 A_VERIFIER = "à vérifier"
 CHAMPS_SERVICE = ("site", "adresse", "code", "annuaire")  # remplis seulement s'ils sont vides

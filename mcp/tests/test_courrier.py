@@ -1628,6 +1628,93 @@ def test_contact_ouvert_repondre(capp, faux_smtp):
     assert server.courrier_envoyer(r["id"])["envoye"] is True
 
 
+# ---- la borne n'accepte que les services institutionnels du répertoire (résiduel de la relecture finale)
+# Une fiche de catégorie « autre » peut être celle d'un particulier : créée d'office après un envoi au sujet d'un
+# défunt, ou par repertoire_enregistrer. Elle ne fait pas de son adresse un service.
+
+ADRESSE_COUSIN = "cousin@famille.example"
+
+
+def _refus_particulier(r: dict, fiche: str) -> None:
+    _refus_contact(r)
+    assert r["vivants"] == ["I9"]
+    for attendu in ("« autre »", fiche, "mairie, archives, paroisse", "GENEALOGISTE_VIVANTS_CONTACT=oui"):
+        assert attendu in r["refus"], r
+
+
+@pytest.mark.parametrize("capp", [OUVERT], indirect=True)
+def test_contact_ferme_fiche_creee_par_un_envoi_a_un_particulier(capp, faux_smtp):
+    """Contournement relevé : un courrier au sujet d'un défunt part vers un particulier (permis), l'envoi crée sa
+    fiche « autre » ; le particulier ne devient pas pour autant un service à qui écrire au sujet d'un vivant."""
+    e = server.courrier_envoyer(server.courrier_proposer("I1", LIBRE, OBJET, CORPS)["id"])
+    assert e["envoye"] is True and "fiche créée" in e["repertoire"]["actions"]
+    (fiche,) = server.repertoire_services()["services"]
+    assert fiche["service"] == "Cousin" and fiche["categorie"] == "autre"
+    avant = sorted(f.name for f in (capp.config.notes_dir / "courriers").iterdir())
+    for kwargs in ({"destinataire": LIBRE}, {"destinataire": ADRESSE_COUSIN}, {"service": "Cousin"}):
+        for personne, corps in (("I9", CORPS_VIVANT), ("I1", CORPS_TIERS)):
+            r = server.courrier_proposer(personne, objet=OBJET_VIVANT, corps=corps, **kwargs)
+            _refus_particulier(r, "Cousin")
+    # relance du courrier d'origine, devenue au sujet d'un vivant : refusée aussi
+    ident = avant[0].removesuffix(".md")
+    _refus_particulier(server.courrier_repondre(ident, corps=REPONSE, personne="I9"), "Cousin")
+    assert sorted(f.name for f in (capp.config.notes_dir / "courriers").iterdir()) == avant
+    assert len(faux_smtp.instances) == 1  # le seul envoi au sujet du défunt
+    # sujet décédé, aucun vivant nommé : la fiche « autre » sert comme avant
+    assert "refus" not in server.courrier_proposer("I1", objet=OBJET + " (bis)", corps=CORPS, service="Cousin")
+
+
+@pytest.mark.parametrize("capp", [OUVERT], indirect=True)
+def test_contact_ferme_fiche_autre_enregistree(capp, faux_smtp):
+    """Contournement relevé : repertoire_enregistrer crée la fiche d'un particulier (catégorie « autre », donnée
+    ou déduite du nom)."""
+    for nom, categorie, adresse in (("Paul Durand", "autre", "paul@durand.example"),
+                                    ("Cousin de Somain", "", ADRESSE_COUSIN)):
+        r = server.repertoire_enregistrer(nom, categorie=categorie, contact="Lui-même", adresse=adresse,
+                                          source="fournie par l'utilisateur")
+        assert r["cree"] is True and r["categorie"] == "autre"
+        _refus_particulier(server.courrier_proposer("I9", objet=OBJET_VIVANT, corps=CORPS_VIVANT, service=nom), nom)
+        _refus_particulier(server.courrier_proposer("I9", adresse, OBJET_VIVANT, CORPS_VIVANT), nom)
+    assert not (capp.config.notes_dir / "courriers").exists() and faux_smtp.instances == []
+
+
+@pytest.mark.parametrize("capp", [OUVERT], indirect=True)
+@pytest.mark.parametrize("nom,categorie", [
+    ("Mairie de Somain", "mairie"), ("Archives départementales du Nord", "archives"),
+    ("Paroisse Saint-Michel de Somain", "paroisse"), ("Bureau de l'état civil de Somain", "mairie")],
+    ids=["mairie", "archives", "paroisse", "categorie-donnee"])
+def test_contact_ferme_services_institutionnels_acceptes(capp, faux_smtp, nom, categorie):
+    r = server.repertoire_enregistrer(nom, categorie=categorie if "Bureau" in nom else "", contact="Accueil",
+                                      adresse="accueil@service.example", source="https://service.example/contact")
+    assert r["cree"] is True and r["categorie"] == categorie
+    r = server.courrier_proposer("I9", objet=OBJET_VIVANT, corps=CORPS_VIVANT, service=nom)
+    assert "refus" not in r and r["mise_en_garde"]["vivants"] == ["I9"]
+    assert server.courrier_envoyer(r["id"])["envoye"] is True
+    assert faux_smtp.instances[0].messages[0][2] == ["accueil@service.example"]
+
+
+@pytest.mark.parametrize("capp", [OUVERT], indirect=True)
+def test_contact_ferme_categorie_relue_a_l_envoi(capp, faux_smtp):
+    """La fiche a pu changer depuis le brouillon : la catégorie est relue à l'envoi, aucune connexion sinon."""
+    _fiche_mairie()
+    ident = server.courrier_proposer("I9", objet=OBJET_VIVANT, corps=CORPS_VIVANT, service="Mairie de Somain")["id"]
+    (fiche,) = (capp.config.notes_dir / "repertoire").rglob("Mairie de Somain.md")
+    fiche.write_text(fiche.read_text(encoding="utf-8").replace('categorie: "mairie"', 'categorie: "autre"'),
+                     encoding="utf-8")
+    r = server.courrier_envoyer(ident)
+    _refus_particulier(r, "Mairie de Somain")
+    assert r["id"] == ident and faux_smtp.instances == []
+
+
+@pytest.mark.parametrize("capp", [OUVERT_CONTACT], indirect=True)
+def test_contact_ouvert_fiche_autre_acceptee(capp, faux_smtp):
+    server.repertoire_enregistrer("Paul Durand", categorie="autre", contact="Lui-même", adresse="paul@durand.example",
+                                  source="fournie par l'utilisateur")
+    r = server.courrier_proposer("I9", objet=OBJET_VIVANT, corps=CORPS_VIVANT, service="Paul Durand")
+    assert "refus" not in r and r["mise_en_garde"]["vivants"] == ["I9"]
+    assert server.courrier_envoyer(r["id"])["envoye"] is True
+
+
 @pytest.mark.parametrize("capp", [OUVERT], indirect=True)
 def test_courrier_exclu_nomme_dans_le_destinataire_refuse(capp, faux_smtp):
     """Exclusion (I1) : la personne exclue nommée dans le destinataire d'un brouillon, ou dans la note relue à

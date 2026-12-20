@@ -309,7 +309,7 @@ l'assistant, et lus au démarrage du serveur.
 | Variable | Valeurs | Défaut | Effet |
 |---|---|---|---|
 | `GENEALOGISTE_VIVANTS_RECHERCHE` | `non` \| `oui` \| `oui+autonome` | `non` | les outils de `GARDE_VIVANTS` acceptent une personne présumée vivante ; `oui+autonome` aussi sans surveillance |
-| `GENEALOGISTE_VIVANTS_CONTACT` | `non` \| `oui` | `non` | `non` : recherche ouverte, un courrier qui concerne ou nomme un vivant ne part que vers un service du répertoire ; `oui` : une adresse libre est admise (répertoire des particuliers : lot à venir) |
+| `GENEALOGISTE_VIVANTS_CONTACT` | `non` \| `oui` | `non` | `non` : recherche ouverte, un courrier qui concerne ou nomme un vivant ne part que vers un service institutionnel du répertoire (fiche `mairie`, `archives` ou `paroisse`) ; `oui` : une adresse libre est admise (répertoire des particuliers : lot à venir) |
 
 - **Valeurs strictes** : toute autre valeur (`1`, `true`, `yes`…) est une erreur de configuration au démarrage ;
   un réglage qui lève une protection ne s'ouvre pas par une valeur approximative. `CONTACT=oui` sans
@@ -323,16 +323,22 @@ l'assistant, et lus au démarrage du serveur.
   ne changent pas : l'accord est donné une fois, par le réglage.
 - **Ce que `CONTACT=non` borne, recherche ouverte** (`server._refus_contact_vivant`) : dès que la garde relève
   un vivant pour un courrier (sujet vivant, ou vivant de l'arbre nommé dans l'objet ou le texte), le courrier
-  n'est accepté que vers un **contact vérifié d'une fiche du répertoire** : `service=` (et `contact=`), ou
-  l'adresse même d'un tel contact. Une adresse libre est refusée, et le refus nomme
-  `GENEALOGISTE_VIVANTS_CONTACT` et la voie à suivre (`repertoire_rechercher`, `repertoire_enregistrer`).
+  n'est accepté que vers un **contact vérifié d'une fiche du répertoire dont la catégorie est un service
+  institutionnel** (`repertoire.CATEGORIES_INSTITUTIONNELLES` : `mairie`, `archives`, `paroisse`, cette dernière
+  couvrant aussi diocèse et évêché) : `service=` (et `contact=`), ou l'adresse même d'un tel contact. Une
+  adresse libre est refusée, de même que le contact d'une fiche de catégorie `autre`, qui peut être celle
+  d'un particulier : une telle fiche est créée d'office après un envoi au sujet d'un défunt à un destinataire
+  nommé, ou par `repertoire_enregistrer`, et ne fait pas de son adresse un service. Le refus dit lequel des
+  deux cas s'applique, nomme `GENEALOGISTE_VIVANTS_CONTACT` et les deux voies : écrire à un service
+  (`repertoire_rechercher`, `repertoire_enregistrer`), ou ouvrir `GENEALOGISTE_VIVANTS_CONTACT=oui`.
   La règle vaut pour le brouillon (`courrier_proposer`, `courrier_repondre` : rien n'est écrit) et elle est
   **rejouée à l'envoi** sur la note relue (`courrier_envoyer` : le destinataire lu dans la note doit être un
-  contact vérifié d'une fiche, quel que soit son lien `service` ; aucune connexion sinon). Avec `CONTACT=oui`,
-  l'adresse libre est admise comme aujourd'hui. Sujet décédé sans vivant nommé, ou recherche fermée : rien ne
-  change. Limite : le répertoire ne distingue pas encore un service d'un particulier (lot à venir) ; une
-  adresse y entre par `repertoire_enregistrer` (accord à chaque appel) ou après un premier envoi au sujet
-  d'un défunt à un destinataire nommé, et vaut ensuite comme contact d'une fiche.
+  contact vérifié d'une telle fiche, quel que soit son lien `service`, et la catégorie est relue dans la fiche ;
+  aucune connexion sinon). Avec `CONTACT=oui`, l'adresse libre et la fiche `autre` sont admises. Sujet décédé
+  sans vivant nommé, ou recherche fermée : rien ne change. La catégorie est celle que porte la fiche : donnée à
+  `repertoire_enregistrer` (accord à chaque appel, service, adresse et source montrés), relevée de l'annuaire
+  officiel par `repertoire_rechercher`, ou déduite du nom du destinataire quand un envoi crée la fiche ; elle
+  n'est pas vérifiée contre un annuaire au moment du courrier.
 - **Ce qui reste refusé, réglage ouvert** : un identifiant **inconnu** de l'arbre (erreur de saisie) et toute
   personne **exclue** (ci-dessous).
 - **Sans surveillance** : `oui` suppose un utilisateur présent. Avec `GENEALOGISTE_ECRITURE=interdite`

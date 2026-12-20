@@ -1821,8 +1821,11 @@ def _refus_courrier(refus: dict) -> dict:
 def _refus_contact_vivant(personne: str, texte: str, adresse: str, services: list) -> dict | None:
     """Contact de vivants fermé (GENEALOGISTE_VIVANTS_CONTACT=non) alors que la recherche est ouverte : un courrier
     dont le sujet est vivant, ou dont l'objet ou le texte nomme un vivant de l'arbre (ceux que la garde relève pour
-    cet appel), n'est accepté que vers un contact vérifié d'une fiche du répertoire ; toute autre adresse est
-    refusée. Appelé après _garde par courrier_proposer et courrier_repondre (avant toute écriture), rejoué par
+    cet appel), n'est accepté que vers un contact vérifié d'une fiche du répertoire dont la catégorie est un service
+    institutionnel (repertoire.CATEGORIES_INSTITUTIONNELLES : mairie, archives, paroisse) ; toute autre adresse est
+    refusée, celle d'une fiche « autre » comprise (fiche possible d'un particulier : créée d'office après un envoi
+    au sujet d'un défunt, ou par repertoire_enregistrer). Catégorie lue dans la fiche à chaque appel. Appelé après
+    _garde par courrier_proposer et courrier_repondre (avant toute écriture), rejoué par
     courrier_envoyer sur le destinataire lu dans la note (avant toute connexion). Recherche fermée (ou `oui` sans
     effet) : rien ici, la garde a déjà refusé tout vivant ; contact ouvert : rien non plus."""
     a = app()
@@ -1833,16 +1836,24 @@ def _refus_contact_vivant(personne: str, texte: str, adresse: str, services: lis
                            avertir=lambda av: vivants.append(av["vivant"]))
     if not vivants:
         return None
-    connu = repertoire.par_adresse(services, adresse) if adresse else None
-    if connu and not connu[1].a_verifier:
+    voulue = (adresse or "").strip().lower()
+    fiches = [s for s in services if voulue and voulue in s.adresses()]  # contacts vérifiés seulement
+    if any(s.champs.get("categorie") in repertoire.CATEGORIES_INSTITUTIONNELLES for s in fiches):
         return None
+    institutionnels = ", ".join(repertoire.CATEGORIES_INSTITUTIONNELLES)
+    if fiches:
+        motif = (f"son destinataire est un contact de la fiche « {fiches[0].nom} », de catégorie "
+                 f"« {fiches[0].champs.get('categorie') or 'inconnue'} », qui n'est pas un service institutionnel "
+                 f"({institutionnels}) et peut être celle d'un particulier")
+    else:
+        motif = "son destinataire n'est pas un contact vérifié d'une fiche du répertoire"
     return {"refus": "Ce courrier concerne ou nomme une personne présumée vivante de l'arbre "
-                     f"({', '.join(vivants)}) et son destinataire n'est pas un contact vérifié d'une fiche du "
-                     "répertoire : avec GENEALOGISTE_VIVANTS_CONTACT=non, un tel courrier ne part que vers un "
-                     "service du répertoire, jamais vers une adresse libre. Enregistrer d'abord le service "
-                     "(repertoire_rechercher pour une mairie ou des archives départementales, sinon "
-                     "repertoire_enregistrer, adresse et source montrées à l'utilisateur), puis le désigner par "
-                     "service=…. Écrire à un particulier au sujet d'un vivant demande "
+                     f"({', '.join(vivants)}) et {motif} : avec GENEALOGISTE_VIVANTS_CONTACT=non, un tel courrier "
+                     f"ne part que vers un service institutionnel du répertoire (catégorie {institutionnels}), "
+                     "jamais vers une adresse libre ni vers une fiche « autre ». Deux voies : écrire à un service, "
+                     "enregistré d'abord (repertoire_rechercher pour une mairie ou des archives départementales, "
+                     "sinon repertoire_enregistrer, adresse et source montrées à l'utilisateur) puis désigné par "
+                     "service=… ; ou, pour écrire à un particulier au sujet d'un vivant, "
                      "GENEALOGISTE_VIVANTS_CONTACT=oui, posé par l'utilisateur dans sa configuration.",
             "vivants": vivants}
 
@@ -1920,8 +1931,8 @@ def courrier_proposer(personne: str, destinataire: str = "", objet: str = "", co
     personne, personne_id, destinataire, objet, service, contact, envoye_le et reponse_le vides ; texte sous
     « ## Texte envoyé »). RIEN n'est envoyé. personne : identifiant de l'arbre de la personne concernée,
     obligatoire (refus sinon, rien d'écrit) ; refus si présumée vivante, sauf GENEALOGISTE_VIVANTS_RECHERCHE ouvert
-    (mise en garde ; le courrier qui concerne ou nomme un vivant ne part alors que vers un service du répertoire,
-    service=…, tant que GENEALOGISTE_VIVANTS_CONTACT=non). Destinataire, l'un OU l'autre : service (nom
+    (mise en garde ; le courrier qui concerne ou nomme un vivant ne part alors que vers un service du répertoire
+    de catégorie mairie, archives ou paroisse, service=…, tant que GENEALOGISTE_VIVANTS_CONTACT=non). Destinataire, l'un OU l'autre : service (nom
     d'une fiche du répertoire, voir repertoire_services) et, si la fiche a plusieurs contacts, contact (son nom) ;
     ou destinataire, UNE adresse, « Mairie de Somain <etat-civil@exemple.fr> » ou l'adresse seule, fournie par
     l'utilisateur ou relevée sur le site officiel du service. Ne jamais deviner une adresse : service inconnu ou

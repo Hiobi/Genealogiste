@@ -63,7 +63,8 @@ Fermé par défaut. L'utilisateur l'ouvre lui-même dans sa configuration, jamai
 `GENEALOGISTE_VIVANTS_RECHERCHE=oui` (ou `oui+autonome` pour l'autoriser aussi sans surveillance) ; état lu par
 `diagnostic(reseau=false)`, contrôle `vivants_reglages`. `GENEALOGISTE_VIVANTS_CONTACT=oui` (contact d'un
 particulier vivant) exige la recherche ouverte ; tant qu'il vaut `non`, un courrier qui concerne ou nomme un
-vivant ne part que vers un service du répertoire (`service=…`), jamais vers une adresse libre.
+vivant ne part que vers un service institutionnel du répertoire (`service=…`, fiche de catégorie mairie,
+archives ou paroisse), jamais vers une adresse libre ni vers une fiche « autre » (particulier possible).
 
 - **Ce que le réglage ouvre** : les outils de recherche externe et le courrier à un service (demande d'un acte
   récent à une mairie) acceptent une personne présumée vivante. Ses nom, prénoms, date et lieu de naissance
