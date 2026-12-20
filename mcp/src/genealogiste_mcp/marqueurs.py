@@ -130,7 +130,8 @@ _GRAVITE_STATUT = {"refute": 0, "contradictoire": 1}
 
 
 def unique(nom: str) -> bool:
-    """Marqueur géré à valeur unique (tout marqueur géré sauf Genealogiste-Association), nom logique ou écrit."""
+    """Marqueur géré à valeur unique (tout marqueur géré sauf ceux de ``MULTIPLES`` : Genealogiste-Association et
+    le marqueur de présence Genealogiste-Exclu), nom logique ou écrit."""
     c = canon(nom)
     return bool(_GERES.match(c or "")) and c not in MULTIPLES
 

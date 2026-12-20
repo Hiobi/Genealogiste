@@ -469,6 +469,22 @@ def test_outil_import_gramps_ajouter_renumerote(app_famille):
     assert jean.uid == "uid-jean-fictif"
 
 
+@pytest.mark.parametrize("suffixe", [".gramps", ".gpkg"])
+def test_outil_import_gramps_marqueur_d_exclusion(app, tmp_path, famille_text, suffixe):
+    """Fichier Gramps portant l'attribut privé Genealogiste-Exclu : Person.exclu relu à l'import."""
+    t = read_gedcom(famille_text)[0]
+    t.personnes["I9"].exclu = True
+    db = tree_to_gramps_stats(t)[0]
+    brut = paquet_gpkg(db, (tmp_path,))[0] if suffixe == ".gpkg" else compresser(db_to_xml(db))
+    assert suffixe == ".gpkg" or b"Genealogiste-Exclu" in gzip.decompress(brut)
+    fichier = tmp_path / f"exclu{suffixe}"
+    fichier.write_bytes(brut)
+    p = server.arbre_importer_gedcom(str(fichier), "remplacer")
+    assert "erreur" not in p, p
+    server.arbre_appliquer(p["jeton"])
+    assert [pid for pid, x in app.tree().personnes.items() if x.exclu] == ["I9"]
+
+
 def test_outil_import_gpkg_medias_en_zone_d_attente(app):
     p = server.arbre_importer_gedcom(str(DESKTOP / "gramps-6.0" / "famille.gpkg"), "remplacer")
     assert "erreur" not in p, p

@@ -678,7 +678,8 @@ def _a_etiquettes(tree: Tree) -> bool:
 
 def to_nodes(tree: Tree, version: int = 7, chercheur: dict[str, str] | None = None) -> list[Node]:
     """``chercheur`` : fiche du chercheur à écrire en ``SUBM`` (#282) ; ``None`` (défaut) : rien, sortie inchangée."""
-    nodes = [_header(version, _a_etiquettes(tree), bool(chercheur), any(p.exclu for p in tree.personnes.values()))]
+    nodes = [_header(version, etiquettes=_a_etiquettes(tree), chercheur=bool(chercheur),
+                     exclus=any(p.exclu for p in tree.personnes.values()))]
     pedi: dict[tuple[str, str], str] = {}
     for fam in tree.familles.values():
         for link in fam.enfants:

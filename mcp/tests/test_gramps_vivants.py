@@ -582,6 +582,9 @@ def test_exclu_attribut_prive_aller_retour(arbre):
     rose = next(p for p in db.all("Person").values() if p["gramps_id"] == "I14")
     assert [(a["type"]["string"], a["private"]) for a in _exclus(rose)] == [("Sosa-Exclu", True)]
     assert gramps_to_tree(db)[0].personnes["I14"].exclu is True
+    # valeur N écrite à la main dans Gramps : pas d'exclusion
+    next(a for a in _exclus(rose))["value"] = "N"
+    assert gramps_to_tree(db)[0].personnes["I14"].exclu is False
 
 
 def test_marquer_exclu_gramps(gapp, fake):
@@ -613,3 +616,22 @@ def test_exclu_gramps_lecture_protectrice_et_prive_repose(gapp, fake):
                               "Test (fictif).")
     server.arbre_appliquer(p["jeton"])
     assert [(a["value"], a["private"]) for a in _exclus(obj(fake, "Person", "I14"))] == [("Y", True)]
+
+
+def test_exclusion_perdue_signalee_gramps(gapp, fake):
+    """Même signal en backend gramps : suppression d'une personne exclue, nommée aux avertissements et au message."""
+    p = server.arbre_proposer([{"op": "marquer_exclu", "personne": "I14", "exclu": True, "motif": "demande (fictif)"}],
+                              "Exclusion", "Test (fictif).")
+    assert not any("Exclusion perdue" in x for x in p["avertissements"])
+    server.arbre_appliquer(p["jeton"])
+    p = server.arbre_proposer([{"op": "marquer_exclu", "personne": "I14", "exclu": False, "motif": "accord (fictif)"}],
+                              "Levée", "Test (fictif).")
+    assert not any("Exclusion perdue" in x for x in p["avertissements"])
+    assert "I14 est déjà exclu(e)" in server.arbre_proposer(
+        [{"op": "marquer_exclu", "personne": "I14", "exclu": True, "motif": "m"}], "t", "j")["erreur"]
+    p = server.arbre_proposer([{"op": "supprimer_personne", "id": "I14", "justification": "erreur de saisie"}],
+                              "Suppression", "Test (fictif).")
+    assert "erreur" not in p, p
+    perdues = [x for x in p["avertissements"] if x.startswith("Exclusion perdue")]
+    assert len(perdues) == 1 and "Rose VIVE [I14]" in perdues[0] and "n'est plus dans l'arbre" in perdues[0]
+    assert "Exclusion perdue : Rose VIVE [I14]" in p["message_de_transaction"]

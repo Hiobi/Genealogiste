@@ -56,6 +56,9 @@ class Ctx:
         self.warnings: list[str] = []
         self.citations_images: list[Citation] = []  # citations à images de la proposition (#246)
         self.proteger: set[str] = set()  # vivants à marquer privés avec leurs données (#264, marquer_vivant prive)
+        # uid des personnes dont l'exclusion cesse de façon assumée : levée par marquer_exclu, ou reprise par la
+        # fiche gardée d'une fusion ; toute autre disparition du marqueur est signalée (_exclusions_perdues)
+        self.exclusions_reglees: set[str] = set()
         self.billets_personnes: dict[str, str] = {}  # billet -> personne du contrôle de contexte (#291)
         self.markdown: dict[str, str] = {}  # texte converti -> Markdown d'origine (format_texte, #291)
 
@@ -1149,6 +1152,7 @@ def op_fusionner_personnes(ctx: Ctx, o: dict) -> None:
         conflits.append(f"exclu : {gone_id} porte le marqueur d'exclusion → fiche fusionnée exclue de la recherche "
                         "et du contact (levée par marquer_exclu seulement)")
     keep.exclu = keep.exclu or gone.exclu
+    ctx.exclusions_reglees.add(gone.uid)  # la fiche absorbée disparaît, son exclusion vit dans la fiche gardée
     keep.extra += [x for x in gone.extra if x not in keep.extra]
     keep.tags += [x for x in gone.tags if x not in keep.tags]
     keep.citations += gone.citations
@@ -1333,7 +1337,12 @@ def op_marquer_exclu(ctx: Ctx, o: dict) -> None:
     motif = motif.strip() if isinstance(motif, str) else ""
     if not motif:
         raise OpError("marquer_exclu : motif obligatoire (pose comme levée du marqueur)")
+    if p.exclu == exclu:
+        raise OpError(f"marquer_exclu : {p.id} est déjà exclu(e)" if exclu else
+                      f"marquer_exclu : {p.id} n'est pas exclu(e)")
     p.exclu = exclu
+    if not exclu:
+        ctx.exclusions_reglees.add(p.uid)
     ctx.summary.append(f"{p.label()} : " + ("exclu(e) de la recherche et du contact" if exclu else
                                            "exclusion de la recherche et du contact levée") + f" (motif : {motif})")
 
@@ -1494,6 +1503,22 @@ def copie_arbre(tree: Tree) -> Tree:
         return copy.deepcopy(tree)
 
 
+def _exclusions_perdues(ctx: Ctx, avant: Tree) -> list[str]:
+    """Une ligne par personne (reconnue par son uid) qui portait le marqueur d'exclusion et ne le porte plus après
+    la proposition, sans ``marquer_exclu`` : import en mode remplacer d'un fichier sans le marqueur, suppression de
+    la personne, toute autre opération. Une exclusion ne se perd jamais sans être nommée."""
+    apres = {p.uid: p for p in ctx.tree.personnes.values()}
+    out = []
+    for p in avant.personnes.values():
+        if not p.exclu or p.uid in ctx.exclusions_reglees or (p.uid in apres and apres[p.uid].exclu):
+            continue
+        quoi = "ne porte plus le marqueur" if p.uid in apres else "n'est plus dans l'arbre"
+        out.append(f"Exclusion perdue : {p.label()}, exclu(e) de la recherche et du contact, {quoi} après cette "
+                   "proposition, sans marquer_exclu. Refuser la proposition, ou reposer le marqueur (marquer_exclu) "
+                   "si la personne reste dans l'arbre.")
+    return out
+
+
 def apply_ops(tree: Tree, ops: list[dict], exiger_source: bool = True, media=None, backend: str = "",
               taches_actives: bool = False, registre=None) -> Ctx:
     """Applique les opérations sur une COPIE de l'arbre ; lève OpError si l'une échoue. media : résolution des
@@ -1526,6 +1551,7 @@ def apply_ops(tree: Tree, ops: list[dict], exiger_source: bool = True, media=Non
     refus, controles = billets.controler_contexte(tree, ctx.tree, ctx.billets_personnes, registre, ctx.markdown)
     if refus:
         raise OpError(" ; ".join(refus))
-    ctx.summary += resume + controles
-    ctx.warnings += avis
+    perdues = _exclusions_perdues(ctx, tree)  # au résumé (historique) et aux avertissements de la proposition
+    ctx.summary += resume + controles + perdues
+    ctx.warnings += avis + perdues
     return ctx
