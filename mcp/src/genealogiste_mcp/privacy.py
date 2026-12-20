@@ -393,6 +393,18 @@ def _names_match(person: dict, mots: set[str]) -> bool:
     return bool(person["prenoms"] & reste)
 
 
+def _designe(person: dict, mots: set[str], structures: set[str], libres: set[str], ne_vers: str) -> bool:
+    """La requête désigne-t-elle cette personne ? ``ne_vers`` décrit la personne des champs ``nom`` / ``prenom`` : une
+    naissance incompatible ne dispense que d'une correspondance faite sur ces seuls champs (``structures``). Une
+    personne que le texte libre nomme (``libres``), ou reconnue seulement en réunissant champs et texte, reste
+    désignée quelle que soit ``ne_vers`` : la date demandée ne dit rien d'un tiers cité dans le texte."""
+    if not _names_match(person, mots):
+        return False
+    if _compatible(person["naissance"], ne_vers):
+        return True
+    return _names_match(person, libres) or not _names_match(person, structures)
+
+
 # Vivants désignés pendant l'appel d'outil en cours, quand la recherche de personnes vivantes est ouverte
 # (GENEALOGISTE_VIVANTS_RECHERCHE) : [{"vivant": <id>}, …], sans doublon. Posée par l'enveloppe des outils du
 # serveur, lue par elle (mise_en_garde de la réponse) et par Journal.add (clé vivants) ; None hors d'un appel
@@ -417,12 +429,19 @@ def external_guard(tree: Tree, personne: str = "", nom: str = "", prenom: str = 
       demandée incompatible avec la sienne, ou requête portant sur la personne décédée désignée par l'identifiant ;
     - personne exclue (``marquer_exclu``), vivante ou non, désignée par l'identifiant, les noms ou le texte :
       refus dans tous les cas, quel que soit ``recherche``, avant tout signalement ; l'identifiant d'une autre
-      personne n'en dispense pas.
+      personne n'en dispense pas, et une naissance demandée incompatible ne dispense que d'une correspondance
+      faite sur ``nom`` / ``prenom``, jamais d'un exclu nommé dans ``texte`` (``_designe``).
 
     ``recherche=True`` (recherche de personnes vivantes ouverte, ``vivants_reglages.recherche_ouverte``) : un vivant
     non exclu n'est plus refusé ; chaque vivant désigné est signalé par ``avertir({"vivant": <id>})``, y compris un
     tiers vivant nommé à côté de la personne désignée par l'identifiant (son propre nom ne dispense alors que
-    d'elle-même). Fonction pure : ni configuration ni état d'appel ici, l'appelant fournit ``recherche`` et
+    d'elle-même) ou nommé dans ``texte`` avec une naissance incompatible avec ``ne_vers`` (``_designe``).
+
+    ``recherche=False``, vivants : comportement d'origine conservé à l'identique, avec ses deux limites connues
+    (docs/securite.md, « Limites connues de la garde (réglage fermé) ») : le nom de la cible décédée dispense aussi
+    d'un tiers vivant nommé à côté d'elle, et ``ne_vers`` dispense aussi d'un vivant nommé dans ``texte``.
+
+    Fonction pure : ni configuration ni état d'appel ici, l'appelant fournit ``recherche`` et
     ``avertir``. ``index`` et ``index_exclus`` : ``living_index`` et ``excluded_index`` déjà calculés (appels en
     série sur le même arbre).
     """
@@ -436,10 +455,11 @@ def external_guard(tree: Tree, personne: str = "", nom: str = "", prenom: str = 
                              "service externe ; vérifier l'identifiant (arbre_recherche)."}
         if tree.personnes[personne].exclu:
             return _refus_exclu(personne)
-    mots = _tokens(nom, prenom, texte)
+    structures, libres = _tokens(nom, prenom), _tokens(texte)
+    mots = structures | libres
     if mots:  # avant tout signalement et avant la dispense de la cible : un exclu n'est jamais dispensé
         for x in excluded_index(tree, today) if index_exclus is None else index_exclus:
-            if _names_match(x, mots) and _compatible(x["naissance"], ne_vers):
+            if _designe(x, mots, structures, libres, ne_vers):
                 return _refus_exclu(x["id"])
     cible = None
     if personne:
@@ -458,11 +478,14 @@ def external_guard(tree: Tree, personne: str = "", nom: str = "", prenom: str = 
     if not recherche and cible and cible["noms"] and _names_match(cible, mots):
         return None
     for v in living_index(tree, today) if index is None else index:
-        if v["id"] != personne and _names_match(v, mots) and _compatible(v["naissance"], ne_vers):
-            if not recherche:
+        if v["id"] == personne:
+            continue
+        if not recherche:  # réglage fermé : règle d'origine, ne_vers dispense aussi d'un vivant nommé dans le texte
+            if _names_match(v, mots) and _compatible(v["naissance"], ne_vers):
                 return {"refus": f"La recherche désigne une personne présumée vivante de l'arbre ({v['id']}) : "
                                  "aucune donnée n'est envoyée à un service externe (RGPD). Pour un homonyme "
                                  "décédé, préciser ne_vers ou l'identifiant de la personne recherchée (personne).",
                         "vivant": v["id"]}
+        elif _designe(v, mots, structures, libres, ne_vers):
             signaler(v["id"])
     return None

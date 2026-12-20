@@ -332,3 +332,5 @@ def test_annulation_qui_leve_une_exclusion_signalee(app_famille):
     r = server.arbre_appliquer(u["jeton"])
     assert "Exclusion perdue : I9 Lucas MARTIN" in r["resume"]
     assert app_famille.tree().personnes["I9"].exclu is False
+    # mode fichier : le commit d'annulation est un git revert, son message ne reprend pas la ligne (docs/operations.md)
+    assert "Exclusion perdue" not in server.arbre_historique(1)[0]["message"]

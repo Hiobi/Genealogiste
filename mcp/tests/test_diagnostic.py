@@ -161,10 +161,15 @@ def test_etat_mises_en_garde(config_factory):
 
 
 def test_mises_en_garde_texte():
-    assert vivants_reglages.MISE_EN_GARDE_RECHERCHE.startswith(
-        "Recherche de personnes vivantes ouverte (GENEALOGISTE_VIVANTS_RECHERCHE). Les nom, prénoms, date et lieu")
-    assert vivants_reglages.MISE_EN_GARDE_RECHERCHE.endswith(
-        "Une personne peut être exclue de toute recherche (marquer_exclu).")
+    """Texte arrêté avec le mainteneur (plan du lot 1, tâche 3), copie fixe : toute retouche du module doit être
+    voulue et relue, d'où l'égalité sur le texte entier."""
+    assert vivants_reglages.MISE_EN_GARDE_RECHERCHE == (
+        "Recherche de personnes vivantes ouverte (GENEALOGISTE_VIVANTS_RECHERCHE). Les nom, prénoms, date et lieu de "
+        "naissance de personnes vivantes partent vers des services tiers et sont inscrits au journal de recherche, "
+        "qui peut être poussé vers un dépôt distant. Deux cadres prévus : usage personnel sur un arbre privé, ou "
+        "usage professionnel dans le cadre d'un mandat ; dans le second le RGPD s'applique en entier et le "
+        "professionnel en répond. Rien de ce qui concerne un vivant ne doit être publié : exports publics et billets "
+        "restent masqués. Une personne peut être exclue de toute recherche (marquer_exclu).")
     assert "GENEALOGISTE_VIVANTS_CONTACT" in vivants_reglages.MISE_EN_GARDE_CONTACT
     assert "marquer_exclu" in vivants_reglages.MISE_EN_GARDE_CONTACT
 

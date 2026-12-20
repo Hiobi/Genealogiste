@@ -503,8 +503,78 @@ def test_garde_ouverte_tiers_meme_patronyme(tree):
         None, [{"vivant": "I9"}, {"vivant": TIERS_ID}])  # la cible vivante n'est signalée qu'une fois
 
 
-def test_garde_fermee_dispense_de_la_cible_inchangee(tree):
+def test_garde_fermee_trou_connu_tiers_vivant_a_cote_de_la_cible_decedee(tree):
+    """Fige un TROU CONNU du réglage fermé, pas une garantie voulue : la cible décédée désignée par `personne=`
+    dispense de tout contrôle dès que son nom figure dans la requête, et le tiers vivant nommé à côté d'elle part
+    sans refus. Gardé tel quel pour la seule contrainte « réglage fermé identique à l'existant » ; point ouvert,
+    consigné dans docs/securite.md (« Limites connues de la garde (réglage fermé) »). Réglage ouvert : le tiers est
+    signalé (test_garde_ouverte_tiers_meme_patronyme)."""
     assert external_guard(_tiers(tree), personne="I1", texte="Jean Martin et Paul Durand") is None
+
+
+# ---------------------------------------------------------------- ne_vers et texte libre (relecture, tâche 6)
+
+def test_garde_ne_vers_ne_dispense_pas_d_un_exclu_nomme_dans_le_texte(tree):
+    """`ne_vers` décrit la personne des champs nom / prenom : il ne dispense pas d'un exclu nommé dans le texte
+    libre, réglage ouvert ou fermé, avec ou sans cible."""
+    _tiers(tree).personnes[TIERS_ID].exclu = True
+    for recherche in (False, True):
+        for cible in ("I1", ""):
+            vus: list[dict] = []
+            r = external_guard(tree, personne=cible, ne_vers="1820", texte="Jean Martin et Paul Durand",
+                               recherche=recherche, avertir=vus.append)
+            assert (r, vus) == (_refus_exclu(TIERS_ID), [])
+        # nom et prénom répartis entre un champ et le texte : la correspondance s'appuie sur le texte, pas de dispense
+        assert external_guard(tree, nom="Durand", ne_vers="1820", texte="Paul",
+                              recherche=recherche) == _refus_exclu(TIERS_ID)
+        # homonyme ancien demandé par les champs seuls : dispense conservée
+        assert external_guard(tree, nom="Durand", prenom="Paul", ne_vers="1820", recherche=recherche) is None
+        # … mais plus si le texte nomme aussi l'exclu
+        assert external_guard(tree, nom="Durand", prenom="Paul", ne_vers="1820", texte="Paul Durand, notaire",
+                              recherche=recherche) == _refus_exclu(TIERS_ID)
+
+
+def test_garde_ouverte_ne_vers_ne_dispense_pas_d_un_vivant_nomme_dans_le_texte(tree):
+    """Réglage ouvert : le tiers vivant nommé dans le texte est signalé même si `ne_vers` est incompatible avec sa
+    naissance ; l'homonyme ancien demandé par nom / prenom seuls ne l'est pas."""
+    _tiers(tree)
+    assert _ouvert(tree, personne="I1", ne_vers="1820", texte="Jean Martin et Paul Durand") == (
+        None, [{"vivant": TIERS_ID}])
+    assert _ouvert(tree, ne_vers="1820", texte="Paul Durand") == (None, [{"vivant": TIERS_ID}])
+    assert _ouvert(tree, nom="Durand", ne_vers="1820", texte="Paul") == (None, [{"vivant": TIERS_ID}])
+    assert _ouvert(tree, nom="Durand", prenom="Paul", ne_vers="1820") == (None, [])
+    assert _ouvert(tree, nom="Durand", prenom="Paul", ne_vers="1985") == (None, [{"vivant": TIERS_ID}])
+
+
+def test_garde_fermee_trou_connu_ne_vers_dispense_d_un_vivant_nomme_dans_le_texte(tree):
+    """Fige un second TROU CONNU du réglage fermé, pas une garantie voulue : avec `ne_vers`, un vivant nommé dans le
+    texte libre dont la naissance est incompatible avec cette date n'est pas refusé. Comportement d'origine, gardé
+    pour la contrainte « réglage fermé identique à l'existant » ; point ouvert consigné dans docs/securite.md."""
+    assert external_guard(_tiers(tree), ne_vers="1820", texte="Paul Durand") is None
+    assert external_guard(tree, ne_vers="1985", texte="Paul Durand")["vivant"] == TIERS_ID
+
+
+def test_ouvert_ne_vers_tiers_dans_le_texte_par_l_outil(app_recherche_ouverte, reseau):
+    """Par l'outil : tiers vivant signalé (mise en garde, journal) malgré `ne_vers` ; tiers exclu refusé, rien
+    n'est envoyé."""
+    _avec_tiers_vivant(app_recherche_ouverte)
+    reseau.mock(return_value=httpx.Response(200, json=MATCHID_VIDE))
+    r = server.matchid_recherche(personne="I1", ne_vers="1820", texte="Jean Martin et Paul Durand")
+    assert r["mise_en_garde"]["vivants"] == [TIERS_ID]
+    assert server.journal_lister(source="matchid")[-1]["vivants"] == [TIERS_ID]
+    envois = reseau.call_count
+    _exclure(TIERS_ID)
+    assert server.matchid_recherche(personne="I1", ne_vers="1820",
+                                    texte="Jean Martin et Paul Durand") == _refus_exclu(TIERS_ID)
+    assert reseau.call_count == envois
+
+
+def test_ferme_ne_vers_exclu_dans_le_texte_refuse_par_l_outil(app_famille, reseau):
+    _avec_tiers_vivant(app_famille)
+    _exclure(TIERS_ID)
+    assert server.matchid_recherche(personne="I1", ne_vers="1820",
+                                    texte="Jean Martin et Paul Durand") == _refus_exclu(TIERS_ID)
+    assert not reseau.called
 
 
 def test_garde_exclu_refuse_avant_tout_signalement(tree):

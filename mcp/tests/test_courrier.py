@@ -106,10 +106,12 @@ def faux_smtp(monkeypatch):
 
 
 @pytest.fixture
-def capp(tmp_path, fixtures):
-    """App avec coffre de notes et arbre famille.ged (I1 Jean MARTIN décédé, I9 Lucas MARTIN vivant)."""
+def capp(tmp_path, fixtures, request):
+    """App avec coffre de notes et arbre famille.ged (I1 Jean MARTIN décédé, I9 Lucas MARTIN vivant). Réglages
+    supplémentaires par paramètre indirect : `@pytest.mark.parametrize("capp", [{"vivants_recherche": "oui"}],
+    indirect=True)` (application construite avec eux, rien n'est modifié après coup)."""
     cfg = Config(data_dir=tmp_path / "donnees", cache_path=tmp_path / "cache.sqlite", notes_dir=tmp_path / "vault",
-                 wikitree_app_id="genealogiste-tests")
+                 wikitree_app_id="genealogiste-tests", **getattr(request, "param", {}))
     a = server.App(cfg, sleeper=lambda s: None)
     a.notes.today = lambda: date(2026, 12, 17)
     server.set_app(a)
@@ -1348,3 +1350,145 @@ def test_tableau_de_bord_sans_reponse_depuis_n_jours():
     assert vue.count('!suite_de AND statut != "clos"') == 2 and 'type = "message" AND dossier = "recus"' in vue
     modele = (racine / "modeles" / "Courrier.md").read_text(encoding="utf-8")
     assert "statut: brouillon\n" in modele and "relance_le:\n" in modele
+
+
+# ------------------------------------------------------------------ recherche de vivants ouverte : envoi et réponse
+RECHERCHE_OUVERTE = pytest.mark.parametrize("capp", [{"vivants_recherche": "oui"}], indirect=True)
+CORPS_VIVANT = ("Madame, Monsieur,\n\nJe sollicite la copie intégrale de l'acte de naissance de Lucas MARTIN.\n\n"
+                "Cordialement,\nUn parent")
+CORPS_TIERS = ("Madame, Monsieur,\n\nJe sollicite la copie intégrale de l'acte de décès de Jean MARTIN, à la "
+               "demande de Lucas MARTIN.\n\nCordialement,\nUn descendant")
+CORPS_EXCLUE = ("Madame, Monsieur,\n\nJe sollicite la copie intégrale de l'acte de décès de Jean MARTIN, époux de "
+                "Marie DUPONT.\n\nCordialement,\nUn descendant")
+
+
+def _mise_en_garde(vivants: list[str]) -> dict:
+    from genealogiste_mcp import vivants_reglages
+    return {"texte": vivants_reglages.MISE_EN_GARDE_RECHERCHE, "vivants": vivants}
+
+
+def _exclure(pid: str) -> None:
+    p = server.arbre_proposer([{"op": "marquer_exclu", "personne": pid, "exclu": True, "motif": "demande (fictif)"}],
+                              "Exclusion", "Test (fictif).")
+    assert "erreur" not in server.arbre_appliquer(p["jeton"])
+
+
+def _refus_exclu(pid: str) -> str:
+    return f"{pid} est exclu(e) de toute recherche (marquer_exclu) : aucune donnée n'est envoyée."
+
+
+def _envois_au_journal() -> list[dict]:
+    return [e for e in server.journal_lister(source="courrier") if e["operation"] == "envoi"]
+
+
+@RECHERCHE_OUVERTE
+def test_ouvert_envoi_au_sujet_d_un_vivant(capp, faux_smtp):
+    """Courrier à un service au sujet d'un vivant, recherche ouverte : envoyé, mise en garde au brouillon et à
+    l'envoi, marque `vivants` (identifiant seul) sur l'entrée du journal."""
+    r = server.courrier_proposer("I9", DEST, "Demande de copie d'un acte de naissance", CORPS_VIVANT)
+    assert "refus" not in r and r["mise_en_garde"] == _mise_en_garde(["I9"])
+    assert faux_smtp.instances == []
+    envoi = server.courrier_envoyer(r["id"])
+    assert envoi["envoye"] is True and envoi["mise_en_garde"] == _mise_en_garde(["I9"])
+    assert len(faux_smtp.instances) == 1 and "Lucas MARTIN" in faux_smtp.instances[0].messages[0][0].get_content()
+    trace = _envois_au_journal()[-1]
+    assert trace["vivants"] == ["I9"] and trace["personne"] == "I9" and trace["statut"] != "erreur"
+    assert "déjà envoyé" in server.courrier_envoyer(r["id"])["refus"] and len(faux_smtp.instances) == 1
+
+
+@RECHERCHE_OUVERTE
+def test_ouvert_envoi_tiers_vivant_ajoute_au_texte(capp, faux_smtp):
+    """La garde est rejouée à l'envoi sur la note relue : un tiers vivant ajouté au texte après le brouillon est
+    relevé à l'envoi (mise en garde, journal), le sujet décédé ne l'est pas."""
+    r = server.courrier_proposer("I1", DEST, OBJET, CORPS)
+    assert "mise_en_garde" not in r
+    note = capp.config.notes_dir / "courriers" / f"{r['id']}.md"
+    note.write_text(note.read_text(encoding="utf-8").replace(CORPS, CORPS_TIERS), encoding="utf-8")
+    envoi = server.courrier_envoyer(r["id"])
+    assert envoi["envoye"] is True and envoi["mise_en_garde"] == _mise_en_garde(["I9"])
+    assert "Lucas MARTIN" in faux_smtp.instances[0].messages[0][0].get_content()
+    assert _envois_au_journal()[-1]["vivants"] == ["I9"]
+
+
+@RECHERCHE_OUVERTE
+def test_ouvert_envoi_sans_vivant_sans_mise_en_garde(capp, faux_smtp):
+    envoi = server.courrier_envoyer(server.courrier_proposer("I1", DEST, OBJET, CORPS)["id"])
+    assert envoi["envoye"] is True and "mise_en_garde" not in envoi
+    assert "vivants" not in _envois_au_journal()[-1]
+
+
+@RECHERCHE_OUVERTE
+def test_ouvert_envoi_echoue_porte_la_mise_en_garde(capp, faux_smtp):
+    """Échec SMTP après la garde : rien n'est parti, l'entrée d'erreur du journal garde la marque."""
+    ident = server.courrier_proposer("I9", DEST, "Demande de copie d'un acte de naissance", CORPS_VIVANT)["id"]
+    faux_smtp.echec_auth = True
+    envoi = server.courrier_envoyer(ident)
+    assert envoi["envoye"] is False and envoi["mise_en_garde"] == _mise_en_garde(["I9"])
+    assert _envois_au_journal()[-1]["vivants"] == ["I9"] and _envois_au_journal()[-1]["statut"] == "erreur"
+    _sans_secret(_traces(capp, envoi))
+
+
+@RECHERCHE_OUVERTE
+@pytest.mark.parametrize("cas", ["sujet", "texte"])
+def test_ouvert_envoi_exclu_refuse(capp, faux_smtp, cas):
+    """Personne exclue après le brouillon, sujet du courrier (vivant) ou nommée dans le texte (défunte) : refus à
+    l'envoi, aucune connexion, note inchangée, rien au journal."""
+    if cas == "sujet":
+        ident, exclu = server.courrier_proposer("I9", DEST, "Demande d'acte", CORPS_VIVANT)["id"], "I9"
+    else:
+        ident, exclu = server.courrier_proposer("I1", DEST, OBJET, CORPS_EXCLUE)["id"], "I2"
+    note = capp.config.notes_dir / "courriers" / f"{ident}.md"
+    avant = note.read_text(encoding="utf-8")
+    _exclure(exclu)
+    r = server.courrier_envoyer(ident)
+    assert r == {"refus": _refus_exclu(exclu), "exclu": exclu, "id": ident}
+    assert faux_smtp.instances == [] and note.read_text(encoding="utf-8") == avant and "envoye_le:\n" in avant
+    assert _envois_au_journal() == []
+
+
+@pytest.mark.parametrize("capp", [{}, {"vivants_recherche": "oui"}], indirect=True, ids=["ferme", "ouvert"])
+def test_envoi_exclu_refuse_quel_que_soit_le_reglage(capp, faux_smtp):
+    ident = server.courrier_proposer("I1", DEST, OBJET, CORPS_EXCLUE)["id"]
+    _exclure("I2")
+    assert server.courrier_envoyer(ident)["refus"] == _refus_exclu("I2") and faux_smtp.instances == []
+
+
+@RECHERCHE_OUVERTE
+def test_ouvert_repondre_vivant_sujet_et_tiers(boite, capp):
+    """Brouillon de réponse, recherche ouverte : tiers vivant nommé dans le corps ou sujet vivant, le brouillon est
+    créé avec sa mise en garde (rien n'est envoyé) ; l'envoi la porte à son tour et marque le journal."""
+    tiers = server.courrier_repondre(boite.id, corps=CORPS_TIERS)
+    assert "refus" not in tiers and tiers["envoye"] is False
+    assert tiers["mise_en_garde"] == _mise_en_garde(["I9"])
+    sujet = server.courrier_repondre(boite.id, corps=REPONSE, personne="I9")
+    assert "refus" not in sujet and sujet["mise_en_garde"] == _mise_en_garde(["I9"])
+    assert 'personne_id: "I9"' in (capp.config.notes_dir / "courriers" / f"{sujet['id']}.md").read_text("utf-8")
+    sans = server.courrier_repondre(boite.id, corps=REPONSE)
+    assert "mise_en_garde" not in sans
+    assert len(FauxSMTP.instances) == 1  # brouillons seulement : le seul envoi est celui de la fixture
+    assert "vivants" not in _envois_au_journal()[-1]
+    envoi = server.courrier_envoyer(tiers["id"])
+    assert envoi["envoye"] is True and envoi["mise_en_garde"] == _mise_en_garde(["I9"])
+    assert "Lucas MARTIN" in _dernier_message().get_content()
+    assert _envois_au_journal()[-1]["vivants"] == ["I9"] and len(FauxSMTP.instances) == 2
+
+
+@RECHERCHE_OUVERTE
+def test_ouvert_repondre_exclu_refuse(boite, capp):
+    """Exclu nommé dans la réponse, ou sujet exclu : aucun brouillon ; exclu ajouté au brouillon à la main : refus
+    à l'envoi, rien n'est envoyé."""
+    brouillon = server.courrier_repondre(boite.id, corps=REPONSE)["id"]
+    _exclure("I2")
+    _exclure("I9")
+    avant = sorted(f.name for f in boite.note.parent.iterdir())
+    r = server.courrier_repondre(boite.id, corps=CORPS_EXCLUE)
+    assert r == {"refus": _refus_exclu("I2"), "exclu": "I2"}
+    r = server.courrier_repondre(boite.id, corps=REPONSE, personne="I9")
+    assert r == {"refus": _refus_exclu("I9"), "exclu": "I9"}
+    assert server.courrier_repondre(boite.id, corps=CORPS_TIERS)["exclu"] == "I9"  # tiers vivant exclu : refusé aussi
+    assert sorted(f.name for f in boite.note.parent.iterdir()) == avant
+    note = capp.config.notes_dir / "courriers" / f"{brouillon}.md"
+    note.write_text(note.read_text(encoding="utf-8").replace(REPONSE, CORPS_EXCLUE), encoding="utf-8")
+    r = server.courrier_envoyer(brouillon)
+    assert r["refus"] == _refus_exclu("I2") and "mise_en_garde" not in r
+    assert len(FauxSMTP.instances) == 1 and "envoye_le:\n" in note.read_text(encoding="utf-8")
