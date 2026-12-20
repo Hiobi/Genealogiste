@@ -330,10 +330,67 @@ def test_courrier_service_sujet_vivant(app_factory, tmp_path, reglage):
 
 
 def test_ouvert_sans_surveillance_reste_ferme(app_factory, reseau):
-    """`oui` avec écriture interdite n'ouvre rien (vivants_reglages.recherche_ouverte) : refus du réglage fermé."""
+    """`oui` avec écriture interdite n'ouvre rien (vivants_reglages.recherche_ouverte) : refus du réglage fermé,
+    complété de la phrase qui nomme `oui+autonome`."""
     app_factory(famille=True, vivants_recherche="oui", ecriture="interdite")
+    assert server.matchid_recherche(personne=VIVANT_ID, nom="Martin") == {
+        "refus": f"{REFUS_VIVANT_PAR_ID} {SANS_EFFET_ECRITURE_INTERDITE}"}
+    assert not reseau.called
+
+
+# ---------------------------------------------------------------- mode sans surveillance (écriture interdite)
+
+SANS_EFFET_ECRITURE_INTERDITE = ("Recherche de vivants sans effet avec GENEALOGISTE_ECRITURE=interdite ; "
+                                 "GENEALOGISTE_VIVANTS_RECHERCHE=oui+autonome pour l'autoriser sans surveillance.")
+
+
+@pytest.fixture
+def app_recherche_ouverte_ecriture_interdite(app_factory):
+    return app_factory(famille=True, vivants_recherche="oui", ecriture="interdite")
+
+
+@pytest.fixture
+def app_autonome_ecriture_interdite(app_factory):
+    return app_factory(famille=True, vivants_recherche="oui+autonome", ecriture="interdite")
+
+
+def test_ecriture_interdite_referme_la_recherche(app_recherche_ouverte_ecriture_interdite, reseau):
+    """`oui` sans surveillance : refus par identifiant comme par nom, complété ; rien ne part, rien au journal."""
+    r = server.matchid_recherche(personne=VIVANT_ID, nom="MARTIN", prenom="Lucas")
+    assert r == {"refus": f"{REFUS_VIVANT_PAR_ID} {SANS_EFFET_ECRITURE_INTERDITE}"}
+    assert "oui+autonome" in r["refus"]
+    assert server.matchid_recherche(nom="Martin", prenom="Lucas") == {
+        "refus": f"{REFUS_VIVANT_PAR_NOM} {SANS_EFFET_ECRITURE_INTERDITE}", "vivant": VIVANT_ID}
+    assert not reseau.called
+    assert server.journal_lister() == []
+
+
+def test_ecriture_interdite_ne_complete_que_le_refus_d_un_vivant(app_factory, reseau):
+    """Identifiant inconnu, personne exclue : refus inchangés, la phrase n'y a pas sa place."""
+    a = app_factory(famille=True, vivants_recherche="oui", ecriture="interdite")
+    inconnu = server.matchid_recherche(personne="I404", nom="Zzyzx")
+    assert "Identifiant inconnu" in inconnu["refus"] and "oui+autonome" not in inconnu["refus"]
+    t = a.store.load()  # arbre_appliquer est refusé en écriture interdite : exclusion posée dans le dépôt
+    t.personnes[VIVANT_ID].exclu = True
+    a.store.write(t)
+    a.store.commit("exclusion (fixture)")
+    assert server.matchid_recherche(personne=VIVANT_ID, nom="Martin") == _refus_exclu(VIVANT_ID)
+    assert server.matchid_recherche(nom="Martin", prenom="Lucas") == _refus_exclu(VIVANT_ID)
+    assert not reseau.called
+
+
+def test_non_avec_ecriture_interdite_refus_inchange(app_factory, reseau):
+    """Réglage `non` avec écriture interdite : refus du réglage fermé, à l'octet près."""
+    app_factory(famille=True, vivants_recherche="non", ecriture="interdite")
     assert server.matchid_recherche(personne=VIVANT_ID, nom="Martin") == {"refus": REFUS_VIVANT_PAR_ID}
     assert not reseau.called
+
+
+def test_oui_autonome_reste_ouvert(app_autonome_ecriture_interdite, reseau):
+    reseau.mock(return_value=httpx.Response(200, json=MATCHID_VIDE))
+    r = server.matchid_recherche(personne=VIVANT_ID, nom="MARTIN", prenom="Lucas")
+    assert "refus" not in r and reseau.called
+    assert r["mise_en_garde"]["vivants"] == [VIVANT_ID]
 
 
 def test_ouvert_par_le_protocole_mcp(app_recherche_ouverte, reseau):

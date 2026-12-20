@@ -8,7 +8,9 @@ Applique les skills `methodologie-gps` et `sources-francaises`.
 
 **Mode** : interactif par défaut (questions permises). Si `$ARGUMENTS` contient `--autonome`, mode autonome
 (`docs/enquetes.md`, section « Mode autonome ») : aucune question pendant l'enquête, arrêt sur budget,
-conclusions déposées dans la file de propositions, compte rendu à format fixe.
+conclusions déposées dans la file de propositions, compte rendu à format fixe. En mode autonome, aucune
+recherche sur une personne présumée vivante sauf si `diagnostic(reseau=false)` montre
+`GENEALOGISTE_VIVANTS_RECHERCHE=oui+autonome` (contrôle `vivants_reglages`), et jamais de courrier envoyé.
 
 0. **État d'enquête** (`docs/enquetes.md`) : `enquete_reprendre()` liste les enquêtes ouvertes. Si l'une
    porte sur ce sujet, `enquete_reprendre(id)` et repartir de `a_faire` (ne jamais relancer `deja_fait`) ;

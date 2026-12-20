@@ -26,6 +26,10 @@ MISE_EN_GARDE_CONTACT = (
 DEPOT_DISTANT = ("Un dépôt distant est configuré (GENEALOGISTE_GIT_REMOTE) : le journal de recherche, où ces "
                  "personnes sont inscrites, y est poussé ; ce dépôt doit rester privé.")
 
+# Complète le refus d'un vivant quand `oui` est sans effet (serveur en écriture interdite, donc sans surveillance).
+REFUS_SANS_SURVEILLANCE = ("Recherche de vivants sans effet avec GENEALOGISTE_ECRITURE=interdite ; "
+                           "GENEALOGISTE_VIVANTS_RECHERCHE=oui+autonome pour l'autoriser sans surveillance.")
+
 
 def recherche_ouverte(config) -> bool:
     """Vrai si une recherche externe sur une personne présumée vivante est permise. `oui` suppose un utilisateur

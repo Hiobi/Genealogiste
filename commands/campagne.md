@@ -8,7 +8,8 @@ Commande prévue pour tourner **sans personne devant l'écran** (`claude -p`, t�
 `docs/campagne.md`). Elle ne pose **aucune question**, n'écrit jamais dans l'arbre et finit toujours par un
 rapport daté. Recommandé pour toute exécution sans surveillance : `GENEALOGISTE_ECRITURE=interdite` dans
 l'environnement du serveur (le serveur refuse alors toute écriture, quel que soit le mode de permission ;
-`docs/securite.md`, « Modes d'exécution »).
+`docs/securite.md`, « Modes d'exécution »). Avec ce réglage, le serveur refuse aussi de lui-même la recherche de
+personnes vivantes sous `GENEALOGISTE_VIVANTS_RECHERCHE=oui` : seul `oui+autonome` l'autorise sans surveillance.
 
 Applique les skills `methodologie-gps` et `sources-francaises`.
 
@@ -22,8 +23,11 @@ Règles de la campagne :
 - ne jamais fixer ni relever un budget (`budget` d'`enquete_ouvrir` / `enquete_noter`) ni rouvrir une enquête
   bloquée : ce sont des écritures soumises à accord. Le budget de chaque enquête est celui des défauts
   `GENEALOGISTE_BUDGET_*` que l'humain a fixés dans l'environnement de la tâche ;
-- aucune recherche externe sur une personne présumée vivante (`arbre_vivant`) ; dans le rapport, désigner les
-  personnes par leur id d'arbre et ne rien recopier d'un vivant.
+- aucune recherche externe sur une personne présumée vivante (`arbre_vivant`), sauf si `diagnostic(reseau=false)`
+  montre `GENEALOGISTE_VIVANTS_RECHERCHE=oui+autonome` (contrôle `vivants_reglages`) ; avec `oui` seul, aucun
+  vivant n'est cherché, et un refus de la garde est consigné sous « Bloqué », jamais contourné ; dans le rapport,
+  désigner les personnes par leur id d'arbre et ne rien recopier d'un vivant ;
+- jamais de courrier envoyé : la campagne n'envoie rien, quel que soit le réglage.
 
 1. **Arguments** : cible = id, nom (`arbre_recherche`, premier résultat sans ambiguïté, sinon consigner
    « cible ambiguë » et s'arrêter à l'étape 6 avec un rapport court) ou `arbre`. `enquetes=N` : nombre
