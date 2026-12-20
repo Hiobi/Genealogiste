@@ -53,37 +53,37 @@ def test_aucune_requete_pour_un_vivant(app_famille, nom, kwargs):
     assert not route.called
 
 
-# Recherche de personnes vivantes ouverte : réponses minimales par service, pour que l'outil aboutisse. Ces outils
-# rendent quand même une erreur (réponse factice non reconnue, paramètres factices insuffisants) : la garde y est
-# vérifiée par le relevé seul, la mise en garde n'accompagnant qu'une réponse sans refus ni erreur.
+# Recherche de personnes vivantes ouverte : réponses minimales par service (Gallica attend du XML).
 SRU_VIDE = ('<srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/">'
             "<srw:numberOfRecords>0</srw:numberOfRecords></srw:searchRetrieveResponse>")
-# courrier_proposer : sans coffre de notes ici ; son acceptation est vérifiée par
-# test_vivants.test_courrier_service_sujet_vivant.
-ERREUR_ADMISE = {"anom_recherche", "archives_registres", "contexte_bibliographie", "courrier_proposer"}
-
-
-def _reseau_factice(mock):
-    mock.route(host="gallica.bnf.fr").mock(return_value=httpx.Response(200, text=SRU_VIDE))
-    return mock.route().mock(return_value=httpx.Response(200, json={}))
+# Cas (outil-paramètre) où aucune requête ne part avec ces paramètres factices : outil local à ce stade (contexte,
+# pistes), paramètres insuffisants (ANOM, bibliographie), brouillon de courrier (rien n'est envoyé). Partout
+# ailleurs, la requête qui désigne le vivant doit être réellement partie.
+SANS_REQUETE = {"anom_recherche-personne", "contexte_bibliographie-personne", "contexte_local-personne",
+                "courrier_proposer-personne", "pistes_contexte-personne"}
 
 
 @pytest.mark.parametrize("nom,kwargs", list(_appels()))
-def test_reglage_ouvert_mise_en_garde_pour_un_vivant(app_recherche_ouverte, monkeypatch, nom, kwargs):
-    """Réglage ouvert : aucun outil gardé ne refuse un vivant non exclu, chacun le relève (une fois) et toute
-    réponse aboutie porte la mise en garde avec son identifiant."""
+def test_reglage_ouvert_mise_en_garde_pour_un_vivant(app_recherche_ouverte, monkeypatch, request, nom, kwargs):
+    """Réglage ouvert : aucun outil gardé ne refuse un vivant non exclu ; chacun le relève, la requête part et la
+    réponse, aboutie ou en erreur, porte la mise en garde avec son identifiant."""
     releves, avertir = [], server._avertir_vivant
     monkeypatch.setattr(server, "_avertir_vivant", lambda av: (releves.append(av["vivant"]), avertir(av))[1])
     with respx.mock(assert_all_called=False) as mock:
-        _reseau_factice(mock)
+        mock.route(host="gallica.bnf.fr").mock(return_value=httpx.Response(200, text=SRU_VIDE))
+        mock.route().mock(return_value=httpx.Response(200, json={}))
         r = getattr(server, nom)(**kwargs)
+        partie = bool(mock.calls)
     assert "refus" not in r, (nom, kwargs, r)
     assert set(releves) == {"I9"}, (nom, kwargs, releves)
-    if nom in ERREUR_ADMISE:
-        assert "erreur" in r or r["mise_en_garde"]["vivants"] == ["I9"], (nom, kwargs, r)
-    else:
-        assert "erreur" not in r and r["mise_en_garde"]["vivants"] == ["I9"], (nom, kwargs, r)
+    assert r["mise_en_garde"]["vivants"] == ["I9"], (nom, kwargs, r)
+    cas = request.node.callspec.id
+    assert partie is (cas not in SANS_REQUETE), (cas, r)
     assert server.AVERTISSEMENTS_VIVANTS.get() is None  # rien ne reste pour l'appel suivant
+
+
+def test_reglage_ouvert_cas_sans_requete_connus():
+    assert SANS_REQUETE <= {p.id for p in _appels()}
 
 
 @pytest.mark.parametrize("nom,kwargs", list(_appels()))

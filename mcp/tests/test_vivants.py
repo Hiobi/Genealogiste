@@ -393,3 +393,134 @@ def test_garde_exclu_vivant_refuse_sans_avertir(tree):
     tree.personnes["I9"].exclu = True
     assert _ouvert(tree, personne="I9") == (_refus_exclu("I9"), [])
     assert _ouvert(tree, nom="Martin", prenom="Lucas") == (_refus_exclu("I9"), [])
+
+
+# ---------------------------------------------------------------- relecture de la tâche 4 (tour 1)
+
+TIERS_ID = "I20"  # Paul DURAND, vivant, ajouté par _avec_tiers_vivant
+DEST = "Mairie <etat-civil@mairie.example>"
+
+
+def _tiers(tree: Tree) -> Tree:
+    tree.personnes[TIERS_ID] = Person(TIERS_ID, noms=[Name(prenoms="Paul", nom="DURAND")],
+                                      evenements=[Event("BIRT", date="1985")])
+    return tree
+
+
+def _avec_tiers_vivant(a) -> None:
+    a.store.write(_tiers(a.store.load()))
+    a.store.commit("tiers vivant (fictif)")
+
+
+def test_ouvert_tiers_vivant_a_cote_d_une_cible_vivante(app_recherche_ouverte, reseau):
+    """Le nom de la cible ne dispense que d'elle-même : le tiers vivant nommé à côté est relevé aussi."""
+    _avec_tiers_vivant(app_recherche_ouverte)
+    reseau.mock(return_value=httpx.Response(200, json=MATCHID_VIDE))
+    r = server.matchid_recherche(personne=VIVANT_ID, texte="Lucas Martin et Paul Durand")
+    assert r["mise_en_garde"]["vivants"] == [VIVANT_ID, TIERS_ID]
+    assert server.journal_lister(source="matchid")[-1]["vivants"] == [VIVANT_ID, TIERS_ID]
+
+
+def test_ouvert_tiers_vivant_a_cote_d_une_cible_decedee(app_recherche_ouverte, reseau):
+    _avec_tiers_vivant(app_recherche_ouverte)
+    reseau.mock(return_value=httpx.Response(200, json=MATCHID_VIDE))
+    r = server.matchid_recherche(personne="I1", texte="Jean Martin et Paul Durand")
+    assert r["mise_en_garde"]["vivants"] == [TIERS_ID]
+    assert server.journal_lister(source="matchid")[-1]["vivants"] == [TIERS_ID]
+
+
+def test_ouvert_courrier_tiers_vivant_dans_le_corps(app_factory, tmp_path):
+    a = app_factory(famille=True, vivants_recherche="oui", notes_dir=tmp_path / "vault")
+    _avec_tiers_vivant(a)
+    r = server.courrier_proposer(personne="I1", destinataire=DEST, objet="Acte de décès de Jean MARTIN",
+                                 corps="Madame, Monsieur, je sollicite l'acte de décès de Jean MARTIN, à la "
+                                       "demande de Paul DURAND.")
+    assert "refus" not in r and r["id"]
+    assert r["mise_en_garde"]["vivants"] == [TIERS_ID]
+
+
+def test_garde_ouverte_tiers_meme_patronyme(tree):
+    """Cible décédée Jean MARTIN, tiers vivant Lucas MARTIN nommé à côté : même patronyme, signalé quand même."""
+    assert _ouvert(tree, personne="I1", texte="Jean Martin, père de Lucas Martin") == (None, [{"vivant": "I9"}])
+    assert _ouvert(_tiers(tree), personne="I9", texte="Lucas Martin et Paul Durand") == (
+        None, [{"vivant": "I9"}, {"vivant": TIERS_ID}])  # la cible vivante n'est signalée qu'une fois
+
+
+def test_garde_fermee_dispense_de_la_cible_inchangee(tree):
+    assert external_guard(_tiers(tree), personne="I1", texte="Jean Martin et Paul Durand") is None
+
+
+def test_garde_exclu_refuse_avant_tout_signalement(tree):
+    """Cible vivante, texte qui nomme un exclu : refus sans qu'avertir ait été appelé."""
+    tree.personnes["I2"].exclu = True
+    assert _ouvert(tree, personne="I9", texte="Lucas Martin et Marie Dupont") == (_refus_exclu("I2"), [])
+
+
+def test_garde_index_exclus_fourni(tree):
+    tree.personnes["I2"].exclu = True
+    index = privacy.excluded_index(tree)
+    assert [x["id"] for x in index] == ["I2"]
+    assert external_guard(tree, nom="Dupont", prenom="Marie", index_exclus=index) == _refus_exclu("I2")
+    assert external_guard(tree, nom="Dupont", prenom="Marie", index_exclus=[]) is None  # l'index fourni fait foi
+
+
+def test_ouvert_erreur_apres_envoi_porte_la_mise_en_garde(app_recherche_ouverte, reseau):
+    """La requête est partie puis le service a échoué : erreur ET mise en garde (décision de relecture)."""
+    reseau.mock(return_value=httpx.Response(500, text="boom"))
+    r = server.matchid_recherche(personne=VIVANT_ID, nom="Martin", prenom="Lucas")
+    assert "erreur" in r and reseau.called
+    assert r["mise_en_garde"]["vivants"] == [VIVANT_ID]
+    assert server.journal_lister(statut="erreur")[-1]["vivants"] == [VIVANT_ID]
+
+
+@pytest.mark.parametrize("reglage", ["non", "oui"])
+def test_courrier_exclu_nomme_dans_le_corps_refuse(app_factory, tmp_path, reglage):
+    a = app_factory(famille=True, vivants_recherche=reglage, notes_dir=tmp_path / "vault")
+    _exclure("I2")
+    r = server.courrier_proposer(personne="I1", destinataire=DEST, objet="Acte de décès de Jean MARTIN",
+                                 corps="Madame, Monsieur, je sollicite l'acte de décès de Jean MARTIN, époux de "
+                                       "Marie DUPONT.")
+    assert r == _refus_exclu("I2")
+    assert not (a.config.notes_dir / "courriers").exists()
+
+
+@pytest.mark.parametrize("reglage,qui", [
+    ("oui", "personnes exclues de toute recherche (marquer_exclu)"),
+    ("non", "personnes exclues de toute recherche (marquer_exclu) ou présumées vivantes de l'arbre")])
+def test_csv_tout_exclu_refus_exact(app_factory, reseau, tmp_path, reglage, qui):
+    app_factory(famille=True, vivants_recherche=reglage)
+    _exclure("I3")
+    f = tmp_path / "lot.csv"
+    f.write_text("Nom,Prenom,Naissance\nMARTIN,Pierre,1846\n", encoding="utf-8")
+    r = server.matchid_appariement_csv(str(f), COLONNES)
+    assert r == {"refus": f"Aucune ligne envoyable : toutes désignent des {qui} ou sont vides.",
+                 "lignes_exclues": [2]}
+    assert not reseau.called
+
+
+def test_csv_tout_vivant_refus_inchange(app_famille, reseau, tmp_path):
+    f = tmp_path / "lot.csv"
+    f.write_text("Nom,Prenom,Naissance\nMARTIN,Lucas,1990\n", encoding="utf-8")
+    assert server.matchid_appariement_csv(str(f), COLONNES)["refus"] == (
+        "Aucune ligne envoyable : toutes désignent des personnes présumées vivantes ou sont vides.")
+
+
+def test_ouvert_puis_ferme_meme_application(app_recherche_ouverte, reseau):
+    """Réglage refermé sur la même application, dans le même processus : le second appel est refusé, rien ne part,
+    aucune mise en garde ne survit au premier."""
+    reseau.mock(return_value=httpx.Response(200, json=MATCHID_VIDE))
+    assert "mise_en_garde" in server.matchid_recherche(personne=VIVANT_ID, nom="Martin", prenom="Lucas")
+    envois = reseau.call_count
+    app_recherche_ouverte.config.vivants_recherche = "non"
+    assert server.matchid_recherche(personne=VIVANT_ID, nom="Martin", prenom="Lucas") == {"refus": REFUS_VIVANT_PAR_ID}
+    assert server.matchid_recherche(nom="Martin", prenom="Lucas", ne_vers="1990")["vivant"] == VIVANT_ID
+    assert reseau.call_count == envois
+
+
+def test_mise_en_garde_sur_une_copie(app_recherche_ouverte, monkeypatch):
+    """La réponse de l'outil n'est pas modifiée en place : la mise en garde est posée sur une copie."""
+    from genealogiste_mcp.sources import matchid
+    rendu = {"source": "matchid", "resultats": []}
+    monkeypatch.setattr(matchid, "search", lambda *a, **kw: rendu)
+    r = server.matchid_recherche(personne=VIVANT_ID)
+    assert r["mise_en_garde"]["vivants"] == [VIVANT_ID] and r is not rendu and "mise_en_garde" not in rendu

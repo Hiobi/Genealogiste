@@ -297,8 +297,9 @@ def _avertir_vivant(avertissement: dict) -> None:
 
 class _MiseEnGardeVivants:
     """Cadre d'appel des outils (ServeurMCP.cadre) : relevé des vivants remis à zéro avant chaque appel d'outil,
-    mise en garde ajoutée à la réponse quand une requête sur un vivant est partie, relevé rendu ensuite (aucun
-    état d'un appel au suivant). Un outil appelé depuis un autre partage le relevé de l'appel englobant."""
+    mise en garde ajoutée (sur une copie) à toute réponse sans refus dès qu'un vivant a été relevé, erreur comprise
+    (la requête a pu partir), relevé rendu ensuite (aucun état d'un appel au suivant). Un outil appelé depuis un
+    autre partage le relevé de l'appel englobant."""
 
     def ouvrir(self):
         if AVERTISSEMENTS_VIVANTS.get() is not None:
@@ -307,9 +308,9 @@ class _MiseEnGardeVivants:
 
     def completer(self, resultat):
         releves = AVERTISSEMENTS_VIVANTS.get()
-        if releves and isinstance(resultat, dict) and "refus" not in resultat and "erreur" not in resultat:
-            resultat["mise_en_garde"] = {"texte": vivants_reglages.MISE_EN_GARDE_RECHERCHE,
-                                         "vivants": [r["vivant"] for r in releves]}
+        if releves and isinstance(resultat, dict) and "refus" not in resultat:  # erreur comprise : c'est parti
+            return {**resultat, "mise_en_garde": {"texte": vivants_reglages.MISE_EN_GARDE_RECHERCHE,
+                                                  "vivants": [r["vivant"] for r in releves]}}
         return resultat
 
     def clore(self, jeton) -> None:
@@ -557,23 +558,28 @@ def matchid_appariement_csv(chemin_csv: str, colonnes: dict, sep: str = ",", for
     (marquer_exclu) ne partent jamais (lignes_exclues)."""
     a = app()
     t = a.tree()
-    index = privacy.living_index(t)
+    index, index_exclus = privacy.living_index(t), privacy.excluded_index(t)
     recherche = vivants_reglages.recherche_ouverte(a.config)
     exclus: list[str] = []
 
     def exclure(c: dict) -> bool:
         nom = c.get("lastName", "") or c.get("legalName", "")
         refus = privacy.external_guard(t, nom=nom, prenom=c.get("firstName", ""), ne_vers=c.get("birthDate", ""),
-                                       index=index, recherche=recherche, avertir=_avertir_vivant)
+                                       index=index, recherche=recherche, avertir=_avertir_vivant,
+                                       index_exclus=index_exclus)
         if refus and "exclu" in refus:
             exclus.append(refus["exclu"])
         return refus is not None
 
     out = matchid.bulk_submit(a.sctx, chemin_csv, colonnes, sep, format_date, candidats, exclure)
-    if exclus and out.get("lignes_exclues"):
-        out["note"] = (f"{len(out['lignes_exclues'])} ligne(s) non envoyée(s) : personnes exclues de toute "
-                       "recherche (marquer_exclu) ou présumées vivantes de l'arbre. Numéros de ligne du fichier "
-                       "d'origine.")
+    if exclus and out.get("lignes_exclues"):  # textes de matchid.bulk_submit : ils ne parlent que des vivants
+        qui = "personnes exclues de toute recherche (marquer_exclu)" + (
+            "" if recherche else " ou présumées vivantes de l'arbre")
+        if "refus" in out:
+            out["refus"] = f"Aucune ligne envoyable : toutes désignent des {qui} ou sont vides."
+        else:
+            out["note"] = (f"{len(out['lignes_exclues'])} ligne(s) non envoyée(s) : {qui}. Numéros de ligne du "
+                           "fichier d'origine.")
     return out
 
 
