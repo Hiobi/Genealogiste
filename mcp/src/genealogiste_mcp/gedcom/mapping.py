@@ -385,12 +385,13 @@ def read_gedcom(text: str) -> tuple[Tree, dict]:
                     p.notes.append(c.value)
                 elif c.tag == "SNOTE":
                     p.notes.append("@" + strip_xref(c.value) + "@")
-                elif c.tag in ("_VIVANT", "UID", "_UID") or not _not_private(c) or not _non_etiquette(c):
+                elif c.tag in ("_VIVANT", "_EXCLU", "UID", "_UID") or not _not_private(c) or not _non_etiquette(c):
                     continue
                 else:
                     p.extra.append(c.to_dict())
             vivant = _retenu(r, ("_VIVANT",), marqueurs.VIVANT)  # le plus protecteur s'il y en a plusieurs (#311)
             p.vivant = vivant.value if vivant else ""
+            p.exclu = marqueurs.exclu(c.value for c in r.children if c.tag == "_EXCLU")
             p.extra += _doublons(r, "vivant", "uid")
             tree.personnes[p.id] = p
         elif tag == "FAM":
@@ -621,16 +622,17 @@ def _w_event(parent: Node, e: Event, version: int) -> None:
     _extra_uid(n, e.extra, version, e.uid)
 
 
-def _header(version: int, etiquettes: bool = False, chercheur: bool = False) -> Node:
+def _header(version: int, etiquettes: bool = False, chercheur: bool = False, exclus: bool = False) -> Node:
     """En-tête ; ``_ETIQUETTE`` n'est déclarée que si l'arbre porte des étiquettes (#262) : un fichier sans
-    étiquette reste identique octet pour octet à celui des versions précédentes. ``chercheur`` : renvoi ``SUBM`` vers
+    étiquette reste identique octet pour octet à celui des versions précédentes ; de même ``_EXCLU`` (``exclus``),
+    déclarée seulement si une personne porte le marqueur d'exclusion. ``chercheur`` : renvoi ``SUBM`` vers
     l'enregistrement du chercheur (#282), absent par défaut (même octets qu'avant)."""
     h = Node("HEAD")
     gedc = h.add("GEDC")
     if version >= 7:
         gedc.add("VERS", "7.0")
         schma = h.add("SCHMA")
-        for t in EXTENSIONS + ([GEDCOM_TAG] if etiquettes else []):
+        for t in EXTENSIONS + ([GEDCOM_TAG] if etiquettes else []) + (["_EXCLU"] if exclus else []):
             schma.add("TAG", f"{t} {EXT_DOC}#{t.lower()}")
     else:
         gedc.add("VERS", "5.5.1")
@@ -676,7 +678,8 @@ def _a_etiquettes(tree: Tree) -> bool:
 
 def to_nodes(tree: Tree, version: int = 7, chercheur: dict[str, str] | None = None) -> list[Node]:
     """``chercheur`` : fiche du chercheur à écrire en ``SUBM`` (#282) ; ``None`` (défaut) : rien, sortie inchangée."""
-    nodes = [_header(version, _a_etiquettes(tree), bool(chercheur))]
+    nodes = [_header(version, etiquettes=_a_etiquettes(tree), chercheur=bool(chercheur),
+                     exclus=any(p.exclu for p in tree.personnes.values()))]
     pedi: dict[tuple[str, str], str] = {}
     for fam in tree.familles.values():
         for link in fam.enfants:
@@ -720,6 +723,8 @@ def to_nodes(tree: Tree, version: int = 7, chercheur: dict[str, str] | None = No
             else:
                 r.add("NOTE", note)
         r.add_if("_VIVANT", p.vivant)
+        if p.exclu:
+            r.add("_EXCLU", "Y")
         _w_etiquettes(r, p.tags)
         if p.prive:
             r.add("RESN", "PRIVACY")

@@ -40,8 +40,10 @@ from ..fichiers import LecteurJsonl, ajouter_jsonl
 from ..gedcom.mapping import write_gedcom
 from ..models import Tree
 from ..taches import lignes as lignes_taches
+from ..tree.ops import avis_exclusion_perdue, ligne_exclusion_perdue
 from ..tree.proposals import (
     CONSIGNE,
+    REMEDE_ANNULATION,
     TTL_SECONDS,
     ProposalError,
     TokenStore,
@@ -75,6 +77,7 @@ from .mapping import (
     lignes_etiquettes,
     migrer_marqueurs,
     normaliser_types,
+    personne_exclue,
     proof_only,
     summarize,
     touched_keys,
@@ -1293,15 +1296,32 @@ class GrampsBackend:
         envoyes = entry.get("medias_apres_envoi") or {}
         items = [{**i, "new": envoyes[i["handle"]]} if i["_class"] == "Media" and i.get("new") is not None
                  and i["handle"] in envoyes else i for i in entry["items"]]
+        perdues = self._exclusions_defaites(db, entry["items"])
+        if perdues:
+            message += "\n\n" + "\n".join(ligne_exclusion_perdue(p) for p in perdues)
         token = self.tokens.create({"type": "annulation", "annule": reference, "items": items,
-                                    "message": message, "resume": [f"Annulation de {reference} : {title}"]})
+                                    "message": message, "resume": [f"Annulation de {reference} : {title}",
+                                                                   *(ligne_exclusion_perdue(p) for p in perdues)]})
         inverse = self._preview(entry["items"])
         rev = {"add": "delete", "delete": "add"}
         if lignes := lignes_etiquettes(db, [{**i, "type": rev.get(i["type"], "update"), "old": i.get("new"),
                                              "new": i.get("old")} for i in entry["items"]]):
             inverse["etiquettes"] = lignes  # étiquettes restaurées par l'annulation (#262)
         return {"jeton": token, "expire_dans_minutes": TTL_SECONDS // 60, "annule": {"id": reference, "titre": title},
-                "transaction_inverse": inverse, "consigne": CONSIGNE}
+                "transaction_inverse": inverse, "consigne": CONSIGNE,
+                "avertissements": [avis_exclusion_perdue(p, "ne le sera plus après cette annulation",
+                                                        REMEDE_ANNULATION) for p in perdues]}
+
+    def _exclusions_defaites(self, db: GrampsDb, items: list[dict]) -> list:
+        """Personnes dont la transaction à annuler a posé le marqueur d'exclusion (ou qu'elle a créées avec) et qui
+        le portent encore : l'annulation le leur retire, ou les retire, sans marquer_exclu."""
+        poses = {i["handle"] for i in items if i["_class"] == "Person" and personne_exclue(i.get("new"))
+                 and not personne_exclue(i.get("old"))}
+        ids = {(db.get("Person", h) or {}).get("gramps_id") for h in poses if personne_exclue(db.get("Person", h))}
+        if not ids:
+            return []
+        tree = gramps_to_tree(db, self.taches)[0]
+        return [p for pid, p in tree.personnes.items() if pid in ids]
 
     def cancel(self, token: str) -> bool:
         return self.tokens.cancel(token)

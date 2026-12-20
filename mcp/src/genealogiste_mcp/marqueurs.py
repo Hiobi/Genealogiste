@@ -82,8 +82,11 @@ AUTO = {GENEALOGISTE: "Genealogiste:auto", SOSA: "Sosa:auto"}
 _PREFIXES_GRAMPS = {GENEALOGISTE: "Genealogiste-", SOSA: "Sosa-"}
 # Attributs gérés (forme sans préfixe) ; seuls ceux-ci sont reconnus et migrés, jamais un attribut utilisateur.
 _GERES = re.compile(r"^(?P<pre>Sosa-|Genealogiste-)(?P<nom>UID|UID noms|Statut|Statut nom .+|Statut filiation .+|"
-                    r"Association|Vivant|Fichier)$")
-MULTIPLES = {"Genealogiste-Association"}  # attribut à valeurs multiples (un par intervenant)
+                    r"Association|Vivant|Fichier|Exclu)$")
+EXCLU = "Genealogiste-Exclu"  # marqueur de présence « ne pas chercher, ne pas contacter » (marquer_exclu)
+# Attributs sans valeur unique à arbitrer : valeurs multiples (un par intervenant) ou marqueur de présence (plusieurs
+# exemplaires valent un seul : jamais un « doublon » au sens de #311).
+MULTIPLES = {"Genealogiste-Association", EXCLU}
 
 
 def canon(nom: str) -> str:
@@ -127,9 +130,17 @@ _GRAVITE_STATUT = {"refute": 0, "contradictoire": 1}
 
 
 def unique(nom: str) -> bool:
-    """Marqueur géré à valeur unique (tout marqueur géré sauf Genealogiste-Association), nom logique ou écrit."""
+    """Marqueur géré à valeur unique (tout marqueur géré sauf ceux de ``MULTIPLES`` : Genealogiste-Association et
+    le marqueur de présence Genealogiste-Exclu), nom logique ou écrit."""
     c = canon(nom)
     return bool(_GERES.match(c or "")) and c not in MULTIPLES
+
+
+def exclu(valeurs) -> bool:
+    """Marqueur d'exclusion lu de ses exemplaires (balises ``_EXCLU``, attributs ``Genealogiste-Exclu``) : exclu dès
+    qu'un exemplaire est présent, quelle que soit sa valeur, sauf ``N`` écrit à la main. Lecture la plus protectrice :
+    un exemplaire suffit ; seul ``Y`` est écrit."""
+    return any((v or "").strip().upper() != "N" for v in valeurs)
 
 
 def rang_vivant(valeur: str) -> int:

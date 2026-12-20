@@ -16,7 +16,8 @@ l'utilisateur) enregistre le brouillon dans une note (rien n'est envoyé) et ren
 courrier déjà adressé au même service. `courrier_envoyer(id)` l'envoie après l'accord explicite de l'utilisateur,
 un courrier à la fois. Adresse jamais devinée ni reconstituée d'après un domaine ; un contact « à vérifier »
 (appris d'une réponse reçue) n'est validé que par l'utilisateur, dans la fiche ; jamais pour une personne présumée
-vivante ; ne jamais lire le `.env` ni demander le mot de passe SMTP.
+vivante, sauf `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert (courrier à un service, mise en garde relayée), ni pour une
+personne exclue ; ne jamais lire le `.env` ni demander le mot de passe SMTP.
 
 Réponses : `courrier_releve` liste celles qui se rattachent à un courrier, `courrier_reponse_enregistrer` les
 range dans la note ; `courrier_non_rattaches` puis `courrier_rattacher(id, reference)` pour une réponse venue
@@ -51,9 +52,38 @@ descendants, conjoint, représentant légal ; sinon extrait sans filiation. Dér
 - Présomption de vie : pas de décès sourcé et naissance estimée il y a moins de 100 ans (estimation depuis
   naissance, mariage − 25, premier enfant − 25, parent + 25). Sans aucune date : présumée vivante.
 - Ne jamais envoyer de données d'une personne vivante à un service externe (les outils refusent avec
-  `personne=<id>`). Exports et récits : vivants masqués par défaut.
+  `personne=<id>`), sauf réglage ouvert par l'utilisateur : voir « Rechercher un vivant ». Exports et récits :
+  vivants masqués par défaut, quel que soit ce réglage.
 - Publication d'un arbre en ligne : uniquement les défunts, ou consentement des vivants (CNIL).
 - Marquer une personne décédée dont on ignore la date : `marquer_vivant` (vivant = "N") avec justification.
+
+## Rechercher un vivant
+
+Fermé par défaut. L'utilisateur l'ouvre lui-même dans sa configuration, jamais l'assistant :
+`GENEALOGISTE_VIVANTS_RECHERCHE=oui` (ou `oui+autonome` pour l'autoriser aussi sans surveillance) ; état lu par
+`diagnostic(reseau=false)`, contrôle `vivants_reglages`. `GENEALOGISTE_VIVANTS_CONTACT=oui` (contact d'un
+particulier vivant) exige la recherche ouverte ; tant qu'il vaut `non`, un courrier qui concerne ou nomme un
+vivant ne part que vers un service institutionnel du répertoire (`service=…`, fiche de catégorie mairie,
+archives ou paroisse), jamais vers une adresse libre ni vers une fiche « autre » (particulier possible).
+
+- **Ce que le réglage ouvre** : les outils de recherche externe et le courrier à un service (demande d'un acte
+  récent à une mairie) acceptent une personne présumée vivante. Ses nom, prénoms, date et lieu de naissance
+  partent alors chez des tiers et sont inscrits au journal de recherche, qui peut être poussé vers un dépôt
+  distant (à garder privé).
+- **Mise en garde** : chaque réponse qui a désigné un vivant porte `mise_en_garde` (texte, identifiants) ; la
+  relayer à l'utilisateur telle quelle, sans la résumer ni la taire.
+- **Deux cadres prévus** : usage personnel sur un arbre privé, ou usage professionnel dans le cadre d'un
+  mandat ; dans le second le RGPD s'applique en entier (base légale, information des personnes, durée de
+  conservation, registre des traitements) et le professionnel en répond. L'assistant ne donne pas d'avis
+  juridique sur un cas : il rappelle ces points et renvoie à la CNIL.
+- **Jamais publié** : exports publics, billets et fiches de notes masquées ne changent pas ; rien de ce qui
+  concerne un vivant ne sort dans une publication, réglage ouvert ou non.
+- **Personne exclue** : une opposition ou la protection d'un proche se consigne par
+  `arbre_proposer([{"op": "marquer_exclu", "personne": id, "exclu": true, "motif": …}])` ; la personne est alors
+  refusée par toute recherche et tout courrier, quel que soit le réglage. Ne jamais contourner ce refus (autre
+  outil, nom sans identifiant).
+- **Acte de moins de 75 ans** : la copie intégrale reste réservée aux personnes citées plus haut ; le réglage
+  ne change rien à la communicabilité, il permet seulement de préparer la demande.
 
 ## Sites et CGU
 Consultation en lecture seule, dans la session de l'utilisateur ; pas d'extraction massive ni de

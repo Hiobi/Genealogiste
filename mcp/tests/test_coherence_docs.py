@@ -139,3 +139,68 @@ def test_chercheur_verse_les_pistes_a_tester_jamais_les_pistes_de_contexte_seul(
     assert "`pistes_contexte(personne=<id>" in texte and "depot.enquete_noter" in texte
     assert "statut: a_tester" in texte and "statut: contexte_seul" in texte
     assert "ne deviennent **jamais** une tâche" in texte
+
+
+# ---------------------------------------------------------------- personnes vivantes : interdit nuancé par le réglage
+
+NUANCE_VIVANTS = ("rien sur les personnes vivantes vers l'extérieur, sauf GENEALOGISTE_VIVANTS_RECHERCHE ouvert par "
+                  "l'utilisateur (mise en garde relayée) ; jamais dans une publication ; jamais une personne exclue")
+
+
+def test_instructions_du_serveur_nuancent_l_interdit_sur_les_vivants():
+    assert NUANCE_VIVANTS in " ".join(server.INSTRUCTIONS.split())
+
+
+@pytest.mark.parametrize("rel", ["agents/chercheur.md", "commands/acte.md", "commands/enquete.md",
+                                 "commands/cherche.md", "commands/descendance.md", "skills/genealogiste/SKILL.md",
+                                 "skills/methodologie-gps/SKILL.md", "skills/droit-communicabilite/SKILL.md"])
+def test_consignes_nuancent_l_interdit_sur_les_vivants(rel):
+    """Là où une consigne interdit toute recherche externe sur un vivant, elle dit aussi le réglage qui la lève,
+    la mise en garde à relayer et la personne exclue, toujours refusée."""
+    texte = " ".join((ROOT / rel).read_text(encoding="utf-8").split())
+    assert "`GENEALOGISTE_VIVANTS_RECHERCHE` ouvert" in texte, rel
+    assert "exclue" in texte and ("mise_en_garde" in texte or "mise en garde" in texte), rel
+
+
+@pytest.mark.parametrize("rel", ["agents/chercheur.md", "commands/acte.md", "commands/enquete.md",
+                                 "commands/cherche.md", "commands/descendance.md", "skills/genealogiste/SKILL.md",
+                                 "skills/methodologie-gps/SKILL.md"])
+def test_consignes_disent_le_defaut_ferme_et_ou_lire_l_etat(rel):
+    texte = " ".join((ROOT / rel).read_text(encoding="utf-8").split())
+    assert "`diagnostic(reseau=false)`, contrôle `vivants_reglages`" in texte, rel
+    if rel != "commands/descendance.md":
+        assert "fermé par défaut ; état : `diagnostic(reseau=false)`, contrôle `vivants_reglages`" in texte, rel
+
+
+def test_instructions_du_serveur_disent_le_defaut_ferme_et_ou_lire_l_etat():
+    """Instructions du serveur MCP : texte brut (sans accents graves), même consigne que les commandes."""
+    texte = " ".join(server.INSTRUCTIONS.split())
+    assert "fermé par défaut ; état : diagnostic(reseau=false), contrôle vivants_reglages" in texte
+
+
+def test_skill_droit_section_rechercher_un_vivant():
+    texte = (ROOT / "skills/droit-communicabilite/SKILL.md").read_text(encoding="utf-8")
+    section = texte.split("## Rechercher un vivant", 1)[1].split("\n## ", 1)[0]
+    for attendu in ("GENEALOGISTE_VIVANTS_RECHERCHE=oui", "oui+autonome", "GENEALOGISTE_VIVANTS_CONTACT=oui",
+                    "`mise_en_garde`", "marquer_exclu", "vivants_reglages", "Jamais publié"):
+        assert attendu in section, attendu
+
+
+def test_securite_documente_les_reglages_et_les_limites_connues():
+    texte = (ROOT / "docs/securite.md").read_text(encoding="utf-8")
+    section = texte.split("### Recherche de personnes vivantes : deux réglages", 1)[1].split("\n### ", 1)[0]
+    for attendu in ("GENEALOGISTE_VIVANTS_RECHERCHE", "GENEALOGISTE_VIVANTS_CONTACT", "oui+autonome",
+                    "GENEALOGISTE_ECRITURE=interdite", "`mise_en_garde`", "`vivants`", "GENEALOGISTE_GIT_REMOTE",
+                    "`vivants_reglages`", "marquer_exclu", "Exclusion perdue", "Publication : inchangée"):
+        assert attendu in section, attendu
+    limites = texte.split("\n### Limites connues de la garde (réglage fermé)\n", 1)[1].split("\n### ", 1)[0]
+    assert all(f"\n{n}. " in limites for n in (1, 2, 3, 4)) and "`lieu_naissance`" in limites
+    assert "`ne_vers`" in limites and "`personne=`" in limites and "index.md" in limites and "source" in limites
+    from genealogiste_mcp import privacy
+    assert "« Limites connues de la garde (réglage fermé) », points 1 et 2" in " ".join(
+        privacy.external_guard.__doc__.split())
+    lien = "docs/securite.md#recherche-de-personnes-vivantes--deux-réglages"
+    assert lien in (ROOT / "README.md").read_text(encoding="utf-8")
+    for page in ("wiki/Configuration.md", "wiki/Confidentialite.md"):
+        assert lien in (ROOT / page).read_text(encoding="utf-8"), page
+    assert "GENEALOGISTE_VIVANTS_CONTACT" in (ROOT / "wiki/Configuration.md").read_text(encoding="utf-8")

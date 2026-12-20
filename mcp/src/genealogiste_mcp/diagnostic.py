@@ -15,7 +15,7 @@ from importlib import metadata
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
-from . import erreurs, menage
+from . import erreurs, menage, vivants_reglages
 from .courrier import smtp as smtp_courrier
 
 GO = 1024**3
@@ -113,6 +113,18 @@ REMEDE_CONTACT = {
 }
 
 
+def _controle_vivants_reglages(config) -> dict:
+    """Recherche de personnes vivantes (lot 1) : `ok` fermée ; `attention` dès qu'un réglage est ouvert, avec les
+    mises en garde et, si un dépôt distant est configuré, le rappel que le journal y est poussé."""
+    reglages = vivants_reglages.etat(config)
+    detail = " ".join(vivants_reglages.lignes(config))
+    if not reglages["mises_en_garde"]:
+        return _ctl("vivants_reglages", "ok", detail, reglages=reglages)
+    return _ctl("vivants_reglages", "attention", detail,
+                "Rien à corriger si l'ouverture est voulue. Pour refermer : GENEALOGISTE_VIVANTS_RECHERCHE=non et "
+                "GENEALOGISTE_VIVANTS_CONTACT=non, puis redémarrer le serveur MCP.", reglages=reglages)
+
+
 def controles_locaux(a, probleme: dict | None, config) -> list[dict]:
     out = []
     vs, (vp, chemin) = version_serveur(), version_plugin()
@@ -203,6 +215,7 @@ def controles_locaux(a, probleme: dict | None, config) -> list[dict]:
                     f"{len(recentes)} erreur(s) récente(s)",
                     "Lire les dernières erreurs ci-dessous (outil, cause) ; corriger puis relancer l'outil concerné."
                     if recentes else "", dernieres_erreurs=recentes))
+    out.append(_controle_vivants_reglages(config))
     if probleme is None:
         out.append(_controle_services_contexte(config))
     out.append(_controle_referentiels_ad59())

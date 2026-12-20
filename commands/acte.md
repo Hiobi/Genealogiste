@@ -18,12 +18,17 @@ consigne commençant par `MODE AUTONOME`, `enquete: <id>`, `budget: …`, suivie
 cherché. Aucune question : ce qui demande l'utilisateur (cote ou ARK à relever, anti-robot, capture, archives
 hors ligne) devient une tâche manuelle (`enquete_noter`), la conclusion est déposée par
 `propositions_deposer(..., enquete=<id>)` « à vérifier » si elle établit une filiation, puis l'agent
-**`verificateur`** est sollicité sur ce fait. Rendre le compte rendu à format fixe du chercheur. Sans
+**`verificateur`** est sollicité sur ce fait. Rendre le compte rendu à format fixe du chercheur. En mode
+autonome, aucune recherche si la personne est présumée vivante, sauf si `diagnostic(reseau=false)` montre
+`GENEALOGISTE_VIVANTS_RECHERCHE=oui+autonome` (contrôle `vivants_reglages`), et jamais de courrier envoyé. Sans
 `--autonome`, suivre les étapes ci-dessous en mode interactif.
 
 1. **Identifier le fait** : `arbre_recherche` puis `arbre_personne(id)`. Déterminer le type d'acte
    (naissance / mariage / décès, ou déduire de la lacune via `arbre_lacunes`), la commune et la date.
-   Refuser toute recherche externe si la personne est présumée vivante (`arbre_vivant`).
+   Refuser toute recherche externe si la personne est présumée vivante (`arbre_vivant`), sauf
+   `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert par l'utilisateur (fermé par défaut ; état :
+   `diagnostic(reseau=false)`, contrôle `vivants_reglages` ; relayer la `mise_en_garde` de la réponse) ; rien
+   d'un vivant dans une publication ; jamais une personne exclue (`marquer_exclu`).
 2. **Service et couverture** : `archives_service(lieu=commune, document=naissance|mariage|deces, annee=…)`
    pour le service réel et `en_ligne_pour_la_demande` ; compléter avec `communicabilite`. Une couverture
    déclarée ne prouve pas l'existence de l'acte.

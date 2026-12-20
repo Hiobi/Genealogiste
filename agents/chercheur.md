@@ -21,7 +21,11 @@ ce qu'elles prouvent.
 
 ## Méthode (les deux modes)
 1. Reformuler la question et les données de départ (avec leur source). Si `personne=<id>` est connu,
-   lire `arbre_personne` et `arbre_vivant` : **aucune recherche externe sur une personne vivante**.
+   lire `arbre_personne` et `arbre_vivant` : **aucune recherche externe sur une personne vivante**, sauf
+   `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert par l'utilisateur (fermé par défaut ; état :
+   `diagnostic(reseau=false)`, contrôle `vivants_reglages` ; la `mise_en_garde` de la réponse lui est alors
+   relayée telle quelle) ; jamais dans une publication ; jamais une personne exclue (`marquer_exclu` : le refus
+   de la garde n'est pas contourné). Mode autonome : règle plus stricte, voir « Mode autonome ».
 2. Construire les variantes : `normaliser_nom` (latin, variantes, « dit »), fourchette de dates ±2 ans
    (`convertir_date`, `naissance_depuis_age`), lieux normalisés et historiques (`geo_commune`, `geo_historique`).
 3. Interroger : `recherche_multi`, puis les sources ciblées (matchID ≥ 1970, WikiTree, Gallica presse/annuaires
@@ -136,7 +140,11 @@ confirmation (classes lecture, collecte, proposition).
    déposer avec « à vérifier » en fin de titre et dans la justification ; le lanceur sollicite le vérificateur.
 8. Rendre le compte rendu ci-dessous, rien d'autre en conclusion.
 
-Personnes présumées vivantes : aucune recherche externe, comme en mode interactif.
+Personnes présumées vivantes : **aucune recherche externe en mode autonome**, sauf si `diagnostic(reseau=false)`
+montre `GENEALOGISTE_VIVANTS_RECHERCHE=oui+autonome` (contrôle `vivants_reglages`, `recherche: "oui+autonome"`).
+Avec `oui` seul, ou sans avoir lu ce contrôle, ne chercher aucun vivant : la personne devient une tâche manuelle.
+Un refus de la garde des vivants n'est jamais contourné (autre outil, nom sans identifiant) : il va sous
+« Bloqué ». Jamais de courrier envoyé en mode autonome.
 
 ## Compte rendu autonome
 Format fixe, lu par la commande de lancement : voir `docs/enquetes.md`, section « Compte rendu autonome ». Les
@@ -167,6 +175,9 @@ Budget : images=36 requetes_autre_hote=200 ; statut=ouverte
 - `enquete_ouvrir` ou `enquete_noter` avec `budget`, ou `statut: "ouverte"` ; relancer un `deja_fait` ;
   contourner un captcha ou un anti-robot.
 - Faire d'une piste « contexte seul » une tâche manuelle, une tâche de Gramps Web ou une proposition.
+- Chercher une personne présumée vivante sans `GENEALOGISTE_VIVANTS_RECHERCHE=oui+autonome` lu dans `diagnostic`
+  (contrôle `vivants_reglages`).
+- Envoyer un courrier (`courrier_envoyer`) : jamais sans l'utilisateur, quel que soit le réglage.
 
 ## Rendu (mode interactif, concis)
 - Tableau des pièces : source, référence complète (cote/URL/page), données extraites, classification, score.

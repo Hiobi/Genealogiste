@@ -170,3 +170,40 @@ def test_sans_enquete_pas_de_pre_controle(app_famille, routes, monkeypatch):  # 
     monkeypatch.setattr(server, "_garde", lambda *a, **kw: vus.append(1) or garde(*a, **kw))
     res = server.wikidata_personne(nom="Martin", prenom="Lucas")
     assert "refus" in res and len(vus) == 1
+
+
+# ---------------------------------------------------------------- exclus (relecture finale, I1)
+
+EXCLU_HORS_GARDE = [
+    ("contexte_bibliographie", {"sujet": "mines", "lieu": "Lucas MARTIN", "services": ["HAL"]}),
+    ("gallica_recherche", {"texte": "mine", "titre": "Lucas MARTIN"}),
+    ("wikitree_recherche", {"nom": "Dupont", "prenom": "Marie", "lieu": "Lucas MARTIN"}),
+    ("matchid_recherche", {"nom": "Dupont", "lieu_naissance": "Lucas MARTIN"}),
+    ("gallica_recherche", {"texte": "MARTIN", "lieu": "Lucas"}),
+]
+
+
+def test_controle_des_exclus_declare_pour_le_pre_controle():
+    assert set(outils.GARDE_AVANT_BUDGET) <= set(outils.GARDE_EXCLUS)
+    assert all(outils.GARDE_EXCLUS[nom] for nom in outils.GARDE_AVANT_BUDGET)
+
+
+@pytest.mark.parametrize("nom,kwargs", EXCLU_HORS_GARDE, ids=[f"{n}-{'-'.join(k)}" for n, k in EXCLU_HORS_GARDE])
+def test_enquete_bloquee_refus_exclu_avant_budget(app_famille, routes, nom, kwargs):  # noqa: F811
+    """Personne exclue nommée dans un paramètre que _garde ne reçoit pas (ou répartie entre deux champs) : le
+    refus d'exclusion passe avant le budget, comme celui d'un vivant ; rien consommé, rien consigné."""
+    p = server.arbre_proposer([{"op": "marquer_exclu", "personne": "I9", "exclu": True, "motif": "demande (fictif)"}],
+                              "Exclusion", "Test (fictif).")
+    server.arbre_appliquer(p["jeton"])
+    eid = server.enquete_ouvrir(f"Exclu {nom}", budget={"requetes_par_hote": 1})["id"]
+    _bloquer(eid)
+    avant = server.enquete_etat(eid)
+    appels = len(routes.calls)
+    res = getattr(server, nom)(**kwargs, enquete=eid)
+    assert res == _brute(nom)(**kwargs) == {
+        "refus": "I9 est exclu(e) de toute recherche (marquer_exclu) : aucune donnée n'est envoyée.", "exclu": "I9"}
+    assert len(routes.calls) == appels
+    apres = server.enquete_etat(eid)
+    assert apres["reste_a_faire"] == avant["reste_a_faire"]
+    assert apres["requetes"] == avant["requetes"] and apres["consomme"] == avant["consomme"]
+    assert "Lucas" not in str(apres)

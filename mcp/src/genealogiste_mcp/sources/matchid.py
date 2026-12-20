@@ -93,8 +93,21 @@ def _fmt_date(v: str) -> str:
     return str(g.to_dict()["annee_min"])
 
 
-def _filtrer_csv(path: Path, colonnes: dict, sep: str, exclure: Callable[[dict], bool]) -> tuple[bytes, list[int]]:
-    """Contenu à envoyer, sans les lignes que la politique « vivants » exclut ; numéros des lignes retirées."""
+def _relues_utf8(cellules: list[str]) -> list[str]:
+    """Cellules d'un fichier lu en cp1252 par repli, relues en UTF-8 : le fichier repart avec ses octets d'origine,
+    et un texte UTF-8 valide (« Hélène », lu « HÃ©lÃ¨ne ») y resterait lisible par le destinataire. Seules les
+    cellules que cette relecture change sont rendues."""
+    relues = (c.encode("cp1252", "ignore").decode("utf-8", "replace") for c in cellules)
+    return [r for c, r in zip(cellules, relues, strict=True) if r != c]
+
+
+def _filtrer_csv(path: Path, colonnes: dict, sep: str,
+                 exclure: Callable[[dict, list[str]], bool]) -> tuple[bytes, list[int], list[str], int]:
+    """Contenu à envoyer, sans les lignes que la politique « vivants » exclut ; numéros des lignes retirées ;
+    cellules de l'en-tête (envoyé tel quel) à contrôler ; nombre de lignes gardées, en-tête non compris.
+    exclure(champs, cellules) reçoit les champs du mappage et toutes les cellules de la ligne. Fichier lu en
+    cp1252 par repli (un seul octet hors UTF-8 y suffit) : les cellules à contrôler, ligne ou en-tête, sont
+    suivies de leur relecture en UTF-8 (_relues_utf8) ; les deux formes sont contrôlées."""
     raw = path.read_bytes()
     try:
         texte, enc = raw.decode("utf-8-sig"), "utf-8"
@@ -113,20 +126,24 @@ def _filtrer_csv(path: Path, colonnes: dict, sep: str, exclure: Callable[[dict],
         if not any(c.strip() for c in ligne):
             continue
         champs = {k: ligne[i] if i < len(ligne) else "" for k, i in idx.items()}
-        if exclure(champs):
+        if exclure(champs, ligne + _relues_utf8(ligne) if enc == "cp1252" else ligne):
             exclues.append(n)
         else:
             gardees.append(ligne)
     out = io.StringIO()
     csv.writer(out, delimiter=sep, lineterminator="\n").writerows(gardees)
-    return out.getvalue().encode(enc), exclues
+    a_controler = entete + _relues_utf8(entete) if enc == "cp1252" else entete
+    return out.getvalue().encode(enc), exclues, a_controler, len(gardees) - 1
 
 
 def bulk_submit(ctx: SourceContext, chemin_csv: str, colonnes: dict, sep: str = ",", format_date: str = "",
-                candidats: int = 1, exclure: Callable[[dict], bool] | None = None) -> dict:
+                candidats: int = 1, exclure: Callable[[dict, list[str]], bool] | None = None,
+                refuser_entete: Callable[[list[str]], dict | None] | None = None) -> dict:
     """Lance un appariement par lot. colonnes : {firstName: 'Prenom', lastName: 'Nom', birthDate: 'Date', ...}.
-    exclure(champs) : vrai pour une ligne à ne pas envoyer (personne présumée vivante). Chaque ligne est
-    contrôlée avant l'envoi ; seul le contenu filtré part."""
+    exclure(champs, ligne) : vrai pour une ligne à ne pas envoyer (personne présumée vivante ou exclue) ; champs =
+    valeurs du mappage, ligne = toutes ses cellules (suivies, fichier lu en cp1252 par repli, de leur relecture en
+    UTF-8 ; de même pour l'en-tête). Chaque ligne est contrôlée avant l'envoi ; seul le contenu filtré part. refuser_entete(entete) : refus rendu tel quel, sans envoi, si l'en-tête (envoyé avec chaque lot)
+    ne doit pas partir."""
     path = Path(chemin_csv).expanduser()
     if not path.is_file():
         return {"erreur": f"Fichier introuvable : {path}"}
@@ -138,10 +155,12 @@ def bulk_submit(ctx: SourceContext, chemin_csv: str, colonnes: dict, sep: str = 
     if len(sep) != 1:
         return {"erreur": f"Séparateur d'un seul caractère attendu : {sep!r}"}
     try:
-        contenu, exclues = _filtrer_csv(path, colonnes, sep, exclure or (lambda _c: False))
+        contenu, exclues, entete, gardees = _filtrer_csv(path, colonnes, sep, exclure or (lambda _c, _l: False))
     except (ValueError, OSError, csv.Error) as exc:
         return {"erreur": f"CSV illisible : {exc}"}
-    if contenu.count(b"\n") <= 1:
+    if refuser_entete and (refus := refuser_entete(entete)):
+        return refus
+    if not gardees:  # compté sur les lignes, pas sur les sauts de ligne (une cellule d'en-tête peut en porter)
         return {"refus": "Aucune ligne envoyable : toutes désignent des personnes présumées vivantes ou sont vides.",
                 "lignes_exclues": exclues}
     data = {**colonnes, "sep": sep, "candidateNumber": str(candidats)}

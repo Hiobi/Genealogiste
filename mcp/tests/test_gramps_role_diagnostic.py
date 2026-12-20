@@ -9,6 +9,7 @@ from gramps_fake import URL, FakeGrampsWeb, jwt_payload
 from test_gramps_backend import CIT_DEATH, make_app, seed
 
 from genealogiste_mcp import server
+from genealogiste_mcp.config import Config
 from genealogiste_mcp.gramps.client import GrampsClient, GrampsError
 
 
@@ -36,6 +37,64 @@ def sans_internet(monkeypatch):
     """Les sources publiques ne sont pas l'objet de ces tests : aucune requête réelle."""
     from genealogiste_mcp import diagnostic as diag
     monkeypatch.setattr(diag, "SOURCES", {})
+
+
+# ------------------------------------------------------------------ vivants exposés, recherche de vivants ouverte
+
+def _diagnostic_vivants(tmp_path, **reglages) -> dict:
+    cfg = Config(data_dir=tmp_path / "donnees", cache_path=tmp_path / "cache.sqlite", backend="gramps",
+                 gramps_url=URL, gramps_user="sosa", gramps_password="secret", gramps_ttl=0, **reglages)
+    server.set_app(server.App(cfg, sleeper=lambda s: None))
+    try:
+        return ctl(server.diagnostic(vivants=True), "gramps_vivants")
+    finally:
+        server.set_app(None)
+
+
+@pytest.mark.parametrize("reglages", [{"vivants_recherche": "oui"},
+                                      {"vivants_recherche": "oui", "vivants_contact": "oui"},
+                                      {"vivants_recherche": "oui+autonome"},
+                                      {"vivants_recherche": "oui", "ecriture": "interdite"}])
+def test_diagnostic_vivants_non_prives_comptes_invites_et_recherche_ouverte(tmp_path, fake, reglages):
+    """Instance à compte Invité, vivant non privé (I9), recherche de vivants ouverte : `attention`, et le constat dit
+    que le réglage est ouvert ; comptes et réglage seulement, jamais un nom."""
+    fake.role = 4
+    fake.comptes = [{"name": "proprietaire", "role": 4}, {"name": "visiteur", "role": 0}]
+    v = _diagnostic_vivants(tmp_path, **reglages)
+    reglage = reglages["vivants_recherche"]
+    assert v["etat"] == "attention" and "1 compte(s) Invité" in v["detail"]
+    effet = ", sans effet sans surveillance" if reglages.get("ecriture") == "interdite" else ""
+    assert (f"Recherche de personnes vivantes ouverte (GENEALOGISTE_VIVANTS_RECHERCHE={reglage}{effet})"
+            in v["detail"])
+    assert ("sans effet" in v["detail"]) == bool(effet)
+    assert "gramps_proteger_vivants" in v["remede"]
+    assert v["valeurs"]["recherche_vivants"] == reglage and v["valeurs"]["comptes_invites"] == 1
+    assert v["valeurs"]["vivants_non_prives"] >= 1
+    assert "Lucas" not in str(v) and "visiteur" not in str(v)
+
+
+def test_diagnostic_vivants_non_prives_recherche_fermee_inchange(tmp_path, fake):
+    """Réglage fermé : même constat d'exposition qu'avant, sans mention du réglage."""
+    fake.role = 4
+    fake.comptes = [{"name": "proprietaire", "role": 4}, {"name": "visiteur", "role": 0}]
+    v = _diagnostic_vivants(tmp_path)
+    assert v["etat"] == "attention" and v["detail"].endswith("(un Invité voit tout ce qui n'est pas privé)")
+    assert "recherche_vivants" not in v["valeurs"]
+
+
+def test_diagnostic_recherche_ouverte_sans_exposition_reste_ok(tmp_path, fake):
+    """Aucun compte Invité, inscription fermée : rien n'est exposé, le réglage ouvert ne crée pas d'alerte ici (il
+    est signalé par le contrôle vivants_reglages)."""
+    fake.role = 4
+    fake.api_version, fake.inscription_libre = "3.26.0", False
+    v = _diagnostic_vivants(tmp_path, vivants_recherche="oui")
+    assert v["etat"] == "ok" and "Recherche de personnes vivantes ouverte" not in v["detail"]
+
+
+def test_diagnostic_recherche_ouverte_exposition_non_verifiable(tmp_path, fake):
+    v = _diagnostic_vivants(tmp_path, vivants_recherche="oui")  # compte Editor : liste des comptes illisible
+    assert v["etat"] == "attention" and "non vérifiable" in v["detail"]
+    assert "Recherche de personnes vivantes ouverte (GENEALOGISTE_VIVANTS_RECHERCHE=oui)" in v["detail"]
 
 
 # ------------------------------------------------------------------ jeton du faux serveur fidèle au contrat réel

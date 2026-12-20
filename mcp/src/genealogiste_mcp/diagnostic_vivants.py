@@ -2,6 +2,8 @@
 
 - ``gramps_vivants`` : personnes présumées vivantes non privées alors que l'instance est exposée à un compte Invité
   (rôle 0, qui ne voit pas le privé) ou à l'inscription libre ; « non vérifiable » quand l'API ne le dit pas ;
+  recherche de personnes vivantes ouverte (``GENEALOGISTE_VIVANTS_RECHERCHE``) : le même constat le dit, car les
+  vivants retrouvés et ajoutés à l'arbre y seraient lisibles de la même façon ;
 - ``gramps_prive_a_retirer`` : privés posés par Genealogiste pour des personnes qui ne sont plus présumées vivantes ;
 - ``gramps_regle_vivants`` : divergence entre la règle du plugin (moins de 100 ans sans décès, ``vivant`` forcé) et
   le calcul de Gramps (``GET /api/living/<handle>``, ``probably_alive``), sur un échantillon borné de la zone
@@ -12,10 +14,15 @@ from __future__ import annotations
 
 from datetime import date
 
+from . import vivants_reglages
+
 PLAFOND_REQUETES = 30  # requêtes /api/living/ au plus par diagnostic
 PAUSE = 0.1  # secondes entre deux requêtes
 FENETRE = (85, 125)  # zone d'incertitude : naissance au plus tard il y a 85 à 125 ans, sans décès
 REGLE_PLUGIN = 100  # privacy.LIVING_YEARS
+RECHERCHE_OUVERTE = (" Recherche de personnes vivantes ouverte (GENEALOGISTE_VIVANTS_RECHERCHE={reglage}{effet}) : les "
+                     "vivants retrouvés puis ajoutés à l'arbre sont écrits en clair sur cette instance et lisibles "
+                     "de la même façon tant qu'ils ne sont pas privés.")
 REMEDE_PROTEGER = ("gramps_proteger_vivants prépare le marquage privé des vivants et de leurs données propres "
                    "(diff, accord explicite, annulable). Ou fermer l'accès : aucun compte Invité, inscription libre "
                    "fermée (REGISTRATION_DISABLED=True).")
@@ -89,6 +96,15 @@ def _exposition(a, etat: dict, inscription: bool | None) -> dict:
     invites = comptes_invites(a)
     valeurs = {"vivants": etat["vivants"], "vivants_non_prives": n, "comptes_invites": invites,
                "inscription_libre": inscription}
+    # Réglage ouvert : dit avec le constat d'exposition, jamais seul. `oui` en écriture interdite est sans effet
+    # (vivants_reglages.recherche_ouverte) : dit aussi, le réglage restant ouvert pour une session surveillée.
+    reglage = getattr(a.config, "vivants_recherche", "non")
+    ouverte = ""
+    if reglage != "non":
+        sans_effet = not vivants_reglages.recherche_ouverte(a.config)
+        ouverte = RECHERCHE_OUVERTE.format(reglage=reglage,
+                                           effet=", sans effet sans surveillance" if sans_effet else "")
+        valeurs["recherche_vivants"] = reglage
     if n == 0:
         return _ctl("gramps_vivants", "ok", f"{etat['vivants']} personne(s) présumée(s) vivante(s), toutes privées",
                     valeurs=valeurs)
@@ -100,7 +116,7 @@ def _exposition(a, etat: dict, inscription: bool | None) -> dict:
     if causes:
         return _ctl("gramps_vivants", "attention",
                     f"{n} personne(s) présumée(s) vivante(s) non privée(s) alors que l'instance est exposée : "
-                    f"{', '.join(causes)} (un Invité voit tout ce qui n'est pas privé)", REMEDE_PROTEGER,
+                    f"{', '.join(causes)} (un Invité voit tout ce qui n'est pas privé){ouverte}", REMEDE_PROTEGER,
                     valeurs=valeurs)
     inconnu = []
     if invites is None:
@@ -110,7 +126,7 @@ def _exposition(a, etat: dict, inscription: bool | None) -> dict:
     if inconnu:
         return _ctl("gramps_vivants", "attention",
                     f"{n} personne(s) présumée(s) vivante(s) non privée(s) ; exposition non vérifiable : "
-                    f"{' ; '.join(inconnu)}", "Vérifier dans Gramps Web (Administration, utilisateurs) qu'aucun "
+                    f"{' ; '.join(inconnu)}{ouverte}", "Vérifier dans Gramps Web (Administration, utilisateurs) qu'aucun "
                     "compte n'a le rôle Invité et que l'inscription est fermée ; sinon " + REMEDE_PROTEGER,
                     valeurs=valeurs)
     return _ctl("gramps_vivants", "ok", f"{n} personne(s) présumée(s) vivante(s) non privée(s) ; aucun compte "

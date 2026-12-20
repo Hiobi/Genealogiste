@@ -35,6 +35,14 @@ from .smtp import adresse_valide
 
 DOSSIER = "repertoire"
 CATEGORIES = {"mairie": "mairies", "archives": "archives", "paroisse": "paroisses", "autre": "autres"}
+# Catégories tenues pour des services institutionnels (mairie, service d'archives, paroisse ou diocèse) : les
+# seules vers lesquelles un courrier nommant un vivant part quand le contact de vivants est fermé
+# (server._refus_contact_vivant). « autre » peut être la fiche d'un particulier : jamais ici.
+CATEGORIES_INSTITUTIONNELLES = ("mairie", "archives", "paroisse")
+# Début de la source d'un contact ajouté d'office après un envoi (source_envoi) : l'adresse est celle où un
+# courrier est parti, rien de plus. Un tel contact reste un destinataire, mais n'établit pas que l'adresse est
+# celle du service (Contact.appris_d_un_envoi, server._refus_contact_vivant).
+SOURCE_ENVOI = "adresse du courrier envoyé"
 SECTION = "## Contacts"
 A_VERIFIER = "à vérifier"
 CHAMPS_SERVICE = ("site", "adresse", "code", "annuaire")  # remplis seulement s'ils sont vides
@@ -64,6 +72,11 @@ class Contact:
     source: str = ""
     a_verifier: bool = False
     lien: str = ""  # nom d'une note du coffre (courrier d'origine), écrit en lien [[...]] après la source
+
+    @property
+    def appris_d_un_envoi(self) -> bool:
+        """L'adresse n'a d'autre source qu'un courrier envoyé (accents, casse et ponctuation ignorés)."""
+        return cle(self.source).startswith(cle(SOURCE_ENVOI))
 
     def en_dict(self) -> dict:
         out = {"contact": self.nom, "courriel": self.courriel, "telephone": self.telephone, "source": self.source}
@@ -95,6 +108,11 @@ class Service:
             if self.champs.get(cle):
                 out[cle] = self.champs[cle]
         return out
+
+
+def source_envoi(jour: date) -> str:
+    """Source écrite pour l'adresse d'un courrier envoyé ce jour ; le lien vers le courrier la suit."""
+    return f"{SOURCE_ENVOI} le {jour.isoformat()} :"
 
 
 def cle(texte: str) -> str:

@@ -10,7 +10,7 @@ import httpx
 import respx
 import uvicorn
 
-from genealogiste_mcp import diagnostic, outils, server
+from genealogiste_mcp import diagnostic, outils, server, vivants_reglages
 
 SECRETS = ("mdp-gramps-tres-secret", "jeton-matchid-secret", "jeton-mcp-secret", "appid-wikitree-secret",
            "identifiant-cache")
@@ -129,3 +129,110 @@ def test_diagnostic_n_utilise_que_la_config_de_l_app(app, monkeypatch):
     avant = dict(os.environ)
     server.diagnostic(reseau=False)
     assert dict(os.environ) == avant
+
+
+# ------------------------------------------------------------------- recherche de personnes vivantes (lot 1)
+
+
+def test_etat_ferme_par_defaut(app):
+    e = vivants_reglages.etat(app.config)
+    assert e == {"recherche": "non", "contact": "non", "recherche_effective": False, "mises_en_garde": []}
+
+
+def test_recherche_sans_effet_en_ecriture_interdite(config_factory):
+    assert vivants_reglages.recherche_ouverte(config_factory(vivants_recherche="oui", ecriture="interdite")) is False
+    assert vivants_reglages.recherche_ouverte(config_factory(vivants_recherche="oui+autonome",
+                                                             ecriture="interdite")) is True
+
+
+def test_recherche_ouverte_selon_reglage(config_factory):
+    assert vivants_reglages.recherche_ouverte(config_factory()) is False
+    assert vivants_reglages.recherche_ouverte(config_factory(vivants_recherche="oui")) is True
+    assert vivants_reglages.recherche_ouverte(config_factory(vivants_recherche="oui+autonome")) is True
+
+
+def test_etat_mises_en_garde(config_factory):
+    e = vivants_reglages.etat(config_factory(vivants_recherche="oui"))
+    assert e == {"recherche": "oui", "contact": "non", "recherche_effective": True,
+                 "mises_en_garde": [vivants_reglages.MISE_EN_GARDE_RECHERCHE]}
+    e = vivants_reglages.etat(config_factory(vivants_recherche="oui", vivants_contact="oui", ecriture="interdite"))
+    assert e["recherche_effective"] is False  # le réglage reste ouvert : la mise en garde est due
+    assert e["mises_en_garde"] == [vivants_reglages.MISE_EN_GARDE_RECHERCHE, vivants_reglages.MISE_EN_GARDE_CONTACT]
+
+
+def test_mises_en_garde_texte():
+    """Texte arrêté avec le mainteneur (plan du lot 1, tâche 3), copie fixe : toute retouche du module doit être
+    voulue et relue, d'où l'égalité sur le texte entier."""
+    assert vivants_reglages.MISE_EN_GARDE_RECHERCHE == (
+        "Recherche de personnes vivantes ouverte (GENEALOGISTE_VIVANTS_RECHERCHE). Les nom, prénoms, date et lieu de "
+        "naissance de personnes vivantes partent vers des services tiers et sont inscrits au journal de recherche, "
+        "qui peut être poussé vers un dépôt distant. Deux cadres prévus : usage personnel sur un arbre privé, ou "
+        "usage professionnel dans le cadre d'un mandat ; dans le second le RGPD s'applique en entier et le "
+        "professionnel en répond. Rien de ce qui concerne un vivant ne doit être publié : exports publics et billets "
+        "restent masqués. Une personne peut être exclue de toute recherche (marquer_exclu).")
+    # la parenthèse dit ce que le réglage fait aujourd'hui (borne du courrier), sans rien annoncer d'un lot futur
+    assert vivants_reglages.MISE_EN_GARDE_CONTACT == (
+        "Contact de personnes vivantes ouvert (GENEALOGISTE_VIVANTS_CONTACT). Le répertoire et le courrier "
+        "s'ouvrent aux particuliers vivants (réglage fermé : un courrier qui nomme un vivant ne part que vers une "
+        "mairie, un service d'archives ou une paroisse du répertoire ; ouvert : il peut partir vers un "
+        "particulier). Une adresse n'est jamais devinée : elle vient de l'utilisateur ou d'une source qu'il a "
+        "validée. Chaque envoi demande un accord explicite. La personne contactée peut s'opposer à tout échange : "
+        "elle est alors exclue de toute recherche (marquer_exclu). L'utilisateur répond de ce qui est envoyé.")
+    assert "ultérieur" not in vivants_reglages.MISE_EN_GARDE_CONTACT
+
+
+def test_diagnostic_reglages_fermes(app):
+    c = _controle(server.diagnostic(reseau=False), "vivants_reglages")
+    assert c["etat"] == "ok" and "remede" not in c
+    assert c["reglages"] == vivants_reglages.etat(app.config)
+    assert vivants_reglages.MISE_EN_GARDE_RECHERCHE not in c["detail"]
+
+
+def test_diagnostic_montre_reglages(app_recherche_ouverte):
+    res = server.diagnostic(reseau=False)
+    c = _controle(res, "vivants_reglages")
+    assert c["etat"] == "attention"
+    assert vivants_reglages.MISE_EN_GARDE_RECHERCHE in c["detail"]
+    assert vivants_reglages.MISE_EN_GARDE_CONTACT not in c["detail"]
+    assert "GENEALOGISTE_VIVANTS_RECHERCHE=non" in c["remede"]
+    assert "GENEALOGISTE_GIT_REMOTE" not in c["detail"]
+    assert res["etat"] == "attention"
+
+
+def test_diagnostic_reglages_depot_distant_et_contact(app_factory):
+    depot = "https://utilisateur:secret-depot@git.example/arbre.git"
+    app_factory(vivants_recherche="oui+autonome", vivants_contact="oui", git_remote=depot)
+    c = _controle(server.diagnostic(reseau=False), "vivants_reglages")
+    assert c["etat"] == "attention"
+    assert "GENEALOGISTE_GIT_REMOTE" in c["detail"] and "git.example" not in json.dumps(c, ensure_ascii=False)
+    assert vivants_reglages.MISE_EN_GARDE_CONTACT in c["detail"]
+
+
+def test_diagnostic_reglages_sans_effet(app_factory):
+    app_factory(vivants_recherche="oui", ecriture="interdite")
+    c = _controle(server.diagnostic(reseau=False), "vivants_reglages")
+    assert c["etat"] == "attention" and "sans effet" in c["detail"] and "oui+autonome" in c["detail"]
+    assert c["reglages"]["recherche_effective"] is False
+
+
+def test_diagnostic_depot_distant_sans_recherche(app_factory):
+    app_factory(git_remote="https://git.example/arbre.git")
+    assert _controle(server.diagnostic(reseau=False), "vivants_reglages")["etat"] == "ok"
+
+
+def test_check_affiche_les_reglages(app_recherche_ouverte, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["genealogiste-mcp", "--check"])
+    monkeypatch.setattr(server, "verifier_demarrage", lambda: None)
+    server.main()
+    sortie = capsys.readouterr().out
+    assert "Recherche de personnes vivantes : oui (effective) ; contact : non" in sortie
+    assert vivants_reglages.MISE_EN_GARDE_RECHERCHE in sortie
+
+
+def test_check_reglages_fermes(app, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["genealogiste-mcp", "--check"])
+    monkeypatch.setattr(server, "verifier_demarrage", lambda: None)
+    server.main()
+    sortie = capsys.readouterr().out
+    assert "Recherche de personnes vivantes : non ; contact : non" in sortie
+    assert vivants_reglages.MISE_EN_GARDE_RECHERCHE not in sortie

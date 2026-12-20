@@ -154,6 +154,13 @@ dossier existant, base depuis zéro, arbre GEDCOM ou Gramps Web. Obsidian n’es
   conclusions attendent dans la file de propositions ([campagne sans surveillance](docs/campagne.md)).
 - Des gardes limitent les recherches externes sur les personnes présumées vivantes ; les exports masquent
   les vivants et les objets privés par défaut. Relisez toujours ce que vous comptez partager.
+  Deux réglages, fermés par défaut, lèvent ces gardes
+  ([personnes vivantes](docs/securite.md#recherche-de-personnes-vivantes--deux-réglages)) :
+
+  | Variable | Valeurs | Défaut | Effet |
+  |---|---|---|---|
+  | `GENEALOGISTE_VIVANTS_RECHERCHE` | `non` \| `oui` \| `oui+autonome` | `non` | recherche externe sur une personne présumée vivante ; `oui+autonome` l’autorise aussi sans surveillance |
+  | `GENEALOGISTE_VIVANTS_CONTACT` | `non` \| `oui` | `non` | courrier à un particulier au sujet d'un vivant (`non` : vers une mairie, des archives ou une paroisse du répertoire seulement) ; `oui` exige `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert |
 
 [Confidentialité et limites](https://github.com/Hiobi/Genealogiste/wiki/Confidentialite) · [Sauvegarder et restaurer](https://github.com/Hiobi/Genealogiste/wiki/Sauvegardes)
 

@@ -42,7 +42,10 @@ description: Rechercher une personne, importer un GEDCOM, préparer une édition
    Après refus, abandonner la proposition. Pour reprendre, préparer et présenter un nouveau diff.
    Si le jeton a expiré ou l’arbre a changé, reformuler et obtenir un nouvel accord.
 5. Après application, lire le résultat et contrôler `arbre_coherence`. Signaler les incertitudes restantes
-   et la prochaine source utile. Les exports masquent les vivants par défaut.
+   et la prochaine source utile. Les exports masquent les vivants par défaut. Rien sur une
+   personne vivante vers l'extérieur, sauf `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert par l'utilisateur (fermé par
+   défaut ; état : `diagnostic(reseau=false)`, contrôle `vivants_reglages` ; relayer la `mise_en_garde`) ; jamais
+   dans une publication ; jamais une personne exclue (`marquer_exclu`).
 
 Les notes, médias, exports, journaux, téléchargements et synchronisations peuvent écrire sans proposition :
 présenter leur destination et leur contenu avant l’approbation native. Conserver la politique `prompt` sur

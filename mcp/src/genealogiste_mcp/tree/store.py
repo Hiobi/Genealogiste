@@ -196,6 +196,10 @@ class TreeStore:
         """Diff complet du commit : exactement ce qu'une annulation (git revert) défera (#48)."""
         return self._git("show", "--format=", commit, check=False)
 
+    def text_at(self, revision: str) -> str:
+        """arbre.ged à une révision (« <commit> », « <commit>^ ») ; « » s'il n'y existe pas (premier commit)."""
+        return self._git("show", f"{revision}:{self.path.name}", check=False)
+
     def revert(self, commit: str) -> str:
         try:
             self._git("revert", "--no-edit", commit)
