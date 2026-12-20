@@ -252,7 +252,8 @@ SPARQL, recherche multi-sources). Refus sans aucun appel réseau si :
 
 Un nom seul (`MARTIN`) n'est pas refusé. L'appariement par lot matchID contrôle **chaque ligne** du CSV : les
 lignes désignant un vivant sont retirées du contenu envoyé (`lignes_exclues`, numéros du fichier d'origine) ;
-rien n'est envoyé si aucune ligne ne reste.
+rien n'est envoyé si aucune ligne ne reste. Pour une personne exclue, le contrôle porte sur la ligne entière,
+le nom du fichier, le mappage et l'en-tête (« Exclusion d'une personne », plus bas).
 
 **Sépultures (#354)** : `liens_recherche` ne fait aucune requête (liens construits localement, ouverts par
 l'utilisateur) et n'est donc pas inscrit dans `GARDE_VIVANTS`. Il ne propose pourtant les sites de sépultures
@@ -398,9 +399,14 @@ réglages. Il sert à respecter une opposition ou à protéger un proche.
   casse ignorés) ; un nom seul, une initiale ou une variante orthographique ne sont pas reconnus. Ne sont pas
   contrôlés : `personne` et `enquete` (identifiants locaux, jamais envoyés), les listes de codes (`services`
   de `contexte_bibliographie`, `sources` de `recherche_multi`) et les outils hors de `GARDE_VIVANTS`. Lot
-  matchID : chaque ligne est contrôlée sur ses colonnes de nom et de prénom (ligne retirée et listée dans
-  `lignes_exclues`), avec la dispense `ne_vers` d'un homonyme ancien d'après la date de naissance de la ligne ;
-  les autres colonnes du fichier ne sont pas lues.
+  matchID (`matchid_appariement_csv`) : tout ce qui part est contrôlé. Chaque ligne l'est **en entier, toutes
+  colonnes réunies** (colonnes hors du mappage comprises, nom et prénom répartis entre deux colonnes reconnus,
+  sans dispense `ne_vers`) : la ligne qui nomme une personne exclue est retirée et listée dans `lignes_exclues`.
+  Le nom du fichier envoyé, le mappage `colonnes` (clés et valeurs), `sep`, `format_date` et la ligne d'en-tête
+  partent avec chaque lot et ne peuvent pas être retirés : une personne exclue nommée par leur réunion fait
+  refuser l'appel entier (même refus que les autres outils), sans aucun envoi ; renommer le fichier ou la
+  colonne. Les lignes et ces éléments fixes sont contrôlés séparément (un nom dans le nom du fichier et un
+  prénom dans une ligne ne sont pas réunis).
 - **« Exclusion perdue »** : toute proposition qui ferait disparaître le marqueur sans `marquer_exclu` (import
   en remplacement d'un fichier qui ne le porte pas, suppression de la personne, fusion puis suppression de la
   fiche gardée) porte un avertissement « Exclusion perdue : <id> <nom> » dans `avertissements` et une ligne

@@ -93,8 +93,10 @@ def _fmt_date(v: str) -> str:
     return str(g.to_dict()["annee_min"])
 
 
-def _filtrer_csv(path: Path, colonnes: dict, sep: str, exclure: Callable[[dict], bool]) -> tuple[bytes, list[int]]:
-    """Contenu à envoyer, sans les lignes que la politique « vivants » exclut ; numéros des lignes retirées."""
+def _filtrer_csv(path: Path, colonnes: dict, sep: str,
+                 exclure: Callable[[dict, list[str]], bool]) -> tuple[bytes, list[int], list[str]]:
+    """Contenu à envoyer, sans les lignes que la politique « vivants » exclut ; numéros des lignes retirées ;
+    en-tête (envoyé tel quel). exclure(champs, ligne) reçoit les champs du mappage et la ligne entière."""
     raw = path.read_bytes()
     try:
         texte, enc = raw.decode("utf-8-sig"), "utf-8"
@@ -113,20 +115,23 @@ def _filtrer_csv(path: Path, colonnes: dict, sep: str, exclure: Callable[[dict],
         if not any(c.strip() for c in ligne):
             continue
         champs = {k: ligne[i] if i < len(ligne) else "" for k, i in idx.items()}
-        if exclure(champs):
+        if exclure(champs, ligne):
             exclues.append(n)
         else:
             gardees.append(ligne)
     out = io.StringIO()
     csv.writer(out, delimiter=sep, lineterminator="\n").writerows(gardees)
-    return out.getvalue().encode(enc), exclues
+    return out.getvalue().encode(enc), exclues, entete
 
 
 def bulk_submit(ctx: SourceContext, chemin_csv: str, colonnes: dict, sep: str = ",", format_date: str = "",
-                candidats: int = 1, exclure: Callable[[dict], bool] | None = None) -> dict:
+                candidats: int = 1, exclure: Callable[[dict, list[str]], bool] | None = None,
+                refuser_entete: Callable[[list[str]], dict | None] | None = None) -> dict:
     """Lance un appariement par lot. colonnes : {firstName: 'Prenom', lastName: 'Nom', birthDate: 'Date', ...}.
-    exclure(champs) : vrai pour une ligne à ne pas envoyer (personne présumée vivante). Chaque ligne est
-    contrôlée avant l'envoi ; seul le contenu filtré part."""
+    exclure(champs, ligne) : vrai pour une ligne à ne pas envoyer (personne présumée vivante ou exclue) ; champs =
+    valeurs du mappage, ligne = toutes ses colonnes. Chaque ligne est contrôlée avant l'envoi ; seul le contenu
+    filtré part. refuser_entete(entete) : refus rendu tel quel, sans envoi, si l'en-tête (envoyé avec chaque lot)
+    ne doit pas partir."""
     path = Path(chemin_csv).expanduser()
     if not path.is_file():
         return {"erreur": f"Fichier introuvable : {path}"}
@@ -138,9 +143,11 @@ def bulk_submit(ctx: SourceContext, chemin_csv: str, colonnes: dict, sep: str = 
     if len(sep) != 1:
         return {"erreur": f"Séparateur d'un seul caractère attendu : {sep!r}"}
     try:
-        contenu, exclues = _filtrer_csv(path, colonnes, sep, exclure or (lambda _c: False))
+        contenu, exclues, entete = _filtrer_csv(path, colonnes, sep, exclure or (lambda _c, _l: False))
     except (ValueError, OSError, csv.Error) as exc:
         return {"erreur": f"CSV illisible : {exc}"}
+    if refuser_entete and (refus := refuser_entete(entete)):
+        return refus
     if contenu.count(b"\n") <= 1:
         return {"refus": "Aucune ligne envoyable : toutes désignent des personnes présumées vivantes ou sont vides.",
                 "lignes_exclues": exclues}

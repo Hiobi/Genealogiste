@@ -110,8 +110,9 @@ HORS_EXCLUS = {
 }
 # Outils dont le contrôle ne porte pas sur des paramètres passés tels quels (tests dédiés).
 HORS_PARAMETRES_EXCLUS = {
-    "matchid_appariement_csv": "chemin_csv est un chemin local, sep et format_date décrivent le fichier ; les "
-                               "lignes sont contrôlées une à une (test_vivants, lignes_exclues)",
+    "matchid_appariement_csv": "seul le nom de fichier de chemin_csv part ; il est contrôlé avec le mappage, sep, "
+                               "format_date et l'en-tête (refus), puis chaque ligne entière est contrôlée "
+                               "(lignes_exclues) : excluded_named sur l'index déjà calculé (test_vivants)",
     "courrier_envoyer": "id = nom d'une note locale ; destinataire, objet et texte sont relus dans la note "
                         "(test_courrier)",
     "courrier_repondre": "id et reference sont locaux ; objet repris du courrier d'origine, destinataire résolu : "
@@ -167,8 +168,10 @@ def test_controle_des_exclus_appele_dans_le_code(nom):
                      and isinstance(n.func, (ast.Name, ast.Attribute))),
                     key=lambda n: (n.lineno, n.col_offset))
     noms = [n.func.id if isinstance(n.func, ast.Name) else n.func.attr for n in appels]
-    if nom == "matchid_appariement_csv":  # lignes contrôlées une à une : excluded_index passé à external_guard
-        assert "excluded_index" in noms
+    if nom == "matchid_appariement_csv":  # index des exclus calculé une fois, puis excluded_named sur ce qui
+        # part hors lignes (avant bulk_submit), sur l'en-tête et sur chaque ligne ; external_guard ensuite
+        assert noms.index("excluded_index") < noms.index("excluded_named") < noms.index("bulk_submit")
+        assert noms.count("excluded_named") == 3 and "external_guard" in noms
         return
     assert noms.index("_garde_exclus") < noms.index("_garde"), nom
     if nom in HORS_PARAMETRES_EXCLUS:

@@ -580,15 +580,26 @@ def matchid_appariement_csv(chemin_csv: str, colonnes: dict, sep: str = ",", for
     """Appariement par lot matchID d'un CSV. colonnes = {firstName:'Prenom', lastName:'Nom', birthDate:'Naissance',
     birthCity:..., deathDate:...}. Peut exiger un jeton (GENEALOGISTE_MATCHID_TOKEN). Les lignes désignant une
     personne présumée vivante de l'arbre ne sont pas envoyées (lignes_exclues) ; recherche de personnes vivantes
-    ouverte : elles partent et la réponse porte mise_en_garde. Les lignes désignant une personne exclue
-    (marquer_exclu) ne partent jamais (lignes_exclues)."""
+    ouverte : elles partent et la réponse porte mise_en_garde. Une personne exclue (marquer_exclu) ne part
+    jamais : la ligne qui la nomme, toutes colonnes confondues, est retirée (lignes_exclues) ; nommée par le nom du
+    fichier, le mappage colonnes, format_date ou l'en-tête, elle fait refuser l'appel entier."""
     a = app()
     t = a.tree()
     index, index_exclus = privacy.living_index(t), privacy.excluded_index(t)
     recherche = vivants_reglages.recherche_ouverte(a.config)
     exclus: list[str] = []
+    # Ce qui part avec chaque lot, hors lignes : nom du fichier, mappage (clés et valeurs), paramètres textuels,
+    # puis l'en-tête. Contrôle des exclus sur leur réunion (privacy.excluded_named, comme _garde_exclus, avec
+    # l'index déjà calculé) ; sans personne exclue dans l'arbre : sans effet.
+    fixes = [Path(chemin_csv).name, *colonnes, *colonnes.values(), sep, format_date]
+    if refus := privacy.excluded_named(t, *fixes, index_exclus=index_exclus):
+        return refus
 
-    def exclure(c: dict) -> bool:
+    def exclure(c: dict, ligne: list[str]) -> bool:
+        # ligne entière d'abord (toutes colonnes, réunies : nom et prénom d'un exclu répartis entre deux colonnes)
+        if refus := privacy.excluded_named(t, *ligne, index_exclus=index_exclus):
+            exclus.append(refus["exclu"])
+            return True
         nom = c.get("lastName", "") or c.get("legalName", "")
         refus = privacy.external_guard(t, nom=nom, prenom=c.get("firstName", ""), ne_vers=c.get("birthDate", ""),
                                        index=index, recherche=recherche, avertir=_avertir_vivant,
@@ -597,7 +608,9 @@ def matchid_appariement_csv(chemin_csv: str, colonnes: dict, sep: str = ",", for
             exclus.append(refus["exclu"])
         return refus is not None
 
-    out = matchid.bulk_submit(a.sctx, chemin_csv, colonnes, sep, format_date, candidats, exclure)
+    out = matchid.bulk_submit(
+        a.sctx, chemin_csv, colonnes, sep, format_date, candidats, exclure,
+        lambda entete: privacy.excluded_named(t, *fixes, *entete, index_exclus=index_exclus))
     if exclus and out.get("lignes_exclues"):  # textes de matchid.bulk_submit : ils ne parlent que des vivants
         qui = "personnes exclues de toute recherche (marquer_exclu)" + (
             "" if recherche else " ou présumées vivantes de l'arbre")

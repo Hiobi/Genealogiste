@@ -421,9 +421,11 @@ GARDE_AVANT_BUDGET: dict[str, tuple[dict[str, str], ...]] = {
 # l'ordre de la signature (réunion des textes : un nom réparti entre deux champs est reconnu ; ne_vers ne dispense
 # pas). Tout paramètre texte (str) y figure, sauf `personne` et `enquete`, identifiants locaux jamais envoyés.
 # Rejoué avant le budget d'enquête pour les outils de GARDE_AVANT_BUDGET (server._garde_avant_budget).
-# Tuple vide : le contrôle ne porte pas sur des paramètres. matchid_appariement_csv contrôle chaque ligne du
-# fichier (nom et prénom) ; courrier_envoyer relit destinataire, objet et texte dans la note ; courrier_repondre
-# contrôle l'objet repris du courrier d'origine avec corps, destinataire et contact, puis le destinataire résolu.
+# Tuple vide : le contrôle ne porte pas sur des paramètres passés tels quels. matchid_appariement_csv contrôle le
+# nom du fichier, le mappage (clés et valeurs), sep, format_date et l'en-tête (refus de l'appel), puis chaque
+# ligne entière, toutes colonnes réunies (ligne retirée) ; courrier_envoyer relit destinataire, objet et texte
+# dans la note ; courrier_repondre contrôle l'objet repris du courrier d'origine avec corps, destinataire et
+# contact, puis le destinataire résolu.
 # Vérifié par test_garanties (déclaration complète, appel lu dans le code, refus pour chaque paramètre).
 GARDE_EXCLUS: dict[str, tuple[str, ...]] = {
     "matchid_recherche": ("nom", "prenom", "ne_vers", "lieu_naissance", "decede_vers", "lieu_deces", "sexe",

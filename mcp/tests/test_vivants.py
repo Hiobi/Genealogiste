@@ -642,6 +642,105 @@ def test_csv_tout_vivant_refus_inchange(app_famille, reseau, tmp_path):
         "Aucune ligne envoyable : toutes désignent des personnes présumées vivantes ou sont vides.")
 
 
+# ---- exclus : tout ce que l'appariement CSV envoie (résiduel de la relecture finale)
+# Le nom du fichier, le mappage des colonnes, l'en-tête et chaque ligne entière (toutes colonnes) quittent la
+# machine : une personne exclue n'y figure jamais, quel que soit le réglage.
+
+ENTETE4 = "Nom;Prenom;Naissance;Note\n"
+LIGNE_SAINE = "DUPONT;Marie;1824;\n"
+
+
+def _lot(tmp_path, contenu: str, nom: str = "lot.csv"):
+    f = tmp_path / nom
+    f.write_text(contenu, encoding="utf-8")
+    return f
+
+
+@pytest.mark.parametrize("reglage", ["non", "oui"])
+def test_csv_exclu_dans_le_nom_du_fichier_refuse(app_factory, reseau, tmp_path, reglage):
+    app_factory(famille=True, vivants_recherche=reglage)
+    _exclure("I3")  # Pierre MARTIN, décédé
+    f = _lot(tmp_path, ENTETE4 + LIGNE_SAINE, nom="pierre-martin.csv")
+    assert server.matchid_appariement_csv(str(f), COLONNES, sep=";") == _refus_exclu("I3")
+    assert not reseau.called
+
+
+@pytest.mark.parametrize("colonnes,entete", [
+    ({**COLONNES, "birthCity": "Pierre MARTIN"}, "Nom;Prenom;Naissance;Pierre MARTIN\n"),  # valeur du mappage
+    ({**COLONNES, "Pierre MARTIN": "Note"}, ENTETE4),                                        # clé du mappage
+    ({**COLONNES, "birthCity": "Pierre", "deathCity": "MARTIN"}, "Nom;Prenom;Naissance;Pierre;MARTIN\n"),
+    (COLONNES, "Nom;Prenom;Naissance;Pierre MARTIN\n"),              # en-tête d'une colonne hors mappage
+    (COLONNES, "Nom;Prenom;Naissance;Pierre;MARTIN\n"),              # réparti entre deux en-têtes
+], ids=["valeur", "cle", "valeurs-reparties", "entete", "entete-reparti"])
+def test_csv_exclu_dans_le_mappage_ou_l_entete_refuse(app_famille, reseau, tmp_path, colonnes, entete):
+    _exclure("I3")
+    f = _lot(tmp_path, entete + "DUPONT;Marie;1824;;\n")
+    assert server.matchid_appariement_csv(str(f), colonnes, sep=";") == _refus_exclu("I3")
+    assert not reseau.called
+
+
+def test_csv_exclu_dans_un_parametre_textuel_refuse(app_famille, reseau, tmp_path):
+    _exclure("I3")
+    f = _lot(tmp_path, ENTETE4 + LIGNE_SAINE)
+    r = server.matchid_appariement_csv(str(f), COLONNES, sep=";", format_date="Pierre MARTIN")
+    assert r == _refus_exclu("I3") and not reseau.called
+    # réparti entre le nom du fichier et un paramètre : la réunion de ce qui part est contrôlée
+    g = _lot(tmp_path, ENTETE4 + LIGNE_SAINE, nom="martin.csv")
+    r = server.matchid_appariement_csv(str(g), COLONNES, sep=";", format_date="Pierre")
+    assert r == _refus_exclu("I3") and not reseau.called
+
+
+@pytest.mark.parametrize("reglage", ["non", "oui"])
+def test_csv_exclu_dans_une_autre_colonne_ligne_retiree(app_factory, reseau, tmp_path, reglage):
+    """La ligne entière est contrôlée, toutes colonnes confondues : colonne hors mappage, nom et prénom répartis
+    entre deux colonnes, colonne en trop (au-delà de l'en-tête)."""
+    app_factory(famille=True, vivants_recherche=reglage)
+    _exclure("I3")
+    f = _lot(tmp_path, ENTETE4
+             + "DUPONT;Marie;1824;fille de Pierre MARTIN\n"   # 2 : colonne hors mappage
+             + "MARTIN;Jean;1820;frère de Pierre\n"           # 3 : nom dans une colonne, prénom dans une autre
+             + "DUPONT;Marie;1824;;voir Pierre MARTIN\n"      # 4 : colonne en trop
+             + "DUPONT;Marie;1824;épouse de Jean\n")          # 5 : saine
+    reseau.mock(return_value=httpx.Response(200, json={"id": "j1", "msg": "started"}))
+    r = server.matchid_appariement_csv(str(f), COLONNES, sep=";")
+    assert r["job"] == "j1" and r["lignes_exclues"] == [2, 3, 4]
+    assert "marquer_exclu" in r["note"]
+    corps = reseau.calls[0].request.content
+    assert b"Pierre" not in corps and "épouse de Jean".encode() in corps
+
+
+def test_csv_exclu_dans_une_autre_colonne_tout_retire(app_famille, reseau, tmp_path):
+    _exclure("I3")
+    f = _lot(tmp_path, ENTETE4 + "DUPONT;Marie;1824;fille de Pierre MARTIN\n")
+    r = server.matchid_appariement_csv(str(f), COLONNES, sep=";")
+    assert r == {"refus": "Aucune ligne envoyable : toutes désignent des personnes exclues de toute recherche "
+                          "(marquer_exclu) ou présumées vivantes de l'arbre ou sont vides.", "lignes_exclues": [2]}
+    assert not reseau.called
+
+
+def test_csv_sans_exclu_rien_ne_change(app_famille, reseau, tmp_path, monkeypatch):
+    """Aucun marqueur d'exclusion : mêmes fichier, mappage et lignes, tout part ; le contrôle des exclus reçoit
+    chaque fois l'index vide déjà calculé (retour immédiat de privacy.excluded_named : ni arbre relu, ni texte
+    découpé)."""
+    vrai, index_recus = privacy.excluded_named, []
+
+    def espion(tree, *textes, index_exclus=None):
+        index_recus.append(index_exclus)
+        return vrai(tree, *textes, index_exclus=index_exclus)
+
+    monkeypatch.setattr(privacy, "excluded_named", espion)
+    f = _lot(tmp_path, "Nom;Prenom;Naissance;Pierre MARTIN\n"
+             + "DUPONT;Marie;1824;fille de Pierre MARTIN\nMARTIN;Jean;1820;frère de Pierre\n",
+             nom="pierre-martin.csv")
+    reseau.mock(return_value=httpx.Response(200, json={"id": "j1", "msg": "started"}))
+    r = server.matchid_appariement_csv(str(f), {**COLONNES, "birthCity": "Pierre MARTIN"}, sep=";",
+                                       format_date="Pierre MARTIN")
+    assert r == {"job": "j1", "statut": "started", "suite": "Appeler matchid_appariement_statut(job)."}
+    requete = reseau.calls[0].request.content
+    assert b'filename="pierre-martin.csv"' in requete and requete.count(b"Pierre MARTIN") >= 3
+    assert index_recus and all(i == [] for i in index_recus)
+
+
 def test_ouvert_puis_ferme_meme_application(app_recherche_ouverte, reseau):
     """Réglage refermé sur la même application, dans le même processus : le second appel est refusé, rien ne part,
     aucune mise en garde ne survit au premier."""
