@@ -12,6 +12,8 @@ Modification : **$ARGUMENTS**
    `modifier_media` (fichier, titre, format ; `gramps_relocaliser_medias` pour un changement de machine),
    `ajouter_citation`, `lier_enfant`/`delier_enfant`, `lier_conjoint`, `definir_statut`, `marquer_vivant` (`"prive": true` en mode gramps : vivant marqué privé avec
    ses données ; tout l'arbre, et retrait au décès : `gramps_proteger_vivants`).
+   `marquer_exclu` (`personne`, `exclu`, `motif` obligatoire) : pose ou lève le marqueur « ne pas chercher, ne pas
+   contacter » d'une personne, seulement à la demande de l'utilisateur.
    Étiquettes (`Blog`, `ToDo`…) : `tags` / `tags_retrait` sur les modifications, `etiqueter` pour tout objet
    existant (famille, dépôt, note partagée, citation…) ; voir docs/operations.md, « Étiquettes ».
 4. `arbre_proposer` → diff → accord explicite → `arbre_appliquer(jeton)`.

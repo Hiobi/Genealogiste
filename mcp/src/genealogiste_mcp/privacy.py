@@ -117,6 +117,11 @@ _ACCENTS = {"a": "aàâäáã", "e": "eéèêë", "i": "iîïíì", "o": "oôö�
             "n": "nñ"}
 
 
+def excluded_ids(tree: Tree) -> set[str]:
+    """Personnes portant le marqueur d'exclusion « ne pas chercher, ne pas contacter » (``marquer_exclu``)."""
+    return {pid for pid, p in tree.personnes.items() if p.exclu}
+
+
 def _fuzzy(mot: str) -> str:
     from .normalize.names import strip_accents
 
@@ -246,6 +251,7 @@ def publication(tree: Tree, today: date | None = None) -> tuple[Tree, set[str], 
     non interprétés sont exclus. Étiquettes (#262) : même politique que les notes — retirées avec
     les personnes et familles masquées et avec les notes, sources, médias, événements et
     citations retirés ; conservées sur les objets publiés, où les noms des masqués sont remplacés.
+    Le marqueur d'exclusion (``Person.exclu``) n'est jamais publié, chez les défunts non plus.
     Renvoie (arbre publié, personnes masquées, rapport).
     """
     from .models import Name
@@ -256,6 +262,8 @@ def publication(tree: Tree, today: date | None = None) -> tuple[Tree, set[str], 
     sources, medias, notes = private_resources(tree, hidden)
     familles = [f for f in t.familles.values() if f.prive or f.epoux in hidden or f.epouse in hidden]
 
+    for p in t.personnes.values():
+        p.exclu = False
     # personnes et familles masquées
     for pid in hidden:
         p = t.personnes[pid]

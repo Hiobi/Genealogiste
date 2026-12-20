@@ -11,6 +11,7 @@ from gramps_fake import URL, FakeGrampsWeb
 
 from genealogiste_mcp import server
 from genealogiste_mcp.config import Config, prive_vivants_mode
+from genealogiste_mcp.export.gramps_xml import to_gramps_xml
 from genealogiste_mcp.gedcom.mapping import read_gedcom
 from genealogiste_mcp.gramps.client import GrampsClient
 from genealogiste_mcp.gramps.mapping import diff, gramps_to_tree, tree_to_gramps
@@ -557,3 +558,58 @@ def test_diagnostic_signale_les_retraits(tmp_path, fake, gapp):
     res = server.diagnostic(vivants=True)
     c = {x["controle"]: x for x in res["controles"]}
     assert c["gramps_prive_a_retirer"]["personnes"] == ["I10"]
+
+
+# ---------------------------------------------------------------------------- marqueur d'exclusion (marquer_exclu)
+
+def _exclus(o: dict) -> list[dict]:
+    return [a for a in o["attribute_list"] if a["type"]["string"].endswith("-Exclu")]
+
+
+def test_exclu_attribut_prive_aller_retour(arbre):
+    arbre.personnes["I14"].exclu = True
+    db = tree_to_gramps(arbre)
+    rose = next(p for p in db.all("Person").values() if p["gramps_id"] == "I14")
+    assert [(a["type"]["string"], a["value"], a["private"]) for a in _exclus(rose)] == [("Genealogiste-Exclu", "Y", True)]
+    t2, _ = gramps_to_tree(db)
+    assert t2.personnes["I14"].exclu is True
+    assert [pid for pid, p in t2.personnes.items() if p.exclu] == ["I14"]
+    assert diff(db, tree_to_gramps(t2, db)) == []  # aller-retour sans réécriture
+    xml = to_gramps_xml(arbre)
+    assert '<attribute priv="1" type="Genealogiste-Exclu" value="Y"/>' in xml
+    # GENEALOGISTE_MARQUEURS=sosa : même attribut privé sous l'ancienne forme, relu de même
+    db = tree_to_gramps(arbre, forme="sosa")
+    rose = next(p for p in db.all("Person").values() if p["gramps_id"] == "I14")
+    assert [(a["type"]["string"], a["private"]) for a in _exclus(rose)] == [("Sosa-Exclu", True)]
+    assert gramps_to_tree(db)[0].personnes["I14"].exclu is True
+
+
+def test_marquer_exclu_gramps(gapp, fake):
+    p = server.arbre_proposer([{"op": "marquer_exclu", "personne": "I14", "exclu": True,
+                                "motif": "demande de l'intéressée (fictif)"}], "Exclusion", "Test (fictif).")
+    assert "erreur" not in p, p
+    res = server.arbre_appliquer(p["jeton"])
+    assert [(a["value"], a["private"]) for a in _exclus(obj(fake, "Person", "I14"))] == [("Y", True)]
+    assert gapp.tree().personnes["I14"].exclu is True
+    assert not _exclus(obj(fake, "Person", "I13"))
+    entree = next(e for e in gapp.backend.transactions(100) if e["id"] == res["transaction"])
+    assert "demande de l'intéressée (fictif)" in entree["message"]  # motif : dans l'historique seulement
+    p = server.arbre_proposer([{"op": "marquer_exclu", "personne": "I14", "exclu": False,
+                                "motif": "accord donné (fictif)"}], "Levée", "Test (fictif).")
+    server.arbre_appliquer(p["jeton"])
+    assert not _exclus(obj(fake, "Person", "I14")) and gapp.tree().personnes["I14"].exclu is False
+
+
+def test_exclu_gramps_lecture_protectrice_et_prive_repose(gapp, fake):
+    """Attribut rendu public à la main dans Gramps, ancienne forme, exemplaires multiples (fusion native) : lu exclu ;
+    à l'écriture suivante de la personne, un seul attribut, de nouveau privé."""
+    rose = obj(fake, "Person", "I14")
+    modele = {"_class": "Attribute", "private": False, "citation_list": [], "note_list": [], "value": "Y",
+              "type": {"_class": "AttributeType", "string": "Genealogiste-Exclu"}}
+    rose["attribute_list"] += [modele, {**modele, "type": {"_class": "AttributeType", "string": "Sosa-Exclu"}}]
+    fake.put(rose)
+    assert gapp.tree().personnes["I14"].exclu is True
+    p = server.arbre_proposer([{"op": "modifier_personne", "id": "I14", "notes_ajout": ["Note (test)."]}], "x",
+                              "Test (fictif).")
+    server.arbre_appliquer(p["jeton"])
+    assert [(a["value"], a["private"]) for a in _exclus(obj(fake, "Person", "I14"))] == [("Y", True)]

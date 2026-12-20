@@ -168,3 +168,15 @@ def test_csv_colonne_absente(app_famille, reseau, tmp_path):
     f.write_text("Nom,Prenom\nMARTIN,Jean\n", encoding="utf-8")
     r = server.matchid_appariement_csv(str(f), COLONNES)
     assert "erreur" in r and not reseau.called
+
+
+# ---------------------------------------------------------------- marqueur d'exclusion
+
+def test_excluded_ids(app_famille):
+    from genealogiste_mcp import privacy
+    assert privacy.excluded_ids(app_famille.tree()) == set()
+    p = server.arbre_proposer([{"op": "marquer_exclu", "personne": "I4", "exclu": True, "motif": "demande (fictif)"},
+                               {"op": "marquer_exclu", "personne": "I9", "exclu": True, "motif": "demande (fictif)"}],
+                              "Exclusion", "Test (fictif).")
+    server.arbre_appliquer(p["jeton"])
+    assert privacy.excluded_ids(app_famille.tree()) == {"I4", "I9"}  # défunt ou vivant : le marqueur seul compte

@@ -1145,6 +1145,10 @@ def op_fusionner_personnes(ctx: Ctx, o: dict) -> None:
     if gone.prive and not keep.prive:
         conflits.append(f"privé : {gone_id} marqué privé → fiche fusionnée marquée privée")
     keep.prive = keep.prive or gone.prive
+    if gone.exclu and not keep.exclu:
+        conflits.append(f"exclu : {gone_id} porte le marqueur d'exclusion → fiche fusionnée exclue de la recherche "
+                        "et du contact (levée par marquer_exclu seulement)")
+    keep.exclu = keep.exclu or gone.exclu
     keep.extra += [x for x in gone.extra if x not in keep.extra]
     keep.tags += [x for x in gone.tags if x not in keep.tags]
     keep.citations += gone.citations
@@ -1181,7 +1185,7 @@ def op_scinder_personne(ctx: Ctx, o: dict) -> None:
     if not o.get("justification"):
         raise OpError("scinder_personne : justification obligatoire")
     nid = ctx.tree.next_id("personnes")
-    new = Person(id=nid, sexe=o.get("sexe", src.sexe))
+    new = Person(id=nid, sexe=o.get("sexe", src.sexe), exclu=src.exclu)  # exclusion : vaut pour les deux fiches
     new.noms = [_name(ctx, n) for n in o.get("noms", [])] or [copy.deepcopy(src.nom_principal)]
     move = set(o.get("evenements", []))
     new.evenements = [e for e in src.evenements if e.uid in move]
@@ -1315,6 +1319,23 @@ def op_marquer_vivant(ctx: Ctx, o: dict) -> None:
         p.prive = True
         ctx.proteger.add(pid)
         ctx.summary.append(f"{p.label()} : marqué(e) privé(e) (vivant) avec ses données propres")
+
+
+def op_marquer_exclu(ctx: Ctx, o: dict) -> None:
+    """Marqueur d'exclusion « ne pas chercher, ne pas contacter » posé (``exclu: true``) ou levé (``false``) sur une
+    personne, vivante ou non. ``motif`` obligatoire dans les deux sens : il figure au résumé, donc dans l'historique
+    (commit ou transaction), jamais dans l'arbre."""
+    p = ctx.tree.person(ctx.r(o["personne"]))
+    exclu = o.get("exclu")
+    if exclu is not True and exclu is not False:
+        raise OpError("exclu : true ou false")
+    motif = o.get("motif")
+    motif = motif.strip() if isinstance(motif, str) else ""
+    if not motif:
+        raise OpError("marquer_exclu : motif obligatoire (pose comme levée du marqueur)")
+    p.exclu = exclu
+    ctx.summary.append(f"{p.label()} : " + ("exclu(e) de la recherche et du contact" if exclu else
+                                           "exclusion de la recherche et du contact levée") + f" (motif : {motif})")
 
 
 def op_remplacer_arbre(ctx: Ctx, o: dict) -> None:

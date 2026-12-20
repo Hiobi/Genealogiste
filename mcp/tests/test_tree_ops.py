@@ -150,3 +150,77 @@ def test_fiche_and_gaps(app_famille):
     assert lac["plan"][0]["priorite"] <= 1
     assert any(x["fait"] == "DEAT" for x in lac["plan"])
     assert server.arbre_lacunes()["personnes_a_traiter"] > 0
+
+
+# ---------------------------------------------------------------- marqueur d'exclusion (marquer_exclu)
+
+def test_marquer_exclu_aller_retour(app_famille):
+    p = server.arbre_proposer([{"op": "marquer_exclu", "personne": "I9", "exclu": True,
+                                "motif": "demande de l'intéressé (fictif)"}], "Exclusion", "Ne veut pas être cherché.")
+    assert "+1 _EXCLU Y" in p["diff"]
+    assert any("exclu" in x and "demande de l'intéressé (fictif)" in x for x in p["resume"])
+    assert "commit" in server.arbre_appliquer(p["jeton"])
+    assert app_famille.tree().personnes["I9"].exclu is True
+    texte = app_famille.store.text()
+    assert "1 _EXCLU Y" in texte and "_EXCLU https://" in texte  # balise et déclaration SCHMA
+    assert "demande de l'intéressé" not in texte  # le motif reste dans l'historique, pas dans l'arbre
+    assert "demande de l'intéressé (fictif)" in server.arbre_historique(1)[0]["message"]
+    assert server.arbre_personne("I9")["exclu"] is True
+    # exclu=false retire la balise et sa déclaration
+    p = server.arbre_proposer([{"op": "marquer_exclu", "personne": "I9", "exclu": False,
+                                "motif": "accord donné (fictif)"}], "Levée", "Accord reçu.")
+    assert "-1 _EXCLU Y" in p["diff"]
+    server.arbre_appliquer(p["jeton"])
+    assert "_EXCLU" not in app_famille.store.text()
+    assert app_famille.tree().personnes["I9"].exclu is False
+    assert "accord donné (fictif)" in server.arbre_historique(1)[0]["message"]
+
+
+def test_marquer_exclu_exige_motif(app_famille):
+    for op in ({"op": "marquer_exclu", "personne": "I9", "exclu": True},
+               {"op": "marquer_exclu", "personne": "I9", "exclu": True, "motif": "  "},
+               {"op": "marquer_exclu", "personne": "I9", "exclu": False}):
+        assert "motif" in server.arbre_proposer([op], "t", "j")["erreur"]
+    for op in ({"op": "marquer_exclu", "personne": "I9", "exclu": "Y", "motif": "m"},
+               {"op": "marquer_exclu", "personne": "I9", "motif": "m"}):
+        assert "true ou false" in server.arbre_proposer([op], "t", "j")["erreur"]
+    assert "erreur" in server.arbre_proposer(
+        [{"op": "marquer_exclu", "personne": "I99", "exclu": True, "motif": "m"}], "t", "j")
+
+
+def test_exclu_sans_declaration_si_absent(app_famille):
+    """Un arbre sans personne exclue garde le même en-tête (aucune déclaration _EXCLU ajoutée)."""
+    from genealogiste_mcp.gedcom.mapping import write_gedcom
+    assert "_EXCLU" not in write_gedcom(app_famille.tree())
+
+
+@pytest.mark.parametrize("version", [7, 5])
+def test_exclu_gedcom_lecture_ecriture(famille_text, version):
+    from genealogiste_mcp.gedcom.mapping import read_gedcom, write_gedcom
+    t = read_gedcom(famille_text.replace("0 @I9@ INDI", "0 @I9@ INDI\n1 _EXCLU Y\n1 _EXCLU Y", 1))[0]
+    assert t.personnes["I9"].exclu is True and t.personnes["I9"].extra == []
+    assert not any(p.exclu for pid, p in t.personnes.items() if pid != "I9")
+    texte = write_gedcom(t, version)
+    assert texte.count("1 _EXCLU Y") == 1  # marqueur de présence : une seule balise réécrite
+    assert read_gedcom(texte)[0].personnes["I9"].exclu is True
+    # _EXCLU N écrit à la main vaut absence
+    t = read_gedcom(famille_text.replace("0 @I9@ INDI", "0 @I9@ INDI\n1 _EXCLU N", 1))[0]
+    assert t.personnes["I9"].exclu is False
+
+
+def test_exclu_conserve_par_fusion_et_scission(app_famille):
+    ops = [{"op": "marquer_exclu", "personne": "I9", "exclu": True, "motif": "demande (fictif)"},
+           {"op": "ajouter_personne", "ref": "x", "noms": [{"prenoms": "Lucas", "nom": "MARTIN"}], "sexe": "M"},
+           {"op": "fusionner_personnes", "conserver": "$x", "absorber": "I9", "justification": "même personne (fictif)"}]
+    p = server.arbre_proposer(ops, "Fusion", "Test (fictif).")
+    assert "erreur" not in p, p
+    assert any("exclu" in x and "I9" in x for x in p["resume"] if x.startswith("Fusion, conflit résolu"))
+    server.arbre_appliquer(p["jeton"])
+    nid = p["references_creees"]["x"]
+    assert app_famille.tree().personnes[nid].exclu is True
+    p = server.arbre_proposer([{"op": "scinder_personne", "id": nid, "ref": "y", "justification": "deux personnes",
+                                "noms": [{"prenoms": "Luc", "nom": "MARTIN"}]}], "Scission", "Test (fictif).")
+    assert "erreur" not in p, p
+    server.arbre_appliquer(p["jeton"])
+    t = app_famille.tree()
+    assert t.personnes[nid].exclu and t.personnes[p["references_creees"]["y"]].exclu

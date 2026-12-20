@@ -3370,6 +3370,7 @@ def arbre_proposer(operations: list[dict], titre: str, justification: str, sourc
     supprimer_citation, ajouter_media, modifier_media, ajouter_billet (blog de Gramps Web), ajouter_tache et
     modifier_tache (tâches de Gramps Web, GENEALOGISTE_GRAMPS_TACHES), ajouter_association,
     supprimer_association, fusionner_personnes, scinder_personne, definir_statut, marquer_vivant,
+    marquer_exclu (personne, exclu true|false, motif : ne pas chercher, ne pas contacter),
     dedoublonner_marqueurs (marqueurs en double après une fusion faite hors du plugin), etiqueter.
     Étiquettes : tags (ajout) sur les ajouts et modifications, tags_retrait sur les modifications, etiqueter
     pour tout objet existant (famille, dépôt, note, citation…).

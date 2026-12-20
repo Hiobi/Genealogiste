@@ -18,6 +18,7 @@ pour octet, à celui des versions précédentes.
 | `_SOUR` | `FAM.CHIL` | structure de citation | preuve de la filiation (GEDCOM 7 n'autorise pas `SOUR` sous `CHIL`) |
 | `_STAT` | événement, `NAME`, `FAM`, `FAM.CHIL` | `refute` \| `contradictoire` (+ `NOTE` justification) | statut **manuel** ; les autres statuts sont calculés |
 | `_VIVANT` | `INDI` | `Y` \| `N` | forçage du statut vivant (RGPD) |
+| `_EXCLU` | `INDI` | `Y` | marqueur d'exclusion « ne pas chercher, ne pas contacter » (`marquer_exclu`, motif dans l'historique seulement). Lecture protectrice : une balise présente vaut exclusion, sauf `N` écrit à la main ; plusieurs balises valent une seule, seule `Y` est réécrite. Déclarée dans `SCHMA` seulement si une personne la porte (un arbre sans exclusion garde le même en-tête) ; jamais écrite dans un export public |
 | `_RESN` | enregistrements `SOUR` et `SNOTE`, citation `SOUR` | `PRIVACY` | marque « privé » là où GEDCOM 7 n'autorise pas `RESN` (standard, écrit sur `INDI`, `FAM`, événements et `OBJE`) ; un objet privé (Gramps `private`) n'est jamais publié |
 | `_PAROISSE` | `PLAC` | texte | paroisse d'Ancien Régime correspondant au lieu |
 | `_ETIQUETTE` | `INDI`, `FAM`, événement, citation `SOUR` (y compris `FAM.CHIL._SOUR`), enregistrements `SOUR`, `REPO`, `OBJE`, `SNOTE` | nom de l'étiquette (sensible à la casse) | étiquette (tag) de l'objet, une ligne par étiquette dans l'ordre ; correspond au `tag_list` de Gramps Web (#262, [opérations](operations.md#étiquettes-262)) |

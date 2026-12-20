@@ -114,6 +114,7 @@ NON_MAPPES = ["extra (nœuds GEDCOM non interprétés de chaque objet)", "Tree.h
 SOSA_AUTO = AUTO_TAG = marqueurs.AUTO[marqueurs.GENEALOGISTE]  # SOSA_AUTO : nom historique de la constante
 A_UID, A_UID_NOMS, A_STATUT, A_ASSO, A_VIVANT = "Genealogiste-UID", "Genealogiste-UID noms", "Genealogiste-Statut", \
     "Genealogiste-Association", "Genealogiste-Vivant"
+A_EXCLU = marqueurs.EXCLU  # marqueur d'exclusion : attribut privé de valeur Y, lu sous toutes ses formes
 A_STATUT_NOM, A_STATUT_FIL = "Genealogiste-Statut nom ", "Genealogiste-Statut filiation "
 A_PRECISION, A_PAROISSE, A_CAUSE, A_AGE = "Précision", "Paroisse", "Cause", "Age"
 A_FICHIER = "Genealogiste-Fichier"  # chemin du fichier local (medias/…) ; le chemin Gramps est attribué par le serveur
@@ -328,7 +329,7 @@ def notes_preuve_orphelines(db: GrampsDb) -> list[dict]:
 
 # Marqueurs possédés par l'écrivain, par classe (les autres attributs de l'objet restent tels quels).
 def _possede_personne(x: str) -> bool:
-    return x in (A_UID, A_UID_NOMS, A_ASSO, A_VIVANT) or x.startswith(A_STATUT_NOM)
+    return x in (A_UID, A_UID_NOMS, A_ASSO, A_VIVANT, A_EXCLU) or x.startswith(A_STATUT_NOM)
 
 
 def _possede_famille(x: str) -> bool:
@@ -918,6 +919,7 @@ class _Reader:
             person = Person(id=pid, noms=noms, sexe=GENDER_CODES.get(p.get("gender", 2), "U"),
                             uid=_attr_value(p, A_UID) or derived_uid(h), vivant=_attr_value(p, A_VIVANT),
                             prive=bool(p.get("private")), tags=self.tags(p),
+                            exclu=marqueurs.exclu(a.get("value") for a in _attrs(p) if _atype(a) == A_EXCLU),
                             extra=_noeuds_doublons(p, _possede_personne))
             self.info.handles[("PersonUID", person.uid)] = h
             for ref in p.get("event_ref_list") or []:
@@ -2095,7 +2097,13 @@ class _Writer:
             for i, n in enumerate(p.noms):
                 if _statut_write(n.statut_manuel):
                     desired.append(attribute(f"{A_STATUT_NOM}{i}", _statut_write(n.statut_manuel)))
+            if p.exclu:
+                desired.append({**attribute(A_EXCLU, "Y"), "private": True})
             self.set_attrs(obj, _possede_personne, desired + extras)
+            if p.exclu:  # attribut repris de la base : toujours privé, même rendu public à la main dans Gramps
+                obj["attribute_list"] = _same_list(obj["attribute_list"], [
+                    a if _atype(a) != A_EXCLU or a.get("private") else {**a, "private": True}
+                    for a in obj["attribute_list"]])
             obj["note_list"] = self.notes(p.notes, obj.get("note_list"), "Person Note", h, self.auto("Person", pid),
                                           keep=not self.regen("Person", pid))
             obj["tag_list"] = self.tag_list(obj.get("tag_list"), p.tags)

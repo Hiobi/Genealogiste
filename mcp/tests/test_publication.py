@@ -213,3 +213,22 @@ def test_projection_exclut_media_cite_par_association_vers_vivant():
     assert 'scan-association.jpg' not in write_gedcom(pub)
     assert 'tombe-paul.jpg' in write_gedcom(pub)
     assert write_gedcom(tree) == avant
+
+
+# ---------------------------------------------------------------- marqueur d'exclusion : jamais publié
+
+@pytest.mark.parametrize("format", ["gedcom7", "gedcom551", "gramps"])
+def test_export_public_sans_marqueur_d_exclusion(app, format):
+    """Défunt (I2, publié) ou vivante (I1, masquée) : le marqueur « ne pas chercher, ne pas contacter » ne sort
+    d'aucun export public ; il reste dans un export complet, qui ne quitte pas le poste."""
+    t = read_gedcom(GED)[0]
+    t.personnes["I1"].exclu = t.personnes["I2"].exclu = True
+    app.store.write(t)
+    assert publication(t)[0].personnes["I2"].exclu is False and t.personnes["I2"].exclu is True
+    r = server.arbre_exporter(format=format)
+    assert "erreur" not in r, r
+    assert "exclu" not in Path(r["fichier"]).read_text(encoding="utf-8").lower()
+    r = server.arbre_exporter(format=format, masquer_vivants=False)
+    assert "erreur" not in r, r
+    complet = Path(r["fichier"]).read_text(encoding="utf-8")
+    assert complet.count("_EXCLU Y" if format != "gramps" else "Genealogiste-Exclu") == 2

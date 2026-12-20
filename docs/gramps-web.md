@@ -574,6 +574,7 @@ Module unique, utilisé par l'export Gramps XML et par le mode direct, testé al
 | uid des noms | attribut de personne `Genealogiste-UID noms` (dans l'ordre) |
 | statut forcé (réfuté, contradictoire) + justification | attribut `Genealogiste-Statut` « refute \| justification » (événement, famille), `Genealogiste-Statut nom N`, `Genealogiste-Statut filiation I3` |
 | vivant forcé | attribut `Genealogiste-Vivant` Y/N |
+| marqueur d'exclusion (`marquer_exclu`) | attribut de personne `Genealogiste-Exclu` de valeur `Y`, toujours **privé** (reposé privé à l'écriture suivante de la personne s'il a été rendu public à la main) ; lu sous les deux formes (`Sosa-Exclu`), un exemplaire suffit ; jamais dans un export public |
 | témoin, parrain, officier… de l'arbre | référence d'événement sur sa fiche (rôle standard : Witness, Godparent, Officiator, Father…, Informant ; personnalisé seulement sans équivalent, voir [Types](#types-personnalisés-et-libellés-français-273)) + attribut `Genealogiste-Association` |
 | intervenant seulement nommé | attribut d'événement `Genealogiste-Association` « rang \| RÔLE \| précision \| nom \| » avec ses citations |
 | parrain/marraine de niveau individu | `personref` + attribut de personne `Genealogiste-Association` « … \| xref » |

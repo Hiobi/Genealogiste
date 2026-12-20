@@ -189,6 +189,7 @@ class Person(_Base):
     notes: list[str] = field(default_factory=list)
     vivant: str = ""  # "" = déduit | "Y" | "N" (forçage manuel)
     prive: bool = False  # RESN PRIVACY / Gramps private : masqué à la publication, vivant ou non
+    exclu: bool = False  # ne pas chercher, ne pas contacter (_EXCLU Y / attribut privé Genealogiste-Exclu)
     uid: str = field(default_factory=new_uid)
     extra: list = field(default_factory=list)  # nœuds GEDCOM non interprétés (préservés)
     tags: list[str] = field(default_factory=list)  # étiquettes (noms, ordre conservé ; hors étiquettes gérées, #262)
