@@ -382,6 +382,12 @@ def _attr_value(obj: dict, typ: str) -> str:
     return (a or {}).get("value", "") or ""
 
 
+def personne_exclue(p: dict | None) -> bool:
+    """Marqueur d'exclusion d'une personne Gramps (objet brut) : un attribut Genealogiste-Exclu suffit, sous toutes
+    ses formes (:func:`marqueurs.exclu`)."""
+    return marqueurs.exclu(a.get("value") for a in _attrs(p or {}) if _atype(a) == A_EXCLU)
+
+
 def _statut_read(value: str) -> Assertion | None:
     if not value:
         return None
@@ -919,7 +925,7 @@ class _Reader:
             person = Person(id=pid, noms=noms, sexe=GENDER_CODES.get(p.get("gender", 2), "U"),
                             uid=_attr_value(p, A_UID) or derived_uid(h), vivant=_attr_value(p, A_VIVANT),
                             prive=bool(p.get("private")), tags=self.tags(p),
-                            exclu=marqueurs.exclu(a.get("value") for a in _attrs(p) if _atype(a) == A_EXCLU),
+                            exclu=personne_exclue(p),
                             extra=_noeuds_doublons(p, _possede_personne))
             self.info.handles[("PersonUID", person.uid)] = h
             for ref in p.get("event_ref_list") or []:

@@ -633,5 +633,22 @@ def test_exclusion_perdue_signalee_gramps(gapp, fake):
                               "Suppression", "Test (fictif).")
     assert "erreur" not in p, p
     perdues = [x for x in p["avertissements"] if x.startswith("Exclusion perdue")]
-    assert len(perdues) == 1 and "Rose VIVE [I14]" in perdues[0] and "n'est plus dans l'arbre" in perdues[0]
-    assert "Exclusion perdue : Rose VIVE [I14]" in p["message_de_transaction"]
+    assert len(perdues) == 1 and "I14 Rose VIVE" in perdues[0] and "n'est plus dans l'arbre" in perdues[0]
+    assert "- Exclusion perdue : I14 Rose VIVE\n" in p["message_de_transaction"]
+
+
+def test_annulation_qui_leve_une_exclusion_signalee_gramps(gapp, fake):
+    p = server.arbre_proposer([{"op": "marquer_exclu", "personne": "I14", "exclu": True, "motif": "demande (fictif)"}],
+                              "Exclusion", "Test (fictif).")
+    pose = server.arbre_appliquer(p["jeton"])["transaction"]
+    p = server.arbre_proposer([{"op": "modifier_personne", "id": "I13", "notes_ajout": ["Note (test)."]}], "x",
+                              "Test (fictif).")
+    autre = server.arbre_appliquer(p["jeton"])["transaction"]
+    assert server.arbre_annuler_modification(autre)["avertissements"] == []
+    u = server.arbre_annuler_modification(pose)
+    assert len(u["avertissements"]) == 1 and u["avertissements"][0].startswith("Exclusion perdue : I14 Rose VIVE, ")
+    res = server.arbre_appliquer(u["jeton"])
+    assert "erreur" not in res, res
+    assert not _exclus(obj(fake, "Person", "I14")) and gapp.tree().personnes["I14"].exclu is False
+    entree = next(e for e in gapp.backend.transactions(100) if e["id"] == res["transaction"])
+    assert "Exclusion perdue : I14 Rose VIVE" in entree["message"]

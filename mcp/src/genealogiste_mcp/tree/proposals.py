@@ -22,7 +22,7 @@ from ..coherence import check_tree, lignes_doublons
 from ..etiquettes import lignes_arbres
 from ..fichiers import verrou
 from ..gedcom.mapping import read_gedcom, write_gedcom
-from .ops import Ctx, OpError, apply_ops
+from .ops import Ctx, OpError, apply_ops, avis_exclusion_perdue, ligne_exclusion_perdue
 from .store import GitError, TreeStore
 
 TTL_SECONDS = 3600
@@ -298,6 +298,10 @@ def validated(message: str, token: str) -> str:
     return f"{message}\n\nValidé explicitement par l'utilisateur (proposition {token})"
 
 
+REMEDE_ANNULATION = ("Renoncer à l'annulation, ou reposer le marqueur ensuite (marquer_exclu) si la personne "
+                     "reste dans l'arbre.")
+
+
 def prepare(tree, operations: list[dict], titre: str, justification: str, sources: list[str] | None,
             exiger_source: bool, media=None, backend: str = "", taches_actives: bool = False,
             registre=None) -> tuple[Ctx, str, str]:
@@ -369,17 +373,32 @@ class Proposals:
         base = self.store.text()
         diff = self.store.show(entry["commit"])
         fichiers = self.store.files(entry["commit"])
+        perdues = self._exclusions_defaites(entry["commit"], base)
         token = self.tokens.create({"type": "annulation", "commit": entry["commit"],
                                     "empreinte_base": _digest(base), "fichiers": fichiers,
                                     "resume": [f"Annulation du commit {entry['commit']} : "
-                                               f"{entry['message'].splitlines()[0]}"]})
+                                               f"{entry['message'].splitlines()[0]}",
+                                               *(ligne_exclusion_perdue(p) for p in perdues)]})
         out = {"jeton": token, "expire_dans_minutes": TTL_SECONDS // 60, "annule": entry,
-               "fichiers_annules": fichiers, "diff_annule": diff[:20000], "consigne": CONSIGNE}
+               "fichiers_annules": fichiers, "diff_annule": diff[:20000], "consigne": CONSIGNE,
+               "avertissements": [avis_exclusion_perdue(p, "ne le sera plus après cette annulation",
+                                                        REMEDE_ANNULATION) for p in perdues]}
         autres = [f for f in fichiers if f != "arbre.ged"]
         if autres:
             out["attention"] = (f"L'annulation défait tout le commit, y compris {', '.join(autres)} "
                                 "(voir diff_annule).")
         return out
+
+    def _exclusions_defaites(self, commit: str, base: str) -> list:
+        """Personnes (par uid) dont le commit à annuler a posé le marqueur d'exclusion (ou qu'il a ajoutées avec) et
+        qui le portent encore : l'annulation le leur retire, ou les retire, sans marquer_exclu."""
+        def exclus(texte: str) -> set[str]:
+            try:
+                return {p.uid for p in read_gedcom(texte)[0].personnes.values() if p.exclu} if texte.strip() else set()
+            except ValueError:
+                return set()
+        poses = exclus(self.store.text_at(commit)) - exclus(self.store.text_at(f"{commit}^"))
+        return [p for p in read_gedcom(base)[0].personnes.values() if p.exclu and p.uid in poses] if poses else []
 
     def apply(self, token: str) -> dict:
         """Sous verrou : vérification, écriture atomique, commit, puis seulement consommation du jeton (#38, #44).

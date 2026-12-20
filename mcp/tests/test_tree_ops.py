@@ -217,10 +217,12 @@ def test_exclusion_perdue_signalee(app_famille, famille_text, tmp_path):
     # import remplacer d'un fichier sans le marqueur : les deux exclusions sont perdues, chacune nommée
     p = server.arbre_importer_gedcom(str(source), "remplacer")
     assert "erreur" not in p, p
-    assert len(_perdues(p)) == 2 and any("[I9]" in x and "ne porte plus le marqueur" in x for x in _perdues(p))
-    assert any("[I4]" in x for x in _perdues(p))
-    assert [x for x in p["resume"] if x.startswith("Exclusion perdue")] == _perdues(p)
-    assert "Exclusion perdue : Lucas MARTIN [I9]" in p["message_de_commit"]
+    assert len(_perdues(p)) == 2 and any("I9 Lucas" in x and "ne porte plus le marqueur" in x for x in _perdues(p))
+    assert any("I4 Jean" in x for x in _perdues(p))
+    # résumé (message de commit) : ligne courte, la consigne reste aux avertissements
+    assert sorted(x for x in p["resume"] if x.startswith("Exclusion perdue")) == [
+        "Exclusion perdue : I4 Jean MARTIN", "Exclusion perdue : I9 Lucas MARTIN"]
+    assert "- Exclusion perdue : I9 Lucas MARTIN\n" in p["message_de_commit"]
     # import ajouter : exclusions conservées, rien à signaler
     p = server.arbre_importer_gedcom(str(source), "ajouter")
     assert "erreur" not in p, p
@@ -238,9 +240,9 @@ def test_exclusion_perdue_signalee(app_famille, famille_text, tmp_path):
     p = server.arbre_proposer([{"op": "supprimer_personne", "id": "I9", "justification": "erreur de saisie"}],
                               "Suppression", "Test (fictif).")
     assert "erreur" not in p, p
-    assert len(_perdues(p)) == 1 and "[I9]" in _perdues(p)[0] and "n'est plus dans l'arbre" in _perdues(p)[0]
+    assert len(_perdues(p)) == 1 and "I9 Lucas" in _perdues(p)[0] and "n'est plus dans l'arbre" in _perdues(p)[0]
     server.arbre_appliquer(p["jeton"])
-    assert "Exclusion perdue : Lucas MARTIN [I9]" in server.arbre_historique(1)[0]["message"]
+    assert "- Exclusion perdue : I9 Lucas MARTIN\n" in server.arbre_historique(1)[0]["message"]
 
 
 def test_exclu_sans_declaration_si_absent(app_famille):
@@ -294,3 +296,39 @@ def test_exclu_fusion_quand_la_fiche_gardee_est_exclue(app_famille):
     assert _perdues(p) == [] and not any("exclu" in x for x in p["resume"])  # rien à résoudre ni à signaler
     server.arbre_appliquer(p["jeton"])
     assert app_famille.tree().personnes["I9"].exclu is True
+
+
+def test_exclusion_perdue_fusion_puis_suppression(app_famille):
+    """La fiche gardée d'une fusion reprend l'exclusion de la fiche absorbée : supprimée dans la même proposition,
+    l'exclusion est perdue et nommée."""
+    _exclure("I9")
+    p = server.arbre_proposer([
+        {"op": "ajouter_personne", "ref": "x", "noms": [{"prenoms": "Lucas", "nom": "MARTIN"}], "sexe": "M"},
+        {"op": "fusionner_personnes", "conserver": "$x", "absorber": "I9", "justification": "même personne (fictif)"},
+        {"op": "supprimer_personne", "id": "$x", "justification": "erreur (fictif)"}], "Fusion", "Test (fictif).")
+    assert "erreur" not in p, p
+    assert len(_perdues(p)) == 1 and "I9 Lucas MARTIN" in _perdues(p)[0] and "n'est plus dans l'arbre" in _perdues(p)[0]
+    # fusion puis levée assumée sur la fiche gardée : aucun signal
+    p = server.arbre_proposer([
+        {"op": "ajouter_personne", "ref": "x", "noms": [{"prenoms": "Lucas", "nom": "MARTIN"}], "sexe": "M"},
+        {"op": "fusionner_personnes", "conserver": "$x", "absorber": "I9", "justification": "même personne (fictif)"},
+        {"op": "marquer_exclu", "personne": "$x", "exclu": False, "motif": "accord (fictif)"}], "Fusion", "Test.")
+    assert "erreur" not in p, p
+    assert _perdues(p) == []
+
+
+def test_annulation_qui_leve_une_exclusion_signalee(app_famille):
+    """arbre_annuler_modification du commit qui a posé le marqueur : exclusion perdue, nommée ; l'annulation d'un
+    autre commit, ou d'une pose déjà levée, ne signale rien."""
+    _exclure("I9")
+    pose = server.arbre_historique(1)[0]["commit"]
+    p = server.arbre_proposer([{"op": "marquer_vivant", "id": "I7", "vivant": "N"}], "t", "j")
+    server.arbre_appliquer(p["jeton"])
+    autre = server.arbre_historique(1)[0]["commit"]
+    assert server.arbre_annuler_modification(autre)["avertissements"] == []
+    u = server.arbre_annuler_modification(pose)
+    assert len(u["avertissements"]) == 1 and u["avertissements"][0].startswith("Exclusion perdue : I9 Lucas MARTIN, ")
+    assert "après cette annulation" in u["avertissements"][0]
+    r = server.arbre_appliquer(u["jeton"])
+    assert "Exclusion perdue : I9 Lucas MARTIN" in r["resume"]
+    assert app_famille.tree().personnes["I9"].exclu is False
