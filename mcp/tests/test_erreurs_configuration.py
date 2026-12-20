@@ -13,7 +13,7 @@ import anyio
 import pytest
 from mcp import ClientSession, StdioServerParameters, stdio_client
 
-from genealogiste_mcp import server
+from genealogiste_mcp import config, server
 
 RACINE_PLUGIN = Path(server.__file__).resolve().parents[3]
 
@@ -146,3 +146,57 @@ def test_stdio_config_invalide_cause_visible(tmp_path):
                     d = json.loads(res.content[0].text)
                     assert d["variable"] == "GENEALOGISTE_BACKEND" and d["remede"]
     asyncio.run(echange())
+
+
+# ------------------------------------------------------------------- recherche de personnes vivantes (lot 1)
+
+
+def test_vivants_recherche_defaut_ferme():
+    assert config.vivants_recherche_mode(None) == "non"
+    assert config.vivants_recherche_mode("") == "non"
+
+
+@pytest.mark.parametrize("v", ["oui", "OUI", " oui+autonome "])
+def test_vivants_recherche_valeurs(v):
+    assert config.vivants_recherche_mode(v) == v.strip().lower()
+
+
+@pytest.mark.parametrize("v", ["1", "true", "yes", "ouvert"])
+def test_vivants_recherche_valeur_inconnue(v):
+    with pytest.raises(ValueError, match="GENEALOGISTE_VIVANTS_RECHERCHE"):
+        config.vivants_recherche_mode(v)
+
+
+def test_vivants_contact_exige_recherche():
+    with pytest.raises(ValueError, match="GENEALOGISTE_VIVANTS_CONTACT=oui exige"):
+        config.vivants_contact_mode("oui", "non")
+    assert config.vivants_contact_mode("oui", "oui") == "oui"
+    assert config.vivants_contact_mode(None, "oui") == "non"
+
+
+@pytest.mark.parametrize("v", ["1", "true", "peut-etre"])
+def test_vivants_contact_valeur_inconnue(v):
+    with pytest.raises(ValueError, match="GENEALOGISTE_VIVANTS_CONTACT"):
+        config.vivants_contact_mode(v, "oui")
+
+
+def test_vivants_reglages_charges(env_neuf, monkeypatch):
+    monkeypatch.delenv("GENEALOGISTE_VIVANTS_RECHERCHE", raising=False)
+    monkeypatch.delenv("GENEALOGISTE_VIVANTS_CONTACT", raising=False)
+    cfg = config.load_config()
+    assert (cfg.vivants_recherche, cfg.vivants_contact) == ("non", "non")
+    monkeypatch.setenv("GENEALOGISTE_VIVANTS_RECHERCHE", "oui+autonome")
+    monkeypatch.setenv("GENEALOGISTE_VIVANTS_CONTACT", "oui")
+    cfg = config.load_config()
+    assert (cfg.vivants_recherche, cfg.vivants_contact) == ("oui+autonome", "oui")
+    monkeypatch.setenv("GENEALOGISTE_VIVANTS_RECHERCHE", "non")
+    with pytest.raises(ValueError, match="GENEALOGISTE_VIVANTS_CONTACT=oui exige"):
+        config.load_config()
+
+
+def test_vivants_contact_sans_recherche_cause_visible(env_neuf, monkeypatch):
+    monkeypatch.delenv("GENEALOGISTE_VIVANTS_RECHERCHE", raising=False)
+    monkeypatch.setenv("GENEALOGISTE_VIVANTS_CONTACT", "oui")
+    d = _charge(_appel("arbre_info"))
+    assert d["cause"] == "configuration" and d["variable"] == "GENEALOGISTE_VIVANTS_CONTACT"
+    assert "GENEALOGISTE_VIVANTS_RECHERCHE=oui" in d["erreur"]

@@ -91,6 +91,10 @@ class Config:
     ecriture: str = "autorisee"
     notes_dir: Path | None = None  # notes de recherche Markdown (Obsidian) ; None = désactivées
     notes_vivants: str = "masquer"  # masquer | complet
+    # Recherche de personnes vivantes (lot 1), fermée par défaut. vivants_recherche : non | oui | oui+autonome
+    # (oui+autonome : aussi sans surveillance) ; vivants_contact : non | oui, exige vivants_recherche ouvert.
+    vivants_recherche: str = "non"
+    vivants_contact: str = "non"
     notes_auto: bool = True  # régénérer les fiches touchées après arbre_appliquer / journal_ajouter
     notes_kit: bool = True  # kit Obsidian (vues, modèles, extrait CSS) déposé par notes_generer « tout »
     marqueurs: str = "genealogiste"  # forme écrite des marqueurs (notes, Gramps) : genealogiste | sosa (#182)
@@ -356,6 +360,26 @@ def notes_vivants_mode(value: str | None) -> str:
     return v
 
 
+def vivants_recherche_mode(value: str | None) -> str:
+    """GENEALOGISTE_VIVANTS_RECHERCHE : fermé par défaut. 1 / true ne sont pas acceptés : un réglage qui lève une
+    protection ne s'ouvre pas par une valeur approximative."""
+    v = (value or "non").strip().lower()
+    if v not in ("non", "oui", "oui+autonome"):
+        raise ValueError(f"GENEALOGISTE_VIVANTS_RECHERCHE={value!r} : valeurs possibles non | oui | oui+autonome")
+    return v
+
+
+def vivants_contact_mode(value: str | None, recherche: str) -> str:
+    """GENEALOGISTE_VIVANTS_CONTACT : fermé par défaut ; `oui` sans recherche de vivants ouverte est une erreur."""
+    v = (value or "non").strip().lower()
+    if v not in ("non", "oui"):
+        raise ValueError(f"GENEALOGISTE_VIVANTS_CONTACT={value!r} : valeurs possibles non | oui")
+    if v == "oui" and recherche == "non":
+        raise ValueError("GENEALOGISTE_VIVANTS_CONTACT=oui exige GENEALOGISTE_VIVANTS_RECHERCHE=oui "
+                         "(ou oui+autonome)")
+    return v
+
+
 def marqueurs_mode(value: str | None) -> str:
     """GENEALOGISTE_MARQUEURS (#182) : forme écrite des marqueurs ; les deux formes restent toujours lues."""
     v = (value or "").strip().lower()
@@ -480,6 +504,7 @@ def load_config() -> Config:
     env = os.environ.get
     from .contexte import services as services_ctx
 
+    vivants_recherche = vivants_recherche_mode(env("GENEALOGISTE_VIVANTS_RECHERCHE"))
     cfg = Config(
         data_dir=data_dir,
         cache_path=cache,
@@ -504,6 +529,8 @@ def load_config() -> Config:
         offline=env("GENEALOGISTE_OFFLINE", "0") in ("1", "true", "oui"),
         notes_dir=Path(env("GENEALOGISTE_NOTES_DIR")).expanduser() if env("GENEALOGISTE_NOTES_DIR") else None,
         notes_vivants=notes_vivants_mode(env("GENEALOGISTE_NOTES_VIVANTS")),
+        vivants_recherche=vivants_recherche,
+        vivants_contact=vivants_contact_mode(env("GENEALOGISTE_VIVANTS_CONTACT"), vivants_recherche),
         notes_auto=_bool(env("GENEALOGISTE_NOTES_AUTO"), True),
         notes_kit=_bool(env("GENEALOGISTE_NOTES_KIT"), True),
         marqueurs=marqueurs_mode(env("GENEALOGISTE_MARQUEURS")),
