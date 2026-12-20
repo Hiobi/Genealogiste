@@ -328,17 +328,26 @@ l'assistant, et lus au démarrage du serveur.
   couvrant aussi diocèse et évêché) : `service=` (et `contact=`), ou l'adresse même d'un tel contact. Une
   adresse libre est refusée, de même que le contact d'une fiche de catégorie `autre`, qui peut être celle
   d'un particulier : une telle fiche est créée d'office après un envoi au sujet d'un défunt à un destinataire
-  nommé, ou par `repertoire_enregistrer`, et ne fait pas de son adresse un service. Le refus dit lequel des
-  deux cas s'applique, nomme `GENEALOGISTE_VIVANTS_CONTACT` et les deux voies : écrire à un service
-  (`repertoire_rechercher`, `repertoire_enregistrer`), ou ouvrir `GENEALOGISTE_VIVANTS_CONTACT=oui`.
+  nommé, ou par `repertoire_enregistrer`, et ne fait pas de son adresse un service. Est refusée aussi, dans
+  une fiche de mairie, d'archives ou de paroisse, l'**adresse apprise d'un envoi** : le contact ajouté d'office
+  par `courrier_envoyer` ou `repertoire_synchroniser`, dont la source commence par « adresse du courrier
+  envoyé » (`repertoire.SOURCE_ENVOI`, `Contact.appris_d_un_envoi`). La fiche est alors créée, ou complétée,
+  d'après le seul nom affiché du destinataire (`Mairie de … <adresse d'un particulier>`), ce qui n'établit pas
+  que l'adresse est celle du service. Coût assumé : une vraie mairie d'abord contactée par une adresse libre
+  n'est pas un destinataire pour un courrier nommant un vivant tant que l'utilisateur n'a pas contrôlé cette
+  adresse et remplacé lui-même, dans la fiche, la ligne « source » du contact par sa vraie source
+  (`repertoire_enregistrer` n'écrit pas sur un contact existant) ; un autre contact de la fiche, enregistré
+  avec sa source, reste utilisable. Le refus dit lequel des trois cas s'applique, nomme
+  `GENEALOGISTE_VIVANTS_CONTACT` et les deux voies : écrire à un service (`repertoire_rechercher`,
+  `repertoire_enregistrer`), ou ouvrir `GENEALOGISTE_VIVANTS_CONTACT=oui`.
   La règle vaut pour le brouillon (`courrier_proposer`, `courrier_repondre` : rien n'est écrit) et elle est
   **rejouée à l'envoi** sur la note relue (`courrier_envoyer` : le destinataire lu dans la note doit être un
-  contact vérifié d'une telle fiche, quel que soit son lien `service`, et la catégorie est relue dans la fiche ;
-  aucune connexion sinon). Avec `CONTACT=oui`, l'adresse libre et la fiche `autre` sont admises. Sujet décédé
-  sans vivant nommé, ou recherche fermée : rien ne change. La catégorie est celle que porte la fiche : donnée à
-  `repertoire_enregistrer` (accord à chaque appel, service, adresse et source montrés), relevée de l'annuaire
-  officiel par `repertoire_rechercher`, ou déduite du nom du destinataire quand un envoi crée la fiche ; elle
-  n'est pas vérifiée contre un annuaire au moment du courrier.
+  contact vérifié d'une telle fiche, quel que soit son lien `service`, et catégorie et source sont relues dans
+  la fiche ; aucune connexion sinon). Avec `CONTACT=oui`, l'adresse libre, la fiche `autre` et l'adresse apprise
+  d'un envoi sont admises. Sujet décédé sans vivant nommé, ou recherche fermée : rien ne change. La catégorie
+  est celle que porte la fiche : donnée à `repertoire_enregistrer` (accord à chaque appel, service, adresse et
+  source montrés) ou relevée de l'annuaire officiel par `repertoire_rechercher` ; celle d'une fiche enregistrée
+  à la main n'est pas vérifiée contre un annuaire.
 - **Ce qui reste refusé, réglage ouvert** : un identifiant **inconnu** de l'arbre (erreur de saisie) et toute
   personne **exclue** (ci-dessous).
 - **Sans surveillance** : `oui` suppose un utilisateur présent. Avec `GENEALOGISTE_ECRITURE=interdite`
@@ -408,11 +417,18 @@ réglages. Il sert à respecter une opposition ou à protéger un proche.
   matchID (`matchid_appariement_csv`) : tout ce qui part est contrôlé. Chaque ligne l'est **en entier, toutes
   colonnes réunies** (colonnes hors du mappage comprises, nom et prénom répartis entre deux colonnes reconnus,
   sans dispense `ne_vers`) : la ligne qui nomme une personne exclue est retirée et listée dans `lignes_exclues`.
+  Un fichier qui n'est pas de l'UTF-8 valide est lu en cp1252 (un seul octet isolé y suffit) et repart avec ses
+  octets d'origine : chaque cellule, ligne ou en-tête, est alors contrôlée sous ses deux lectures, cp1252 et
+  UTF-8, pour qu'un nom accentué écrit en UTF-8 dans un tel fichier ne passe pas sous une forme illisible au
+  contrôle et lisible à l'arrivée ; un vrai fichier cp1252 reste accepté et filtré.
   Le nom du fichier envoyé, le mappage `colonnes` (clés et valeurs), `sep`, `format_date` et la ligne d'en-tête
   partent avec chaque lot et ne peuvent pas être retirés : une personne exclue nommée par leur réunion fait
   refuser l'appel entier (même refus que les autres outils), sans aucun envoi ; renommer le fichier ou la
-  colonne. Les lignes et ces éléments fixes sont contrôlés séparément (un nom dans le nom du fichier et un
-  prénom dans une ligne ne sont pas réunis).
+  colonne. Ce qui reste hors de ce contrôle : les lignes et ces éléments fixes sont contrôlés séparément (un
+  nom dans le nom du fichier et un prénom dans une ligne ne sont pas réunis) ; un nom et un prénom collés
+  (`pierremartin.csv`) ne sont pas reconnus, la reconnaissance se faisant par mots entiers ; pour le courrier,
+  la catégorie d'une fiche enregistrée à la main (`repertoire_enregistrer`) n'est pas vérifiée contre un
+  annuaire.
 - **« Exclusion perdue »** : toute proposition qui ferait disparaître le marqueur sans `marquer_exclu` (import
   en remplacement d'un fichier qui ne le porte pas, suppression de la personne, fusion puis suppression de la
   fiche gardée) porte un avertissement « Exclusion perdue : <id> <nom> » dans `avertissements` et une ligne

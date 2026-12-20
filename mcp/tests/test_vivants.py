@@ -741,6 +741,80 @@ def test_csv_sans_exclu_rien_ne_change(app_famille, reseau, tmp_path, monkeypatc
     assert index_recus and all(i == [] for i in index_recus)
 
 
+# ---- repli d'encodage (relecture des résiduels, I1) : un fichier UTF-8 portant un octet Latin-1 isolé est relu
+# en cp1252 d'un bloc ; le nom accentué d'un exclu y devient « HÃ©lÃ¨ne », mais repart en UTF-8 valide.
+
+ACCENT_ID = "I21"  # Hélène LEFÈVRE, décédée, ajoutée par _avec_exclue_accentuee
+
+
+def _avec_exclue_accentuee(a, exclue: bool = True) -> None:
+    tree = a.store.load()
+    tree.personnes[ACCENT_ID] = Person(ACCENT_ID, noms=[Name(prenoms="Hélène", nom="LEFÈVRE")],
+                                       evenements=[Event("BIRT", date="1801"), Event("DEAT", date="1870")])
+    a.store.write(tree)
+    a.store.commit("personne au nom accentué (fictif)")
+    if exclue:
+        _exclure(ACCENT_ID)
+
+
+def _lot_octets(tmp_path, contenu: bytes, nom: str = "lot.csv"):
+    f = tmp_path / nom
+    f.write_bytes(contenu)
+    return f
+
+
+LATIN1_ISOLE = b"DUPONT;Marie;1824;caf" + b"\xe9\n"  # un seul octet hors UTF-8 : tout le fichier bascule
+NOMME_ACCENT = "DURAND;Paul;1820;fille de Hélène LEFÈVRE\n".encode()
+
+
+def test_csv_repli_cp1252_ligne_utf8_nommant_un_exclu_retiree(app_famille, reseau, tmp_path):
+    _avec_exclue_accentuee(app_famille)
+    f = _lot_octets(tmp_path, ENTETE4.encode() + NOMME_ACCENT + LATIN1_ISOLE)
+    reseau.mock(return_value=httpx.Response(200, json={"id": "j1", "msg": "started"}))
+    r = server.matchid_appariement_csv(str(f), COLONNES, sep=";")
+    assert r["job"] == "j1" and r["lignes_exclues"] == [2] and "marquer_exclu" in r["note"]
+    corps = reseau.calls[0].request.content
+    assert "Hélène".encode() not in corps and "LEFÈVRE".encode() not in corps
+    assert b"caf\xe9" in corps  # la ligne saine part, octets d'origine
+
+
+def test_csv_repli_cp1252_entete_utf8_nommant_un_exclu_refuse(app_famille, reseau, tmp_path):
+    _avec_exclue_accentuee(app_famille)
+    f = _lot_octets(tmp_path, "Nom;Prenom;Naissance;Hélène LEFÈVRE\n".encode() + LATIN1_ISOLE)
+    assert server.matchid_appariement_csv(str(f), COLONNES, sep=";") == _refus_exclu(ACCENT_ID)
+    assert not reseau.called
+
+
+def test_csv_vrai_cp1252_toujours_filtre(app_famille, reseau, tmp_path):
+    """Un vrai fichier cp1252 passe toujours : la ligne qui nomme l'exclue est retirée, les autres partent."""
+    _avec_exclue_accentuee(app_famille)
+    f = _lot_octets(tmp_path, (ENTETE4 + "DURAND;Paul;1820;fille de Hélène LEFÈVRE\n"
+                               + "DUPONT;Marie;1824;née à Orchies, café\n").encode("cp1252"))
+    reseau.mock(return_value=httpx.Response(200, json={"id": "j1", "msg": "started"}))
+    r = server.matchid_appariement_csv(str(f), COLONNES, sep=";")
+    assert r["job"] == "j1" and r["lignes_exclues"] == [2]
+    corps = reseau.calls[0].request.content
+    assert "née à Orchies, café".encode("cp1252") in corps and "LEFÈVRE".encode("cp1252") not in corps
+
+
+def test_csv_repli_cp1252_sans_exclu_rien_ne_change(app_famille, reseau, tmp_path):
+    _avec_exclue_accentuee(app_famille, exclue=False)
+    contenu = ENTETE4.encode() + NOMME_ACCENT + LATIN1_ISOLE
+    reseau.mock(return_value=httpx.Response(200, json={"id": "j1", "msg": "started"}))
+    r = server.matchid_appariement_csv(str(_lot_octets(tmp_path, contenu)), COLONNES, sep=";")
+    assert r == {"job": "j1", "statut": "started", "suite": "Appeler matchid_appariement_statut(job)."}
+    assert contenu in reseau.calls[0].request.content  # octets d'origine, tels quels
+
+
+def test_csv_entete_sur_deux_lignes_tout_retire_rien_envoye(app_famille, reseau, tmp_path):
+    """Un en-tête dont une cellule tient sur deux lignes ne part pas seul quand toutes les lignes sont retirées."""
+    f = _lot(tmp_path, 'Nom;Prenom;Naissance;"Note\nlibre"\nMARTIN;Lucas;1990;\n')
+    r = server.matchid_appariement_csv(str(f), COLONNES, sep=";")
+    assert r == {"refus": "Aucune ligne envoyable : toutes désignent des personnes présumées vivantes ou sont "
+                          "vides.", "lignes_exclues": [2]}
+    assert not reseau.called
+
+
 def test_ouvert_puis_ferme_meme_application(app_recherche_ouverte, reseau):
     """Réglage refermé sur la même application, dans le même processus : le second appel est refusé, rien ne part,
     aucune mise en garde ne survit au premier."""
