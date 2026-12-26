@@ -4,8 +4,10 @@ uv --directory mcp run python ../scripts/sonder_visionneuses.py [--sortie sonde.
 
 Une requête par service sur ``<site>/visualizer/api`` sans paramètre. Classement :
 ``naoned_api`` (réponse JSON 400 « Unable to handle this request », signature de l'API Naoned déjà
-prise en charge pour AD59), ``anubis`` / ``cloudflare`` / ``redirection_js`` (défi anti-robot : non
-qualifiable sans navigateur, jamais contourné), ``injoignable``, ``autre``. Un classement ``naoned_api``
+prise en charge pour AD59), ``anubis`` / ``cloudflare`` / ``redirection_js`` / ``verification_naoned`` (défi
+anti-robot : non qualifiable sans navigateur, jamais contourné ; ``verification_naoned`` est la page
+« Vérification de votre navigateur… » à preuve de travail de la plateforme Naoned, #489), ``injoignable``,
+``autre``. Un classement ``naoned_api``
 ne prouve pas qu'un registre est lisible : il faut une recette réelle sur un ARK de registre
 (scripts/verifier_telechargements.py) avant de déclarer ``resolution_image``.
 """
@@ -19,6 +21,7 @@ import json
 import httpx
 
 from genealogiste_mcp import archives
+from genealogiste_mcp.http import defi_naoned
 
 ENTETES = {"User-Agent": "Mozilla/5.0 (genealogiste; sonde passive)", "Accept": "application/json,text/html"}
 
@@ -33,6 +36,8 @@ def classer(statut: int | None, corps: str) -> str:
         return "cloudflare"
     if "window.location.href='/redirect_" in bas:
         return "redirection_js"
+    if defi_naoned(corps):
+        return "verification_naoned"
     if statut == 400 and "unable to handle this request" in bas:
         return "naoned_api"
     return "autre"
@@ -44,7 +49,7 @@ def sonder(service: dict) -> dict:
     if site:
         try:
             r = httpx.get(site + "/visualizer/api", headers=ENTETES, timeout=10, follow_redirects=True)
-            statut, corps = r.status_code, r.text[:2000]
+            statut, corps = r.status_code, r.text[:65536]  # la signature Naoned est en fin de page
         except httpx.HTTPError:
             pass
     return {"code": service["code"], "site": site, "http": statut, "classe": classer(statut, corps)}

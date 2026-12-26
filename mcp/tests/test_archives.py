@@ -41,7 +41,8 @@ def test_missing_department_falls_back_to_francearchives(monkeypatch):
 def test_visionneuse_acces_classe_les_services():
     acces = server.archives_service(code="AD59")["visionneuse_acces"]
     assert acces["famille"] == "editeur_ad" and acces["iiif"] is False
-    assert acces["protection"] == "cloudflare_hcaptcha"
+    # Vérification Naoned relevée le 2026-12-26 (#489) ; l'ancien relevé cloudflare_hcaptcha reste en note.
+    assert acces["protection"] == "preuve_de_travail" and "cloudflare_hcaptcha" in acces["protection_note"]
 
 
 def test_online_unknown_vs_known():

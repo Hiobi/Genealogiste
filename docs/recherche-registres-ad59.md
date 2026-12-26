@@ -1,5 +1,12 @@
 # Recherche de registres AD59
 
+> **État au 26 décembre 2026 (#489).** Le service sert désormais une page de vérification anti-robot (preuve de
+> travail JavaScript) à la place des réponses décrites ici, et refuse en 403 le User-Agent du plugin. Le contrat
+> ci-dessous reste celui qui a été observé, mais il n'est plus atteignable par le plugin depuis un VPS : les
+> outils rendent `bloque_antirobot` avec le lien à ouvrir, et la consultation passe par l'utilisateur. Le plugin
+> ne résout pas la vérification ([relevé](releves-archives-2026-12-26.md),
+> [ADR 0001](adr/0001-defis-anti-robot.md)).
+
 Le module `sources/registres.py` lit une page HTML de recherche AD59, sans lancer le JavaScript ni
 interroger une notice, le visualizer ou une image. Il recherche des **registres candidats** : leur présence
 ne prouve pas qu'ils contiennent l'acte recherché. Un résultat négatif pour une commune, une année et un

@@ -29,7 +29,9 @@ refusent sans requête (`statut: hors_service`) ; `anom_migrer_urls()` les inven
 `collection/…` convertie (proposition, accord), URL par critères rendue en recherche `anom_recherche`
 pré-remplie, `?acte=` et `?registre=` sans équivalent (retrouver l'acte par la recherche, jamais d'URL devinée).
 Pour AD59 et les services Mnesys du référentiel (AD14, AD19, AD25, AD27, AD37, AD39, AD51, AD55, AD58, AD69, AD80, AD90, AD91, AD972), `archives_registres(service=…, commune=…, annee=…, type_acte="N"|"M"|"D", personne=id)`
-localise les registres depuis le résultat officiel. Une page par appel ; poursuivre explicitement avec
+localise les registres depuis le résultat officiel, quand le service accepte la requête : depuis décembre 2026,
+la plupart de ces services opposent une vérification anti-robot, l'appel rend alors `bloque_antirobot` et la
+recherche se fait à la main dans le navigateur (lien dans `suite.ouvrir`). Une page par appel ; poursuivre explicitement avec
 `page_suivante`. `NMD` ou le type vide ne filtre pas le type ; `type_acte="TD"` donne les tables décennales
 couvrant l'année ; `annee_fin` (≥ `annee`) recherche un intervalle (ex. 1790-1802 ou une décennie).
 AD59 : quand la recherche est vide ou qu'un volume n'est pas en ligne, `classeur_3e` donne la cote 3 E et le
@@ -91,7 +93,8 @@ l'appel : `cadastre_ad59`).
 Ensuite `archives_naviguer` parcourt les vues, `archive_image` les lit et `piece_archiver` conserve l'original.
 Un résultat vide ne démontre pas que l'acte n'existe pas ; un blocage conserve une tâche manuelle au journal.
 Défi anti-robot (`bloque: "anti-robot"`, ex. Anubis aux AD de la Lozère, redirection JS des AD Arkotheque
-comme le Cantal, blocage « robots IA » de WikiTree) ou `consultation_manuelle` dans
+comme le Cantal, vérification à preuve de travail des services Naoned / Mnesys dont AD59 depuis décembre 2026,
+blocage « robots IA » de WikiTree) ou `consultation_manuelle` dans
 `archives_service` : ne pas relancer ni contourner ; demander à l'utilisateur une capture ou l'image de la vue,
 l'enregistrer avec `media_enregistrer(chemin, nom, classer=true)`, la lire, puis tracer avec `source_collee`.
 En mode autonome (aucune personne présente), ce blocage devient une tâche manuelle de l'enquête (`enquete_noter`).

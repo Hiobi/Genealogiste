@@ -38,7 +38,7 @@ recherche sur une personne présumée vivante sauf si `diagnostic(reseau=false)`
    `recherche_multi`, `archives_registres`, `archives_naviguer`, `archives_planche`, `archive_image`,
    `piece_archiver`, sources… ; pistes, lectures, verdicts et tâches manuelles par `enquete_noter`), id, lien avec le
    sujet, lacunes (`arbre_lacunes`), sources à interroger et **parcours d'archives** pour chaque fait à établir :
-   service et couverture (`archives_service`), registre (`archives_registres` pour AD59 et les services Mnesys du référentiel, `ark_resoudre` pour un
+   service et couverture (`archives_service`), registre (`archives_registres` pour AD59 et les services Mnesys du référentiel, tâche manuelle s'ils opposent un défi anti-robot ; `ark_resoudre` pour un
    ARK déjà connu), sondage (`archives_naviguer`, `archives_planche`, `archives_sonder`), lecture (`archive_image`), transcription,
    archivage (`piece_archiver`), citation. En mode interactif : rendre un dossier de pièces classées +
    opérations `arbre_proposer` suggérées (non appliquées) ; au-delà de 6 personnes, procéder par vagues et
