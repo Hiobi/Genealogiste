@@ -67,7 +67,9 @@ Le même parcours que `/genealogiste:acte` et la skill `genealogiste`.
 7. **Citer** : citation complète (service, cote, commune, date, n° d'acte, vue, ARK, `consultation: image`,
    transcription dans `texte`), témoins et parrains en `associations`.
 
-Défi anti-robot (`bloque_antirobot`) ou `consultation_manuelle` : ne pas relancer ni contourner. En mode
+Défi anti-robot (`bloque_antirobot`) ou `consultation_manuelle` : ne pas relancer ni contourner. Depuis
+décembre 2026, c'est le cas courant pour AD59 et la plupart des services Mnesys (vérification à preuve de
+travail) : `archives_registres`, `archives_naviguer` et `archive_image` y rendent ce statut dès le premier appel. En mode
 interactif, suivre la `consigne` (capture demandée à l'utilisateur, enregistrée par `media_enregistrer`, qui
 demande sa confirmation) ; en mode autonome, tâche manuelle.
 
