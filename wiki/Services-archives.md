@@ -11,6 +11,11 @@ Il complète le [référentiel des services français](../docs/archives.md), qui
 
 ## Trouver un registre AD59 sans ARK
 
+> **Depuis décembre 2026**, les Archives du Nord et dix autres services de la même plateforme vérifient le
+> navigateur avant de répondre (protection contre les robots). L'outil ne franchit pas cette vérification : il
+> s'arrête, vous donne le lien à ouvrir dans votre navigateur et reprend ensuite la cote, l'ARK ou l'image que
+> vous lui rapportez. Les indications ci-dessous valent quand le service accepte la requête.
+
 Avec une commune et une année précises, demander par exemple :
 
 > Cherche les registres de naissance de Saint-Vaast-en-Cambrésis pour 1860 aux archives du Nord.

@@ -827,6 +827,17 @@ tracée au journal : passer à une autre source et revenir plus tard, sans relan
   reprise et `coupe_circuit: true`, sans retenter le site. `cache_purger("coupe_circuit")` lève la pause.
   Aucun contournement n'est tenté. Une page de blocage générée par Cloudflare (structure `cf-error-details`,
   ex. erreur 1020) est reconnue en 403 seulement ; servie en 5xx, elle signale une panne de l'origine (#150).
+- **Vérification Naoned / Mnesys** (#489) : la page « Vérification de votre navigateur… » (preuve de travail
+  JavaScript, cookie `js_challenge_pow`) est reconnue en HTTP 200, 403 ou 503 par trois marqueurs réunis dans un
+  même script (`js_challenge_pow=`, `js_challenge_tries`, `document.cookie`), sous le nom de protection
+  « preuve de travail Naoned ». Une page qui cite ces noms dans son texte n'est pas un défi. **Le plugin ne
+  calcule pas la preuve, ne dépose ni ne rejoue aucun cookie et ne modifie pas son User-Agent** : la première
+  réponse arrête les requêtes vers l'hôte (coupe-circuit, puis exclusion si le défi persiste), si bien qu'aucun
+  réessai n'entame le plafond journalier. Ces services répondent aussi par un **403 à corps vide** au User-Agent
+  du plugin. Un tel refus ne se distingue pas seul d'un refus ordinaire : il n'est rapporté comme
+  `bloque_antirobot` que sur un hôte dont le référentiel déclare `protection: preuve_de_travail`, ou sur lequel
+  la page de vérification a été observée depuis moins de 30 jours ; partout ailleurs, et dès que le 403 porte un
+  corps, il reste un refus ordinaire. Décision et options écartées : [ADR 0001](adr/0001-defis-anti-robot.md).
 - **Exclusion durable** (#150) : chaque défi est consigné par hôte dans le cache SQLite (table
   `defis_antirobot` : protection, URL, statut HTTP, première et dernière détection, nombre). Un défi
   observé de nouveau dans les 30 jours après le précédent — il a donc persisté après la pause — exclut
