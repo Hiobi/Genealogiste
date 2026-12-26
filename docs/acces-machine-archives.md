@@ -89,6 +89,12 @@ dans le [référentiel](archives.md).
   municipales, `es_level=level-C`) à ouvrir dans le navigateur. Contenus relevés à partir de pages collées par le
   mainteneur.
 
+- **File de parcours navigateur** (#491, 2026-12-26) : devant un service en défi, le plugin ne contourne rien
+  et prépare la consultation manuelle. `file_navigateur(enquete)` rassemble hors ligne, sans aucune requête,
+  les consultations restantes d'une enquête en une liste regroupée par service, que l'utilisateur ouvre
+  lui-même dans son navigateur ; les images qu'il dépose sont reprises en lot. Parcours décrit dans
+  [`docs/enquetes.md`](enquetes.md#file-de-parcours-navigateur-491).
+
 ## Points à arbitrer
 
 - **Wikidata** : `Disallow: /sparql` vise les robots d'indexation ; le manuel du service documente l'usage
