@@ -55,4 +55,12 @@ jobs:
       - name: Exporter toutes les dépendances verrouillées
         run: uv --directory mcp export --locked --all-groups --no-emit-project --no-hashes --output-file "$RUNNER_TEMP/requirements.txt"
       - name: Vérifier les avis de sécurité publics
-        run: uvx pip-audit==2.10.1 --disable-pip --no-deps -r "$RUNNER_TEMP/requirements.txt"
+        # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940, pillow) : plantage d'ImageMath sur une division ou un
+        # modulo par -1 d'une image mode I issue d'un TIFF forgé. Aucune version corrigée publiée (relevé le
+        # 2026-12-26 : 13.0.0 est la dernière). Le plugin n'importe jamais ImageMath (vérifié : 0 occurrence
+        # dans mcp/src) et ne calcule aucune expression sur une image reçue : la faille n'est pas atteignable.
+        # Exception à retirer dès qu'une version corrigée de pillow paraît.
+        run: >-
+          uvx pip-audit==2.10.1 --disable-pip --no-deps
+          --ignore-vuln GHSA-rr9w-vmjp-9cg9
+          -r "$RUNNER_TEMP/requirements.txt"
