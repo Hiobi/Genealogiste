@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vérification…</title>
+<style>
+:root{--fond:#1C2642;--carte:#fff;--texte:#1C2642;--doux:#405797;--accent:#405797;--piste:#5E93DB;--erreur:#1C2642}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--fond);color:var(--texte);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:1rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Vérification de votre navigateur…</h1>
+<p id="m" role="status" aria-live="polite">Cela prend en général moins de deux secondes.</p>
+<div class="spin" aria-hidden="true"></div>
+<noscript><p>JavaScript est requis pour accéder à ce site. Merci de l'activer puis de recharger la page.</p></noscript>
+<p class="pied">Cette vérification protège le site contre les robots.<br>Elle est faite en général une fois par jour.</p>
+</main>
+<script>
+(async function () {
+  var C = "1700000000.JETON-DE-TEST-NEUTRALISE";
+  var m = document.getElementById("m");
+  function stop(msg) { m.className = "err"; m.textContent = msg; }
+
+  var K = "js_challenge_tries", tries = 0;
+  try { tries = parseInt(sessionStorage.getItem(K) || "0", 10) + 1; sessionStorage.setItem(K, String(tries)); } catch (e) {}
+  if (tries > 3) {
+    try { sessionStorage.removeItem(K); } catch (e) {}
+    return stop("La vérification n'aboutit pas. Vérifiez que les cookies sont autorisés pour ce site, puis rechargez la page.");
+  }
+
+  if (!window.crypto || !crypto.subtle || !window.TextEncoder) {
+    return stop("Votre navigateur n'est pas compatible avec la vérification de sécurité de ce site.");
+  }
+
+  var enc = new TextEncoder(), B = 512, n = -1;
+  for (var base = 0; n < 0; base += B) {
+    var jobs = [];
+    for (var i = 0; i < B; i++) jobs.push(crypto.subtle.digest("SHA-256", enc.encode(C + ":" + (base + i))));
+    var res = await Promise.all(jobs);
+    for (var j = 0; j < B; j++) {
+      var h = new Uint8Array(res[j]);
+      if (h[0] === 0 && h[1] === 0) { n = base + j; break; }
+    }
+  }
+
+  var v = C + "." + n;
+  document.cookie = "js_challenge_pow=" + v + "; Max-Age=86400; Path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+  if (document.cookie.indexOf("js_challenge_pow=" + v) === -1) {
+    return stop("Les cookies doivent être autorisés pour accéder à ce site.");
+  }
+  location.reload();
+})();
+</script>
+</body>
+</html>

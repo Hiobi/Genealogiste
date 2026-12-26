@@ -1,11 +1,13 @@
 ---
-description: Trouver le registre d'un acte (naissance, mariage, décès ; recherche automatisée AD59, guidée ailleurs), y repérer la vue, transcrire et archiver ; --autonome pour une recherche sans question déposée dans la file de propositions
+description: Trouver le registre d'un acte (naissance, mariage, décès ; recherche par l'outil pour AD59 et les services Mnesys quand ils l'acceptent, guidée ailleurs ou en cas de défi anti-robot), y repérer la vue, transcrire et archiver ; --autonome pour une recherche sans question déposée dans la file de propositions
 argument-hint: <id|nom> [naissance|mariage|deces] [--autonome] [budget images=… requetes=…]
 ---
 Recherche d'acte : **$ARGUMENTS**
 
-La recherche du registre n'est automatisée que pour AD59 ; ailleurs, l'utilisateur relève la cote ou l'ARK
-sur le site du service. La vue de l'acte se repère en parcourant le registre (aucun index nominatif). Le
+La recherche du registre par l'outil ne vaut que pour AD59 et les services Mnesys du référentiel, et seulement
+tant que le service l'accepte : depuis décembre 2026, la plupart opposent une vérification anti-robot
+(`bloque_antirobot`, `consultation_manuelle` dans `archives_service`). Dans ce cas, comme pour les autres
+services, l'utilisateur relève la cote ou l'ARK sur le site du service. La vue de l'acte se repère en parcourant le registre (aucun index nominatif). Le
 téléchargement dépend du service (IIIF, visionneuse qualifiée) ; sinon, partir d'une capture fournie.
 
 Applique les skills `methodologie-gps`, `sources-francaises`, `droit-communicabilite` et `paleographie`.
@@ -46,7 +48,9 @@ autonome, aucune recherche si la personne est présumée vivante, sauf si `diagn
      (`liens_recherche`, `cotes_a_consulter` pour la cote
      typique), relever l'ARK du registre ou la cote + commune + années, puis tracer avec `source_collee`.
      Ne jamais deviner une cote ni contourner un captcha. En mode autonome : tâche manuelle.
-   - En cas de `bloque_antirobot`, garder la tâche manuelle au journal et poursuivre les autres pistes.
+   - En cas de `bloque_antirobot` (cas courant pour AD59 et les services Mnesys depuis décembre 2026), ne pas
+     relancer : donner à l'utilisateur le lien de `suite.ouvrir`, garder la tâche manuelle au journal et
+     poursuivre les autres pistes.
      En mode interactif, suivre la `consigne` : demander à l'utilisateur une capture ou l'image de la vue,
      l'enregistrer avec `media_enregistrer(chemin, nom, classer=true)` (confirmation demandée), puis la
      transcrire (étape 5) sans réessayer le site. En mode autonome, la tâche manuelle suffit.

@@ -83,6 +83,22 @@ def intervalles() -> dict[str, float]:
 
 
 @lru_cache(maxsize=1)
+def protections() -> dict[str, str]:
+    """Protection anti-robot déclarée par service (``visionneuse_acces.protection``), par hôte du site et de la
+    visionneuse (#489). Un hôte partagé par des services aux accès relevés différents n'est pas déclaré."""
+    vus: dict[str, set] = {}
+    for s in tous():
+        acces = s.get("visionneuse_acces")
+        if not isinstance(acces, dict):
+            continue
+        protection = acces.get("protection")
+        for url in (s.get("site"), s.get("visionneuse")):
+            hote = urlsplit(url or "").hostname
+            if hote:
+                vus.setdefault(hote.lower(), set()).add(protection if isinstance(protection, str) else None)
+    return {h: next(iter(v)) for h, v in vus.items() if len(v) == 1 and None not in v}
+
+
 def hotes() -> frozenset[str]:
     """Hôtes (site et visionneuse) des services d'archives du référentiel : soumis au plafond journalier de
     requêtes (GENEALOGISTE_PLAFOND_JOUR_ARCHIVES, #157), sous-domaines compris. Les services de type « autre »
