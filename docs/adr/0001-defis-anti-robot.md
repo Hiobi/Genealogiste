@@ -60,6 +60,9 @@ Options 4 et 5. Le plugin ne résout aucun défi et ne modifie pas son User-Agen
   préparer la consultation manuelle.
 - La recette planifiée rend le verdict `defi` pour ces services au lieu d'un contrat rompu.
 - Le courrier de demande d'accès est préparé par le plugin et envoyé par le mainteneur.
+- En attendant un accès déclaré, la consultation manuelle est outillée par la file de parcours navigateur
+  (#491, `file_navigateur`) : le plugin rassemble hors ligne les vues restantes d'une enquête en une liste que
+  l'utilisateur ouvre lui-même, puis reprend ses images en lot. Voir [`docs/enquetes.md`](../enquetes.md#file-de-parcours-navigateur-491).
 
 ## Suite (2026-12-26)
 

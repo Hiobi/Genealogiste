@@ -32,6 +32,7 @@ from . import (
     sondage,
     vivants_reglages,
 )
+from . import file_navigateur as file_nav
 from . import http as http_mod
 from . import pdf_markdown as pdf_md
 from . import taches as taches_gramps
@@ -4703,8 +4704,10 @@ def enquete_noter(enquete: str, piste: dict | None = None, registre: dict | None
       contexte_seul?: true (piste de pistes_contexte tirée du seul contexte : jamais une tâche ni la file,
       marqueur définitif)}.
     registre : {id? | source (ARK, URL de visionneuse ou manifeste) | cote, service, titre, piste, nb_vues,
-      bornes: [de, a], vues_lues: [n | [de, a]], lectures: [{vue, date, date_fin, type, numero, note}], verdict, statut}.
-    tache (manuelle, pour l'utilisateur) : {id?, description, service, piste, url, statut: a_faire|faite|abandonnee}
+      bornes: [de, a], vues_lues: [n | [de, a]], lectures: [{vue, date, date_fin, type, numero, note}], verdict, statut,
+      commune?, annee?, recherche? (nom et acte cherchés : repris par file_navigateur)}.
+    tache (manuelle, pour l'utilisateur) : {id?, description, service, piste, url, statut: a_faire|faite|abandonnee,
+      cote?, commune?, annee?, recherche? (repris par file_navigateur)}
       ; piste ou tache : tache_gramps = id de la tâche de Gramps Web liée (#263, "" pour délier)
       (un défi anti-robot rencontré avec enquete=<id> en crée une d'office).
     requete (faite hors outil suivi, ex. Geneanet) : {outil, parametres, resultat: positif|negatif|erreur|manuel,
@@ -4762,6 +4765,57 @@ def enquete_reprendre(enquete: str = "", taches: bool = False, elements: list[st
         if taches and not app().taches_actives():
             out["taches_a_proposer"] = {"erreur": taches_gramps.DESACTIVE}
         return _taches_enquete(out, enquete, taches, elements)
+    return _enquete(run)
+
+
+@mcp.tool()
+def file_navigateur(enquete: str, service: str = "", dossier: str = "") -> dict:
+    """File de parcours navigateur d'une enquête (#491) : quand un service oppose un défi anti-robot, liste ordonnée
+    des consultations que l'utilisateur fait lui-même dans son navigateur, tirée des tâches manuelles « à faire »
+    et des vues restantes des registres non terminés. Regroupée par service (une vérification par site) puis par
+    registre (vues contiguës ensemble). service : restreint à un service (code de l'enquête, ex. AD59).
+    Chaque entrée : ref, tache ou registre (identifiant pour le retour), service, cote, commune, annee, vues,
+    page_estimee (sondage en cours), cherche, url, url_exacte, url_origine (tache, registre, service), consigne,
+    fichier (nom sous lequel enregistrer la vue). Aucune adresse n'est construite : url_exacte=false signale une
+    entrée dont l'adresse précise est inconnue ; url est alors le lien public du service (référentiel) et la
+    consigne dit comment naviguer. Aucune requête réseau, aucun contournement.
+    Sans dossier : écrit le livrable Markdown (cases à cocher, liens) dans un fichier NOUVEAU
+    <données>/rapports/files-navigateur/AAAA-MM-JJ-<enquete>.md (suffixe -2, -3… : jamais d'écrasement ; ni commit
+    ni push) ; fichier = chemin à remettre à l'utilisateur. File vide : rien n'est écrit.
+    Avec dossier (retour) : rien n'est écrit ; rapproche par leur nom les fichiers déposés (t1.jpg pour la tâche
+    t1, r1_v12.jpg pour la vue 12 du registre r1) et rend retour : rapproches, non_rapproches, ambigus,
+    sans_fichier, a_noter (éléments prêts pour enquete_noter après pieces_inventaire, pieces_proposer et
+    pieces_appliquer)."""
+    def run():
+        a = app()
+        file = file_nav.construire(a.enquetes.lire(enquete), service)
+        if dossier:
+            try:
+                return {**file, "retour": file_nav.rapprocher(file, _dossier(dossier))}
+            except pieces.PieceError as exc:
+                return {"erreur": str(exc)}
+        if not file["total"]:
+            return {**file, "fichier": None,
+                    "note": "Aucune tâche manuelle à faire ni vue de registre restante"
+                            + (f" pour le service {service!r}" if service else "") + " : rien à parcourir."}
+        jour = date.today().isoformat()
+        rep = a.config.data_dir / "rapports" / "files-navigateur"
+        rep.mkdir(parents=True, exist_ok=True)
+        texte, n = file_nav.markdown(file, jour), 1
+        while True:
+            path = rep / f"{jour}-{enquete}{'' if n == 1 else f'-{n}'}.md"
+            try:
+                with path.open("x", encoding="utf-8") as f:  # création exclusive : jamais d'écrasement
+                    f.write(texte)
+                break
+            except FileExistsError:
+                n += 1
+        return {**file, "fichier": str(path), "date": jour,
+                "consigne": ("Remettre ce fichier à l'utilisateur (SendUserFile quand la session le propose, sinon "
+                             "indiquer son chemin) : il ouvre lui-même les liens, enregistre chaque vue dans un "
+                             "dossier sous le nom indiqué (fichier), puis donne le dossier. Reprise : "
+                             "file_navigateur(enquete, dossier=...). Ne rien ouvrir à sa place, ne pas relancer "
+                             "les services en défi.")}
     return _enquete(run)
 
 

@@ -100,6 +100,10 @@ Cas tranchés d'après le code :
 - `piece_archiver` est une collecte : l'image est écrite sous un nom nouveau (suffixe « (n) » en cas de
   collision, jamais d'écrasement), la note compagnon n'est jamais réécrite, le registre des pièces est en ajout
   seul ; l'arbre n'est touché qu'à la proposition.
+- `file_navigateur` est une collecte (#491) : il n'émet aucune requête et ne reçoit qu'un identifiant d'enquête,
+  mais écrit le livrable dans un fichier **nouveau** daté de `<données>/rapports/files-navigateur/` (suffixe
+  `-2`, `-3`…, jamais d'écrasement, ni commit ni push). Avec `dossier`, il lit seulement les noms des fichiers
+  déposés et n'écrit rien. Il ne modifie jamais l'état d'enquête.
 - `rapport_campagne_enregistrer` est une collecte (#159) : fichier **nouveau** daté dans
   `<données>/rapports/campagnes/` (suffixe `-2`, `-3`… en cas de collision, jamais d'écrasement), toujours dans
   le répertoire de données (`GENEALOGISTE_RAPPORTS_DIR` ignoré), sans commit, push ni réseau.

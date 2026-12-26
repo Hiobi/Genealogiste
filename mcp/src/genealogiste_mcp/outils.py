@@ -223,6 +223,10 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     "enquete_noter": (ECRITURE, ECRITURE),  # état local ; CONDITIONS : collecte sans « budget » ni réouverture
     "enquete_etat": (LECTURE, LECTURE),
     "enquete_reprendre": (LECTURE, LECTURE),
+    # file de parcours navigateur (#491) : état d'enquête et référentiels lus, aucune requête ; fichier Markdown
+    # nouveau daté dans <données>/rapports/files-navigateur/ (suffixe « -n », jamais d'écrasement, ni commit ni
+    # push) ; avec dossier : noms de fichiers lus, rien d'écrit. Ne reçoit qu'un id d'enquête : hors GARDE_VIVANTS.
+    "file_navigateur": (ECRITURE, COLLECTE),
     "notes_generer": (ECRITURE, ECRITURE),  # réécrit les sections générées, renomme, retire des fiches
     "notes_lire": (ECRITURE, ECRITURE),  # fiche absente : génération partielle (renommages, index)
     "notes_ajouter": (ECRITURE, ECRITURE),  # modifie le texte libre de l'utilisateur
