@@ -1,6 +1,6 @@
 # ADR 0001 — Conduite du plugin devant un défi anti-robot
 
-- **Statut** : proposé, à valider par le mainteneur
+- **Statut** : proposé ; règle de #150 levée par le mainteneur le 2026-12-26 pour les défis transparents (voir « Suite »)
 - **Date** : 2026-12-26
 - **Issues** : #489 (constat), #150 (protections depuis un VPS), #446 (recette en échec), #240 (Anubis)
 
@@ -60,3 +60,19 @@ Options 4 et 5. Le plugin ne résout aucun défi et ne modifie pas son User-Agen
   préparer la consultation manuelle.
 - La recette planifiée rend le verdict `defi` pour ces services au lieu d'un contrat rompu.
 - Le courrier de demande d'accès est préparé par le plugin et envoyé par le mainteneur.
+
+## Suite (2026-12-26)
+
+Le mainteneur a levé la règle de #150 le jour même : le plugin peut résoudre un défi si c'est nécessaire.
+La levée est appliquée dans ces limites.
+
+- **Admis, dans un lot séparé** : répondre à un défi transparent (preuve de travail, redirection d'attente)
+  en gardant le User-Agent qui nomme le plugin, requêtes du défi comptées dans les budgets, arrêt au premier
+  refus. Le service voit qui passe et garde le moyen de refuser par nom. Réglage explicite, désactivé par
+  défaut. Premier candidat : Anubis (#240), à mesurer sur un seul service avant toute généralisation ; le
+  relevé ANOM du 2026-12-05 note un 403 du serveur après le défi, le résultat n'est donc pas acquis.
+- **Sans objet pour Naoned et AD59** : le User-Agent du plugin y reçoit un refus avant tout défi. Résoudre la
+  preuve de travail n'y changerait rien.
+- **Toujours écarté** : présenter un autre User-Agent pour ne pas être reconnu, sortir par des adresses
+  résidentielles louées, résoudre un défi à vérification humaine. Ces moyens masquent le client devant un
+  filtre qui le vise ; ils ne sont pas construits dans le plugin.
