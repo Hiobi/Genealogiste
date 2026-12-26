@@ -50,6 +50,15 @@ autonome, aucune recherche si la personne est présumée vivante, sauf si `diagn
      En mode interactif, suivre la `consigne` : demander à l'utilisateur une capture ou l'image de la vue,
      l'enregistrer avec `media_enregistrer(chemin, nom, classer=true)` (confirmation demandée), puis la
      transcrire (étape 5) sans réessayer le site. En mode autonome, la tâche manuelle suffit.
+     Quand la recherche est liée à une enquête et que plusieurs vues ou plusieurs registres restent à
+     consulter sur un service en défi, proposer plutôt la file de parcours navigateur :
+     `file_navigateur(enquete)` écrit la liste des consultations (par service, puis par registre) dans un
+     fichier Markdown à remettre à l'utilisateur (`SendUserFile` si la session le propose, sinon son chemin).
+     Il ouvre lui-même les liens, enregistre les vues dans un dossier sous les noms indiqués, puis
+     `file_navigateur(enquete, dossier=…)` les rapproche avant la reprise en lot (`pieces_inventaire`,
+     `pieces_proposer`, accord, `pieces_appliquer`) et le marquage par `enquete_noter` (`retour.a_noter`).
+     Noter `commune`, `annee` et `recherche` sur le registre ou la tâche (`enquete_noter`) pour que la file
+     soit complète. Ne jamais composer soi-même l'adresse d'une vue.
 4. **Localiser la vue de l'acte** : `archives_naviguer(ark_registre, page=…)` pour parcourir les vues
    (ou la table décennale pour retrouver année et n° d'acte avant d'aller à l'acte). Pour un registre AD59
    chronologique, `archives_planche(ark_registre, de, a, pas, bandeau="pct:0,0,100,35")` : une seule image de
