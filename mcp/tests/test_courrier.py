@@ -1965,3 +1965,45 @@ def test_suite_d_un_courrier_sans_personne_refuse_personne(capp, faux_smtp):
     r = server.courrier_repondre(id=ident, corps="Je relance ma demande.", personne="I1")
     assert "sans_personne" in r["erreur"], r
     assert len(list((capp.config.notes_dir / "courriers").glob("*.md"))) == 1
+
+
+def test_sans_personne_signature_d_un_vivant_refusee_sans_reglage(capp, faux_smtp):
+    """L'utilisateur figure dans son arbre (ici I9, vivant) et signe : sans GENEALOGISTE_SIGNATAIRE, refus, avec
+    le conseil qui nomme le réglage."""
+    _fiche_archives()
+    r = server.courrier_proposer(service="Archives départementales du Nord", objet=OBJET_AD,
+                                 corps=CORPS_AD.replace("Un généalogiste", "Lucas MARTIN"), sans_personne=True)
+    assert r["vivant"] == "I9" and "GENEALOGISTE_SIGNATAIRE" in r["conseil"], r
+
+
+@pytest.mark.parametrize("capp", [{"signataire": "I9"}], indirect=True)
+def test_sans_personne_signataire_dispense_lui_seul(capp, faux_smtp):
+    """GENEALOGISTE_SIGNATAIRE=I9 : sa signature passe (brouillon et envoi) ; un autre vivant nommé reste refusé,
+    et le signataire exclu redevient refusé."""
+    _fiche_archives()
+    signe = CORPS_AD.replace("Un généalogiste", "Lucas MARTIN")
+    r = server.courrier_proposer(service="Archives départementales du Nord", objet=OBJET_AD, corps=signe,
+                                 sans_personne=True)
+    assert r["envoye"] is False and r["sans_personne"] is True, r
+    assert server.courrier_envoyer(r["id"])["envoye"] is True
+    arbre = capp.store.load()
+    arbre.personnes["I1"].vivant = "Y"  # second vivant : Jean MARTIN
+    capp.store.write(arbre)
+    capp.store.commit("I1 marqué vivant")
+    tiers = server.courrier_proposer(service="Archives départementales du Nord", objet=OBJET_AD,
+                                     corps=signe + "\nPS : Jean MARTIN m'a aidé.", sans_personne=True)
+    assert tiers.get("vivant") == "I1" and "GENEALOGISTE_SIGNATAIRE" not in tiers["conseil"], tiers
+    j = server.arbre_proposer([{"op": "marquer_exclu", "personne": "I9", "exclu": True, "motif": "test (fictif)"}],
+                              "Exclusion", "Test (fictif).")
+    server.arbre_appliquer(j["jeton"])
+    exclu = server.courrier_proposer(service="Archives départementales du Nord", objet=OBJET_AD, corps=signe,
+                                     sans_personne=True)
+    assert exclu.get("exclu") == "I9", exclu
+
+
+@pytest.mark.parametrize("capp", [{"signataire": "I9"}], indirect=True)
+def test_signataire_sans_effet_hors_courrier_sans_personne(capp, faux_smtp):
+    """Le réglage n'ouvre rien d'autre : un courrier ordinaire au sujet du signataire vivant, ou une recherche
+    externe sur lui, restent refusés."""
+    assert "refus" in server.courrier_proposer("I9", DEST, OBJET, CORPS)
+    assert server._garde(personne="I9") is not None and server._garde(texte="Lucas MARTIN") is not None

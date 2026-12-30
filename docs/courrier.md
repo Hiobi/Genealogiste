@@ -463,7 +463,10 @@ un nom, les règles sont plus strictes que pour un courrier ordinaire, au brouil
 note relue :
 
 - refus si l'objet ou le texte nomme une personne présumée vivante de l'arbre, quel que soit
-  `GENEALOGISTE_VIVANTS_RECHERCHE` ;
+  `GENEALOGISTE_VIVANTS_RECHERCHE`. Votre signature compte : si vous figurez dans votre arbre, posez
+  `GENEALOGISTE_SIGNATAIRE=<votre identifiant>` dans votre configuration. Cette personne, et elle seule, peut
+  alors être nommée dans un courrier sans personne ; un homonyme vivant, un autre vivant ou une personne exclue
+  restent refusés, et le réglage n'a aucun effet sur les recherches ni sur les autres courriers ;
 - le destinataire est un contact vérifié d'une fiche du répertoire de catégorie mairie, archives ou paroisse,
   enregistré avec sa source (`repertoire_rechercher` : annuaire officiel ; `repertoire_enregistrer` sinon). Une
   adresse libre, une fiche « autre », un contact « à vérifier », un contact sans ligne « source » ou une adresse

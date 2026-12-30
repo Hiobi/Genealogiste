@@ -160,6 +160,7 @@ dossier existant, base depuis zéro, arbre GEDCOM ou Gramps Web. Obsidian n’es
   | Variable | Valeurs | Défaut | Effet |
   |---|---|---|---|
   | `GENEALOGISTE_VIVANTS_RECHERCHE` | `non` \| `oui` \| `oui+autonome` | `non` | recherche externe sur une personne présumée vivante ; `oui+autonome` l’autorise aussi sans surveillance |
+  | `GENEALOGISTE_SIGNATAIRE` | identifiant de l'arbre | vide | vous-même, si vous figurez dans votre arbre : votre signature ne fait pas refuser un [courrier sans personne](docs/courrier.md#courrier-institutionnel-sans-personne) ; aucun autre effet |
   | `GENEALOGISTE_VIVANTS_CONTACT` | `non` \| `oui` | `non` | courrier à un particulier au sujet d'un vivant (`non` : vers une mairie, des archives ou une paroisse du répertoire seulement) ; `oui` exige `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert |
 
 [Confidentialité et limites](https://github.com/Hiobi/Genealogiste/wiki/Confidentialite) · [Sauvegarder et restaurer](https://github.com/Hiobi/Genealogiste/wiki/Sauvegardes)
