@@ -230,6 +230,7 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     "notes_generer": (ECRITURE, ECRITURE),  # réécrit les sections générées, renomme, retire des fiches
     "notes_lire": (ECRITURE, ECRITURE),  # fiche absente : génération partielle (renommages, index)
     "notes_ajouter": (ECRITURE, ECRITURE),  # modifie le texte libre de l'utilisateur
+    "notes_synchronisation": (RESEAU, ECRITURE),  # vérification distante ; intentions locales explicites
     # migration des marqueurs sosa -> genealogiste (#182) : fichiers et objets + diff + jeton, puis écriture
     # (fiches de notes + commit, transaction Gramps Web journalisée et annulable)
     "marqueurs_migrer_proposer": (PROPOSITION, PROPOSITION),

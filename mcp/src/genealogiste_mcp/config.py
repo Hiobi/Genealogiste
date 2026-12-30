@@ -90,6 +90,7 @@ class Config:
     # Gramps Web, fichiers de l'utilisateur), quel que soit le mode de permission du client.
     ecriture: str = "autorisee"
     notes_dir: Path | None = None  # notes de recherche Markdown (Obsidian) ; None = désactivées
+    notes_backend: str = "local"  # local | simple_sync ; aucun transfert implicite d'un coffre local
     notes_vivants: str = "masquer"  # masquer | complet
     # Recherche de personnes vivantes (lot 1), fermée par défaut. vivants_recherche : non | oui | oui+autonome
     # (oui+autonome : aussi sans surveillance) ; vivants_contact : non | oui, exige vivants_recherche ouvert.
@@ -356,6 +357,13 @@ def ecriture_mode(value: str | None) -> str:
     return ECRITURE[v]
 
 
+def notes_backend_mode(value: str | None) -> str:
+    v = (value or "").strip().lower() or "local"
+    if v not in ("local", "simple_sync"):
+        raise ValueError("GENEALOGISTE_NOTES_BACKEND : valeurs possibles local | simple_sync")
+    return v
+
+
 def notes_vivants_mode(value: str | None) -> str:
     v = (value or "masquer").strip().lower()
     if v not in ("masquer", "complet"):
@@ -537,6 +545,7 @@ def load_config() -> Config:
         ecriture=ecriture_mode(env("GENEALOGISTE_ECRITURE")),
         offline=env("GENEALOGISTE_OFFLINE", "0") in ("1", "true", "oui"),
         notes_dir=Path(env("GENEALOGISTE_NOTES_DIR")).expanduser() if env("GENEALOGISTE_NOTES_DIR") else None,
+        notes_backend=notes_backend_mode(env("GENEALOGISTE_NOTES_BACKEND")),
         notes_vivants=notes_vivants_mode(env("GENEALOGISTE_NOTES_VIVANTS")),
         vivants_recherche=vivants_recherche,
         vivants_contact=vivants_contact_mode(env("GENEALOGISTE_VIVANTS_CONTACT"), vivants_recherche),
