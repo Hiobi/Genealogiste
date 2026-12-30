@@ -1811,15 +1811,30 @@ PERSONNE_COURRIER_REQUISE = {
              "fonds), à déclarer par sans_personne=true ; il ne part que vers un service du répertoire."}
 
 
+def _signataire_dispense(tree) -> str:
+    """Identifiant du signataire (GENEALOGISTE_SIGNATAIRE) quand la dispense s'applique : réglage posé par
+    l'utilisateur, personne connue de l'arbre et non exclue. Vide sinon."""
+    sig = (app().config.signataire or "").strip()
+    return sig if sig and sig in tree.personnes and not tree.personnes[sig].exclu else ""
+
+
 def _garde_sans_personne(texte: str) -> dict | None:
-    """Garde d'un courrier sans personne : aucun sujet décédé ne peut dispenser d'un nom, et
-    le réglage de recherche de personnes vivantes n'ouvre rien ici. Refus dès que l'objet ou le texte nomme une
-    personne présumée vivante de l'arbre (nom et prénom), quel que soit GENEALOGISTE_VIVANTS_RECHERCHE."""
-    refus = privacy.external_guard(app().tree(), texte=texte, recherche=False)
+    """Garde d'un courrier sans personne : aucun sujet décédé ne peut dispenser d'un nom, et le réglage de
+    recherche de personnes vivantes n'ouvre rien ici. Refus dès que l'objet ou le texte nomme une personne
+    présumée vivante de l'arbre (nom et prénom), quel que soit GENEALOGISTE_VIVANTS_RECHERCHE. Seule dispense :
+    le signataire désigné par GENEALOGISTE_SIGNATAIRE, qui écrit en son propre nom (sa signature n'apprend rien
+    sur un tiers) ; un homonyme vivant, un autre vivant nommé ou un exclu restent refusés."""
+    tree = app().tree()
+    sig = _signataire_dispense(tree)
+    index = [v for v in privacy.living_index(tree) if v["id"] != sig] if sig else None
+    refus = privacy.external_guard(tree, texte=texte, recherche=False, index=index)
     if refus and "vivant" in refus:
         refus["conseil"] = ("Un courrier sans personne (sans_personne) ne nomme aucune personne présumée vivante "
                             "de l'arbre : retirer ce nom du texte, ou préparer un courrier au sujet d'une personne "
-                            "décédée (personne=…).")
+                            "décédée (personne=…)."
+                            + ("" if sig else " Si ce nom est celui de l'utilisateur qui signe le courrier, c'est à "
+                               "lui de poser GENEALOGISTE_SIGNATAIRE=<son identifiant dans l'arbre> dans sa "
+                               "configuration : ne pas retirer ni déformer la signature pour passer."))
     return refus
 
 
@@ -2014,7 +2029,8 @@ def courrier_proposer(personne: str = "", destinataire: str = "", objet: str = "
     GENEALOGISTE_VIVANTS_RECHERCHE ; destinataire limité à un contact vérifié d'une fiche du répertoire de
     catégorie mairie, archives ou paroisse, enregistré avec sa source (repertoire_rechercher : annuaire officiel),
     jamais une adresse libre, quel que soit GENEALOGISTE_VIVANTS_CONTACT. La note porte sans_personne: "oui" au
-    lieu de personne_id ; la réponse porte sans_personne (true/false). Ne jamais s'en servir
+    lieu de personne_id ; la réponse porte sans_personne (true/false). Signature : l'utilisateur présent dans son
+    arbre comme vivant est dispensé de ce refus s'il a posé GENEALOGISTE_SIGNATAIRE=<son identifiant> (lui seul). Ne jamais s'en servir
     pour un courrier qui concerne une personne de l'arbre.
     Montrer le tout à l'utilisateur, qui peut corriger la note dans Obsidian, puis courrier_envoyer(id) après son
     accord explicite. Une note existante n'est jamais écrasée."""

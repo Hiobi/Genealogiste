@@ -986,7 +986,8 @@ identifiants de sa boîte ; `courrier_repondre` (#478) ne prépare qu'un brouill
    crochet ni accent grave) : une note retouchée ne peut injecter aucun en-tête.
 5. **Vivants.** `personne` est obligatoire, sauf courrier institutionnel déclaré par `sans_personne=true` (note
    `sans_personne: "oui"`, aucun `personne_id`) : la garde y est plus stricte (`_garde_sans_personne` : tout
-   vivant de l'arbre nommé dans l'objet ou le texte est refusé, même recherche ouverte) et le destinataire est
+   vivant de l'arbre nommé dans l'objet ou le texte est refusé, même recherche ouverte ; seule dispense, le
+   signataire désigné par l'utilisateur, `GENEALOGISTE_SIGNATAIRE`, connu de l'arbre et non exclu) et le destinataire est
    limité à un contact vérifié, non appris d'un envoi et portant une source, d'une fiche institutionnelle du
    répertoire (`_refus_destinataire_sans_personne`), quel que soit `GENEALOGISTE_VIVANTS_CONTACT` ; les deux contrôles sont rejoués à l'envoi sur la note relue, et une
    note sans `personne_id` ni marque reste refusée (`test_courrier.py`, « courrier institutionnel sans

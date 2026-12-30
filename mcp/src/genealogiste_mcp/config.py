@@ -106,6 +106,9 @@ class Config:
     cles_contexte: dict[str, str] = field(default_factory=dict, repr=False)
     crossref_mailto: str = field(default="", repr=False)  # vide par défaut : donnée personnelle
     sosa_racine: str = ""  # personne n° 1 de la numérotation Sosa des notes
+    # GENEALOGISTE_SIGNATAIRE : identifiant de l'arbre de l'utilisateur qui signe ses courriers. Seul effet : son
+    # propre nom ne fait pas refuser un courrier sans personne (server._garde_sans_personne). Vide : aucune dispense.
+    signataire: str = ""
     # millésime 2026 du COG (publié le 2026-02-24, référencé par data.gouv.fr ; #350) : mettre à jour à chaque
     # nouveau millésime, les deux fichiers ensemble (même dossier INSEE)
     cog_mvt_url: str = "https://www.insee.fr/fr/statistiques/fichier/8740222/v_mvt_commune_2026.csv"
@@ -545,6 +548,7 @@ def load_config() -> Config:
         cles_contexte=services_ctx.cles_depuis_env(env),
         crossref_mailto=services_ctx.parser_mailto(env(services_ctx.VARIABLE_MAILTO)),
         sosa_racine=env("GENEALOGISTE_SOSA_RACINE", ""),
+        signataire=env("GENEALOGISTE_SIGNATAIRE", "").strip(),
         hotes_autorises=[h for h in env("GENEALOGISTE_HOTES_AUTORISES", "").split(",") if h.strip()],
         http_timeout=secondes(env("GENEALOGISTE_HTTP_TIMEOUT"), 30.0, "GENEALOGISTE_HTTP_TIMEOUT") or 30.0,
         http_tentatives=entier_positif(env("GENEALOGISTE_HTTP_TENTATIVES"), 5, "GENEALOGISTE_HTTP_TENTATIVES"),
