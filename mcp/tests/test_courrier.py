@@ -1816,3 +1816,126 @@ def test_courrier_exclu_nomme_dans_le_destinataire_refuse(capp, faux_smtp):
     note.write_text(note.read_text(encoding="utf-8").replace("Mairie de Somain <", "Lucas Martin <"), encoding="utf-8")
     assert server.courrier_envoyer(ident) == {**refus, "id": ident}
     assert faux_smtp.instances == []
+
+
+# ------------------------------------------------------------------ courrier institutionnel sans personne
+ADRESSE_AD = "archives@departement.example"
+OBJET_AD = "Demande d'accès déclaré pour un outil de recherche généalogique"
+CORPS_AD = ("Madame, Monsieur,\n\nJe sollicite un accès déclaré à votre site pour un outil libre de recherche "
+            "généalogique.\n\nCordialement,\nUn généalogiste")
+
+
+def _fiche_archives() -> None:
+    r = server.repertoire_enregistrer("Archives départementales du Nord", contact="Accueil", adresse=ADRESSE_AD,
+                                      source="https://lannuaire.service-public.gouv.fr/exemple")
+    assert r["cree"] is True and r["categorie"] == "archives", r
+
+
+def test_sans_personne_brouillon_et_envoi(capp, faux_smtp):
+    """Courrier qui ne concerne personne de l'arbre : note sans personne_id, envoi vers le service du répertoire,
+    adresse d'envoi montrée, journal sans personne."""
+    _fiche_archives()
+    r = server.courrier_proposer(service="Archives départementales du Nord", objet=OBJET_AD, corps=CORPS_AD,
+                                 sans_personne=True)
+    assert r["envoye"] is False and r["sans_personne"] is True and r["personne"] == "", r
+    assert r["expediteur"] == "moi@fournisseur.example" and ADRESSE_AD in r["destinataire"]
+    texte = (capp.config.notes_dir / "courriers" / f"{r['id']}.md").read_text(encoding="utf-8")
+    assert 'sans_personne: "oui"' in texte and "personne_id" not in texte and "sans personne de l'arbre" in texte
+    assert faux_smtp.instances == []
+    e = server.courrier_envoyer(r["id"])
+    assert e["envoye"] is True and e["expediteur"] == "moi@fournisseur.example", e
+    (msg, de, vers), = faux_smtp.instances[0].messages
+    assert de == "moi@fournisseur.example" and vers == [ADRESSE_AD] and CORPS_AD.split("\n")[2] in msg.get_content()
+    assert capp.journal.entries()[-1].get("personne") in (None, "")
+    _sans_secret(_traces(capp, r, e))
+
+
+def test_sans_personne_est_explicite(capp, faux_smtp):
+    """Ni « personne facultatif » ni les deux à la fois : sans personne et sans sans_personne, refus ; les deux,
+    erreur. Rien n'est écrit."""
+    _fiche_archives()
+    assert "sans_personne" in server.courrier_proposer(service="Archives départementales du Nord", objet=OBJET_AD,
+                                                       corps=CORPS_AD)["refus"]
+    assert "pas les deux" in server.courrier_proposer("I1", service="Archives départementales du Nord",
+                                                      objet=OBJET_AD, corps=CORPS_AD, sans_personne=True)["erreur"]
+    assert not (capp.config.notes_dir / "courriers").exists()
+
+
+@pytest.mark.parametrize("capp", [{}, {"vivants_recherche": "oui"}, {"vivants_recherche": "oui",
+                                                                    "vivants_contact": "oui"}], indirect=True)
+def test_sans_personne_refuse_un_vivant_nomme_quel_que_soit_le_reglage(capp, faux_smtp):
+    _fiche_archives()
+    r = server.courrier_proposer(service="Archives départementales du Nord", objet=OBJET_AD,
+                                 corps=CORPS_AD + "\nJe cherche aussi Lucas MARTIN.", sans_personne=True)
+    assert r["vivant"] == "I9" and "sans_personne" in r["conseil"], r
+    assert not (capp.config.notes_dir / "courriers").exists()
+    # rejoué à l'envoi : texte modifié à la main dans la note
+    ident = server.courrier_proposer(service="Archives départementales du Nord", objet=OBJET_AD, corps=CORPS_AD,
+                                     sans_personne=True)["id"]
+    note = capp.config.notes_dir / "courriers" / f"{ident}.md"
+    note.write_text(note.read_text(encoding="utf-8").replace("Cordialement,", "Je cherche Lucas MARTIN.\nCordialement,"),
+                    encoding="utf-8")
+    e = server.courrier_envoyer(ident)
+    assert e["vivant"] == "I9" and "envoye" not in e and faux_smtp.instances == []
+
+
+def test_sans_personne_seulement_vers_un_service_institutionnel(capp, faux_smtp):
+    """Adresse libre, fiche « autre » (particulier possible), contact « à vérifier » : refus au brouillon ; et à
+    l'envoi si le destinataire de la note a été changé à la main."""
+    _fiche_archives()
+    libre = server.courrier_proposer(destinataire="Quelqu'un <qui@ailleurs.example>", objet=OBJET_AD, corps=CORPS_AD,
+                                     sans_personne=True)
+    assert "service institutionnel" in libre["refus"] and "repertoire_rechercher" in libre["refus"], libre
+    assert server.repertoire_enregistrer("Paul Durand", categorie="autre", contact="Lui-même",
+                                         adresse="paul@durand.example", source="carte de visite")["cree"] is True
+    autre = server.courrier_proposer(service="Paul Durand", objet=OBJET_AD, corps=CORPS_AD, sans_personne=True)
+    assert "service institutionnel" in autre["refus"] and "autre" in autre["refus"], autre
+    assert not (capp.config.notes_dir / "courriers").exists()
+    # l'adresse du service passe aussi par destinataire (reconnue dans le répertoire)
+    ok = server.courrier_proposer(destinataire=f"AD Nord <{ADRESSE_AD}>", objet=OBJET_AD, corps=CORPS_AD,
+                                  sans_personne=True)
+    assert ok["envoye"] is False and ok["sans_personne"] is True, ok
+    note = capp.config.notes_dir / "courriers" / f"{ok['id']}.md"
+    note.write_text(note.read_text(encoding="utf-8").replace(ADRESSE_AD, "qui@ailleurs.example"), encoding="utf-8")
+    e = server.courrier_envoyer(ok["id"])
+    assert "service institutionnel" in e["refus"] and faux_smtp.instances == []
+
+
+def test_note_sans_personne_ni_marque_toujours_refusee(capp, faux_smtp):
+    """Retirer personne_id d'une note ordinaire ne la change pas en courrier sans personne ; la marque posée à la
+    main n'ouvre que les règles strictes (ici : destinataire hors répertoire, refus)."""
+    ident = server.courrier_proposer("I1", DEST, OBJET, CORPS)["id"]
+    note = capp.config.notes_dir / "courriers" / f"{ident}.md"
+    sans = note.read_text(encoding="utf-8").replace('personne_id: "I1"\n', "")
+    note.write_text(sans, encoding="utf-8")
+    assert "personne_id absent" in server.courrier_envoyer(ident)["refus"]
+    note.write_text(sans.replace('type: "courrier"\n', 'type: "courrier"\nsans_personne: "oui"\n'), encoding="utf-8")
+    assert "service institutionnel" in server.courrier_envoyer(ident)["refus"]
+    assert faux_smtp.instances == []
+
+
+def test_relance_d_un_courrier_sans_personne(capp, faux_smtp):
+    _fiche_archives()
+    ident = server.courrier_proposer(service="Archives départementales du Nord", objet=OBJET_AD, corps=CORPS_AD,
+                                     sans_personne=True)["id"]
+    assert server.courrier_envoyer(ident)["envoye"] is True
+    r = server.courrier_repondre(id=ident, corps="Madame, Monsieur,\n\nJe me permets de relancer ma demande.\n")
+    assert r["nature"] == "relance" and r["sans_personne"] is True and r["personne"] == "", r
+    texte = (capp.config.notes_dir / "courriers" / f"{r['id']}.md").read_text(encoding="utf-8")
+    assert 'sans_personne: "oui"' in texte and "personne_id" not in texte
+    vivant = server.courrier_repondre(id=ident, corps="Je cherche Lucas MARTIN.")
+    assert vivant["vivant"] == "I9"
+    assert server.courrier_envoyer(r["id"])["envoye"] is True and len(faux_smtp.instances) == 2
+
+
+def test_expediteur_montre_au_brouillon(capp, faux_smtp, monkeypatch):
+    """L'adresse d'envoi est rendue (elle figure dans chaque courrier) ; hôte, utilisateur et mot de passe non."""
+    monkeypatch.setenv(smtp.UTILISATEUR, "identifiant-smtp")
+    monkeypatch.setenv(smtp.EXPEDITEUR, "Moi <boite-dediee@genealogie.example>")
+    r = server.courrier_proposer("I1", DEST, OBJET, CORPS)
+    assert r["expediteur"] == "boite-dediee@genealogie.example"
+    sortie = json.dumps(r, ensure_ascii=False)
+    assert "identifiant-smtp" not in sortie and "smtp.fournisseur.example" not in sortie
+    _sans_secret(sortie)
+    monkeypatch.setenv(smtp.EXPEDITEUR, "pas une adresse")
+    assert server.courrier_proposer("I1", DEST, OBJET, CORPS)["expediteur"] == ""

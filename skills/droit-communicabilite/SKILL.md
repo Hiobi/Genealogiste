@@ -11,7 +11,7 @@ Outil : `communicabilite(document, date_document, date_naissance, date_deces, li
 Demande par courrier électronique à la mairie ou au service : chercher d'abord le service dans le répertoire
 (`repertoire_services`) ; s'il manque, `repertoire_rechercher(categorie, code_insee | departement,
 enregistrer=true)` relève ses coordonnées officielles (Annuaire de l'administration). Puis
-`courrier_proposer(personne, objet=…, corps=…, service=…, contact=…)` (ou `destinataire` : une adresse fournie par
+`courrier_proposer(personne, objet=…, corps=…, service=…, contact=…)` (courrier qui ne concerne aucune personne de l'arbre, demande d'accès par exemple : `sans_personne=true` à la place de `personne`, vers un service du répertoire seulement) (ou `destinataire` : une adresse fournie par
 l'utilisateur) enregistre le brouillon dans une note (rien n'est envoyé) et rend `deja_envoyes` : signaler tout
 courrier déjà adressé au même service. `courrier_envoyer(id)` l'envoie après l'accord explicite de l'utilisateur,
 un courrier à la fois. Adresse jamais devinée ni reconstituée d'après un domaine ; un contact « à vérifier »

@@ -450,6 +450,27 @@ porte `personne_id`. À l'envoi, seules les lignes `envoye_le`, `statut` et `mes
 `rattaches` (messages déjà rangés). Une relance ou une réponse envoyée ajoute une ligne datée en fin de la note
 d'origine, et `relance_le`.
 
+### Courrier institutionnel sans personne
+
+Certains courriers ne concernent aucune personne de l'arbre : demande d'accès à un site d'archives, question sur
+un fonds ou sur les conditions de réutilisation. `courrier_proposer(sans_personne=true, service=…, objet=…,
+corps=…)` les prépare sans `personne` (les deux ensemble : erreur ; ni l'un ni l'autre : refus). La note porte
+`sans_personne: "oui"` à la place de `personne` et `personne_id`. Comme aucun sujet décédé ne peut alors justifier
+un nom, les règles sont plus strictes que pour un courrier ordinaire, au brouillon et de nouveau à l'envoi sur la
+note relue :
+
+- refus si l'objet ou le texte nomme une personne présumée vivante de l'arbre, quel que soit
+  `GENEALOGISTE_VIVANTS_RECHERCHE` ;
+- le destinataire est un contact vérifié d'une fiche du répertoire de catégorie mairie, archives ou paroisse,
+  enregistré avec sa source (`repertoire_rechercher` : annuaire officiel ; `repertoire_enregistrer` sinon). Une
+  adresse libre, une fiche « autre », un contact « à vérifier » ou une adresse seulement apprise d'un envoi sont
+  refusés ;
+- une relance ou une réponse (`courrier_repondre`) dans le fil d'un tel courrier reste sans personne et suit les
+  mêmes règles.
+
+Retirer `personne_id` d'une note ordinaire n'en fait pas un courrier sans personne : sans la ligne
+`sans_personne: "oui"`, l'envoi est refusé.
+
 `destinataire` porte toujours l'adresse **en clair**, même quand elle vient du répertoire : c'est elle que vous
 relisez et c'est à elle que le courrier part. Si la fiche change entre le brouillon et l'envoi, l'envoi suit la
 note, pas la fiche.
@@ -479,14 +500,18 @@ Beaucoup de fournisseurs rangent eux-mêmes dans « Envoyés » ce qui part par 
 copie IMAP en échec n'annule pas l'envoi : la réponse le signale (`copie : ÉCHEC…`) et `envoye_le` est renseigné.
 
 `make check` et `diagnostic` n'affichent que « présent » ou « absent » pour chaque variable, hôte et compte
-compris.
+compris. L'adresse d'envoi (`GENEALOGISTE_SMTP_EXPEDITEUR`, sans le nom affiché) fait exception dans les réponses
+de `courrier_proposer`, `courrier_repondre` et `courrier_envoyer` (champ `expediteur`) : elle figure dans l'en-tête
+de chaque courrier envoyé, et vous devez pouvoir vérifier, avant de donner votre accord, de quelle boîte le
+courrier partira. Hôte, compte et mot de passe ne sont jamais renvoyés.
 
 ## Ce qui est garanti
 
 Détail et tests : [securite.md](securite.md#courrier-smtp--identifiants-hors-du-modèle).
 
 - Les identifiants sont lus par `courrier/smtp.py` au moment de l'envoi. Ils n'entrent pas dans la configuration
-  du serveur et ne sont jamais renvoyés au modèle, journalisés ni écrits dans une note ; un message d'erreur passe
+  du serveur et ne sont jamais renvoyés au modèle, journalisés ni écrits dans une note (seule l'adresse d'envoi
+  est montrée, champ `expediteur`) ; un message d'erreur passe
   par un masquage du mot de passe (brut, base64, encodé dans une URL).
 - Connexion toujours chiffrée, certificat et nom d'hôte vérifiés ; sans STARTTLS, rien ne part.
 - Un appel = un courrier, un destinataire, un accord. Pas de second envoi d'une note déjà envoyée. Aucune réponse

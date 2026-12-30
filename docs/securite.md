@@ -984,7 +984,14 @@ identifiants de sa boîte ; `courrier_repondre` (#478) ne prépare qu'un brouill
    note dont `envoye_le` est renseigné n'est jamais renvoyée. Les identifiants de fil d'une réponse
    (`en_reponse_a`, `references`) sont contrôlés à l'envoi (`smtp.mid_sur` : `<…@…>` sans espace, guillemet,
    crochet ni accent grave) : une note retouchée ne peut injecter aucun en-tête.
-5. **Vivants.** `personne` est obligatoire. `courrier_proposer` refuse avant toute écriture, et `courrier_envoyer`
+5. **Vivants.** `personne` est obligatoire, sauf courrier institutionnel déclaré par `sans_personne=true` (note
+   `sans_personne: "oui"`, aucun `personne_id`) : la garde y est plus stricte (`_garde_sans_personne` : tout
+   vivant de l'arbre nommé dans l'objet ou le texte est refusé, même recherche ouverte) et le destinataire est
+   limité à un contact vérifié et sourcé d'une fiche institutionnelle du répertoire
+   (`_refus_destinataire_sans_personne`) ; les deux contrôles sont rejoués à l'envoi sur la note relue, et une
+   note sans `personne_id` ni marque reste refusée (`test_courrier.py`, « courrier institutionnel sans
+   personne »). L'adresse d'envoi (`smtp.expediteur`) est rendue par les trois outils pour être contrôlée avant
+   l'accord ; hôte, compte et mot de passe ne le sont jamais. `courrier_proposer` refuse avant toute écriture, et `courrier_envoyer`
    rejoue la garde (`_garde`, `GARDE_VIVANTS`) sur la note relue au moment de l'envoi : `personne_id` inconnu,
    absent ou présumé vivant, ou texte désignant un vivant de l'arbre : refus, aucune connexion. Comme pour les
    autres outils gardés, un texte qui nomme la personne décédée désignée par l'identifiant est accepté.
