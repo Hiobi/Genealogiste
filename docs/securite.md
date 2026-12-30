@@ -987,13 +987,15 @@ identifiants de sa boîte ; `courrier_repondre` (#478) ne prépare qu'un brouill
 5. **Vivants.** `personne` est obligatoire, sauf courrier institutionnel déclaré par `sans_personne=true` (note
    `sans_personne: "oui"`, aucun `personne_id`) : la garde y est plus stricte (`_garde_sans_personne` : tout
    vivant de l'arbre nommé dans l'objet ou le texte est refusé, même recherche ouverte) et le destinataire est
-   limité à un contact vérifié et sourcé d'une fiche institutionnelle du répertoire
-   (`_refus_destinataire_sans_personne`) ; les deux contrôles sont rejoués à l'envoi sur la note relue, et une
+   limité à un contact vérifié, non appris d'un envoi et portant une source, d'une fiche institutionnelle du
+   répertoire (`_refus_destinataire_sans_personne`), quel que soit `GENEALOGISTE_VIVANTS_CONTACT` ; les deux contrôles sont rejoués à l'envoi sur la note relue, et une
    note sans `personne_id` ni marque reste refusée (`test_courrier.py`, « courrier institutionnel sans
-   personne »). L'adresse d'envoi (`smtp.expediteur`) est rendue par les trois outils pour être contrôlée avant
-   l'accord ; hôte, compte et mot de passe ne le sont jamais. `courrier_proposer` refuse avant toute écriture, et `courrier_envoyer`
+   personne »). Seule exception à « rien ne revient au modèle » : l'adresse d'envoi (`smtp.expediteur`, vide si
+   absente ou invalide) est rendue par `courrier_proposer` et `courrier_repondre` pour être contrôlée avant
+   l'accord, et rappelée par `courrier_envoyer` après un envoi réussi ; hôte, compte et mot de passe ne le sont
+   jamais, et `diagnostic` comme `make check` n'affichent toujours que « présent » ou « absent ». `courrier_proposer` refuse avant toute écriture, et `courrier_envoyer`
    rejoue la garde (`_garde`, `GARDE_VIVANTS`) sur la note relue au moment de l'envoi : `personne_id` inconnu,
-   absent ou présumé vivant, ou texte désignant un vivant de l'arbre : refus, aucune connexion. Comme pour les
+   absent (hors note `sans_personne: "oui"`) ou présumé vivant, ou texte désignant un vivant de l'arbre : refus, aucune connexion. Comme pour les
    autres outils gardés, un texte qui nomme la personne décédée désignée par l'identifiant est accepté.
 6. **Notes.** `courrier_proposer` (classe « proposition ») crée une note nouvelle dans `<notes>/courriers/`, en
    création exclusive : rien n'est écrasé. L'id reçu par `courrier_envoyer` est un nom de fichier simple, confiné à
@@ -1232,7 +1234,9 @@ réponses. Ce qui la borne :
    une adresse venue d'un en-tête n'entre jamais dans le répertoire comme vérifiée.
 9. **Vivants.** Une réponse est un courrier sortant : `personne` obligatoire (celle du courrier d'origine, ou
    demandée si le message n'est lié à aucun courrier), garde `_garde` au brouillon et rejouée à l'envoi
-   (`courrier_repondre` et `courrier_envoyer` dans `GARDE_VIVANTS`).
+   (`courrier_repondre` et `courrier_envoyer` dans `GARDE_VIVANTS`) ; la suite d'un courrier sans personne reste
+   sans personne (`_garde_sans_personne`, `_refus_destinataire_sans_personne`, point 5 de « Courrier SMTP »), et
+   `personne` y est refusé.
 10. **Rien dans l'arbre.** Aucun de ces outils n'écrit dans l'arbre ; une pièce reçue n'y entre que par
     `piece_nommer`, `arbre_proposer` et l'accord de l'utilisateur.
 

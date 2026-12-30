@@ -1939,3 +1939,29 @@ def test_expediteur_montre_au_brouillon(capp, faux_smtp, monkeypatch):
     _sans_secret(sortie)
     monkeypatch.setenv(smtp.EXPEDITEUR, "pas une adresse")
     assert server.courrier_proposer("I1", DEST, OBJET, CORPS)["expediteur"] == ""
+
+
+def test_sans_personne_contact_sans_source_refuse(capp, faux_smtp):
+    """Fiche retouchée ou écrite à la main : un contact sans ligne « source » ne suffit pas à un courrier sans
+    personne (brouillon, puis envoi d'une note déjà préparée)."""
+    _fiche_archives()
+    ident = server.courrier_proposer(service="Archives départementales du Nord", objet=OBJET_AD, corps=CORPS_AD,
+                                     sans_personne=True)["id"]
+    (fiche,) = [f for f in (capp.config.notes_dir / "repertoire").rglob("*.md") if ADRESSE_AD in f.read_text("utf-8")]
+    lignes = fiche.read_text(encoding="utf-8").splitlines(keepends=True)
+    assert any(x.startswith("- source :") for x in lignes)
+    fiche.write_text("".join(x for x in lignes if not x.startswith("- source :")), encoding="utf-8")
+    r = server.courrier_proposer(service="Archives départementales du Nord", objet=OBJET_AD, corps=CORPS_AD,
+                                 sans_personne=True)
+    assert "sans ligne « source »" in r["refus"], r
+    assert "sans ligne « source »" in server.courrier_envoyer(ident)["refus"] and faux_smtp.instances == []
+
+
+def test_suite_d_un_courrier_sans_personne_refuse_personne(capp, faux_smtp):
+    _fiche_archives()
+    ident = server.courrier_proposer(service="Archives départementales du Nord", objet=OBJET_AD, corps=CORPS_AD,
+                                     sans_personne=True)["id"]
+    assert server.courrier_envoyer(ident)["envoye"] is True
+    r = server.courrier_repondre(id=ident, corps="Je relance ma demande.", personne="I1")
+    assert "sans_personne" in r["erreur"], r
+    assert len(list((capp.config.notes_dir / "courriers").glob("*.md"))) == 1
