@@ -172,6 +172,9 @@ dossier existant, base depuis zéro, arbre GEDCOM ou Gramps Web. Obsidian n’es
 Dans l’application **Claude Desktop**, utiliser l’onglet Code (le chat n’est pas pris en charge) : [guide Claude Desktop](https://github.com/Hiobi/Genealogiste/wiki/Claude-Desktop).
 Pour **Codex CLI**, suivre le [guide d’installation et d’approbation](https://github.com/Hiobi/Genealogiste/wiki/Codex) :
 le paquet fournit les skills ; un profil séparé active le MCP avec confirmation native de chaque outil.
+Les notes utilisent un coffre local par défaut. Un [coffre distant SimpleSync](docs/notes.md#coffre-distant-simplesync-493)
+est disponible sur option, avec accord de transfert et suivi explicite des conflits ; pièces et médias restent locaux.
+
 Le mode fichier fonctionne sans Gramps Web ni Obsidian. L’ancien exporteur FamilySearch est désactivé ;
 un GEDCOM obtenu séparément peut être importé.
 Versions testées en continu : Gramps Web (API 3.13.0 à 3.26.0) et Gramps Desktop 5.2, 6.0 et 6.1 pour les fichiers

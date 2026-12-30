@@ -686,6 +686,17 @@ def executer(app_ou_exc, probleme: dict | None, reseau: bool = True, vivants: bo
     controles = controles_locaux(a, probleme, a.config if a else None)
     if reseau and a is not None and not a.config.offline:
         controles += controles_reseau(a, vivants)
+    if a is not None:
+        from . import simple_sync
+
+        if simple_sync.configure():
+            controle = simple_sync.controle(a.config, reseau=reseau)
+            controles.append(controle)
+            if controle["reseau_effectue"]:
+                a.journal.add(source="simple_sync", operation="qualification_mcp", parametres={},
+                              statut="positif" if controle.get("connexion") == "ok" else "negatif",
+                              nb_resultats=sum(controle.get("outils", {}).values()),
+                              resume="Qualification MCP sans lecture ni écriture de notes", references=[])
     etats = {c["etat"] for c in controles}
     etat = "erreur" if "erreur" in etats else "attention" if "attention" in etats else "ok"
     return {"etat": etat, "version": version_serveur(), "guide": GUIDE, "controles": controles,

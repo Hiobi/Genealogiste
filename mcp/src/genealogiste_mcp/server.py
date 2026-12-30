@@ -157,6 +157,11 @@ class App:
                            self.config.sosa_racine, self.journal, data_dir=self.config.data_dir,
                            kit=self.config.notes_kit, marqueurs=self.config.marqueurs,
                            media_racines=lambda: self.config.media_racines)
+        if self.config.notes_backend == "simple_sync":
+            from .notes_distantes import NotesDistantes
+            self.notes = NotesDistantes(self.config, self.journal)
+        elif self.config.notes_backend != "local":
+            raise ValueError("GENEALOGISTE_NOTES_BACKEND : valeurs possibles local | simple_sync")
         self._gramps_transport = gramps_transport
         self._gramps_sleeper = sleeper
         self._client = None
@@ -239,6 +244,14 @@ class App:
         """Hook : fiches de notes régénérées après une écriture ou une entrée de journal (jamais bloquant)."""
         if not (self.notes.enabled() and self.config.notes_auto and ids):
             return None
+        if self.config.notes_backend == "simple_sync":
+            from .simple_sync import accord_automatique
+            if getattr(self.config, "ecriture", "autorisee") == "interdite":
+                return {"ecrites": [], "erreurs": [], "alertes": [
+                    "Notes distantes : génération automatique refusée en mode écriture interdite."]}
+            if not accord_automatique():
+                return {"ecrites": [], "erreurs": [], "alertes": [
+                    "Notes distantes : génération automatique désactivée ; utiliser notes_generer explicitement."]}
         tree = self.tree()
         out: dict = {"ecrites": [], "erreurs": []}
         try:  # un seul lot : coût linéaire en nombre de fiches touchées (#151)
@@ -550,6 +563,33 @@ def _garde_ecriture(nom: str, fn, args: tuple, kwargs: dict) -> dict | None:
             "remede": "Relancer dans une session surveillée avec GENEALOGISTE_ECRITURE=autorisee (défaut)."}
 
 
+OUTILS_COFFRE_DIRECT = frozenset({"contexte_verifier", "marqueurs_migrer_proposer", "marqueurs_migrer_appliquer"})
+
+
+def _execution_coffre(nom: str, fn, args: tuple, kwargs: dict):
+    if nom == "contexte_verifier":
+        appel = inspect.signature(fn).bind_partial(*args, **kwargs).arguments
+        if not appel.get("note", ""):
+            return fn(*args, **kwargs)  # texte fourni : aucun accès au coffre
+    if nom == "repertoire_rechercher":
+        appel = inspect.signature(fn).bind_partial(*args, **kwargs).arguments
+        if appel.get("enregistrer") is False:
+            return fn(*args, **kwargs)
+    if nom in OUTILS_COFFRE_DIRECT or nom.startswith(("courrier_", "repertoire_")):
+        a = app()
+        if a.config.notes_backend == "simple_sync":
+            if (getattr(a.config, "ecriture", "autorisee") == "interdite"
+                    and nom in {"courrier_proposer", "courrier_repondre"}):
+                return {"erreur": "Création de courrier distant refusée : GENEALOGISTE_ECRITURE=interdite.",
+                        "refus": "ecriture_interdite"}
+            try:
+                return a.notes.executer(lambda: fn(*args, **kwargs))
+            except NotesError as exc:
+                return {"erreur": str(exc)}
+    return fn(*args, **kwargs)
+
+
+mcp.execution = _execution_coffre
 mcp.garde = _garde_ecriture
 mcp.cadre = _MiseEnGardeVivants()
 mcp.mesure = _mesure_enquete
@@ -4941,11 +4981,25 @@ def _notes(fn):
 
 
 @mcp.tool()
+def notes_synchronisation(action: str = "etat", chemin: str = "") -> dict:
+    """État local de la synchronisation SimpleSync ; verifier relit une note après une écriture incertaine,
+    abandonner archive explicitement son intention locale sans supprimer de note distante. Les conflits et
+    copies créées par SimpleSync restent à relire ; aucune suppression ni nouvelle écriture distante ici."""
+    a = app()
+    if a.config.notes_backend != "simple_sync":
+        return {"erreur": "Disponible seulement avec GENEALOGISTE_NOTES_BACKEND=simple_sync."}
+    return _notes(lambda: a.notes.synchronisation(action, chemin))
+
+
+@mcp.tool()
 def notes_generer(id: str = "tout") -> dict:
     """Crée ou met à jour les fiches Markdown (Obsidian) dans GENEALOGISTE_NOTES_DIR : personne, famille, source,
     patronyme (NOM) ou « tout » (+ patronymes/, index.md et kit Obsidian : vues Bases/Dataview, modèles, extrait
     CSS, sauf GENEALOGISTE_NOTES_KIT=false ; un fichier du kit modifié à la main est conservé). Seules les sections générées et le frontmatter sont réécrits ; le texte libre et les
-    propriétés ajoutées à la main sont conservés ; régénérer sans changement ne modifie aucun fichier."""
+    propriétés ajoutées à la main sont conservés ; régénérer sans changement ne modifie aucun fichier.
+    NOTES_BACKEND=simple_sync : coffre distant sous préfixe dédié, noms stables, fusion vérifiée et conflits
+    signalés avec proposition conservée. Pas de suppression ni renommage distant automatique, pas de kit distant.
+    Résoudre les écritures incertaines avec notes_synchronisation avant de reprendre."""
     return _notes(lambda: app().notes.generate(app().tree(), id))
 
 

@@ -44,6 +44,14 @@ Le marqueur `gramps_live` n'est exécuté que via `make test-gramps`.
   `tree/proposals.py`, `arbre.ged` GEDCOM 7 dans un dépôt Git séparé du plugin, un commit par modification)
   ou `gramps` (`gramps/backend.py`, Gramps Web comme référence, miroir Git optionnel). `App.tree()` charge
   depuis le backend actif ; le modèle commun est dans `models.py`.
+- **Deux backends de notes** selon `GENEALOGISTE_NOTES_BACKEND` : `local` (défaut, `notes.py`, coffre de
+  `GENEALOGISTE_NOTES_DIR`) ou `simple_sync` (`notes_distantes.py` : session sur un espace privé
+  `<données>/coffre-simple-sync/<empreinte>/`, intentions durables, publication des seuls Markdown modifiés ;
+  `simple_sync.py` : client MCP borné et qualification du `diagnostic`). Les réglages `GENEALOGISTE_SIMPLE_SYNC_*`
+  ne sont lus que par `simple_sync.py`, jamais ajoutés à `Config`. Les outils `courrier_*`, `repertoire_*`,
+  `contexte_verifier` et `marqueurs_migrer_*` passent par `mcp.execution` (`_execution_coffre`) pour s'exécuter
+  dans la session distante. Ni suppression, ni renommage, ni rejeu automatique côté distant ;
+  `notes_synchronisation` (état, verifier, abandonner) résout les intentions en attente.
 - **Écritures en deux temps** : `arbre_proposer(operations)` applique les ops (`tree/ops.py`, sur copie) et
   renvoie diff + nouvelles alertes de cohérence + jeton ; `arbre_appliquer(jeton)` (usage unique, 1 h, refusé
   si l'arbre a changé) commit. Catalogue des ops : `docs/operations.md`. Règle `EXIGER_SOURCE` : pas
@@ -80,7 +88,7 @@ Claude Code ne propose une mise à jour que si la version change. `make version 
 
 `docs/` : `operations.md` (ops d'édition), `gedcom-extensions.md` (classification des citations),
 `securite.md` (confinement fichiers, politique réseau, vivants, `MCP_TOKEN`), `gramps-web.md` (et matrice de versions), `gramps.md`, `pieces.md`,
-`notes.md`, `geneweb.md`, `enquetes.md` (état de recherche reprenable), `contexte-historique.md` (contexte
+`notes.md` (dont le coffre distant SimpleSync : accords, conflits, `notes_synchronisation`), `adr/0003-coffre-simple-sync.md` (décision révisée, garanties distinctes du local), `etude-simple-sync.md` et `releves-simple-sync-local.md` (contrat MCP relevé sur serveur officiel jetable), `geneweb.md`, `enquetes.md` (état de recherche reprenable), `contexte-historique.md` (contexte
 historique sourcé : parcours d'usage, six outils, services, rédaction et contrôle), `presse-ancienne.md` (Gallica : API, page imprimée, notice et repli OAI-PMH de `gallica_notice` sur `oai.bnf.fr`, relevé d'accessibilité, `make capture-gallica` pour remplacer les réponses « forme documentée » des tests par des réponses réelles ; RetroNews : `presse_importer`, import manuel sans requête), `courrier.md` (`courrier_proposer` / `courrier_envoyer` : note Courrier, envoi SMTP ; `courrier_releve` / `courrier_reponse_enregistrer` : relève IMAP en lecture seule des réponses rattachées à un courrier envoyé, `courrier/releve.py`, contenu reçu traité comme donnée non fiable ; `courrier_non_rattaches` / `courrier_rattacher` : messages sans lien avec un courrier, en-têtes seuls puis rattachement manuel d'un message après accord, lien mémorisé dans la note (`rattaches`) ; `courrier_repondre` : brouillon d'une réponse ou d'une relance dans le fil, jamais un envoi ; `courrier_synchroniser` / `courrier_boite` : copie locale de la boîte dédiée (`GENEALOGISTE_SMTP_BOITE_DEDIEE=oui`, `courrier/boite.py`, une note inerte par message dans `<notes>/courriers/boite/`, listes en en-têtes seulement, texte d'un seul message après accord, indicateurs d'hameçonnage, aucune requête vers une adresse trouvée dans un message) ; `repertoire_*` : répertoire des services contactés, fiches Markdown de `<notes>/repertoire/`, `courrier/repertoire.py`, écritures additives seulement, contact appris d'une réponse « à vérifier » et jamais destinataire tant que l'utilisateur ne l'a pas validé, coordonnées officielles par `sources/annuaire.py` ; les identifiants `GENEALOGISTE_SMTP_*` ne sont lus que par `courrier/smtp.py`, jamais ajoutés à `Config` ni renvoyés, hors adresse d'envoi montrée par `expediteur` ; `sans_personne=true` : courrier institutionnel sans personne de l'arbre, garde stricte et destinataire institutionnel du répertoire ; `GENEALOGISTE_SIGNATAIRE` : seule dispense, la signature de l'utilisateur présent dans son arbre), `veille-ad59.md` (`make veille-ad59` :
 dérive des formulaires AD59, forum des ajouts, classeur millésimé ; étape réseau explicite, aucun outil MCP). Variables d'environnement : `README.md` et `.env.example`.
 

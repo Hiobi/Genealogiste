@@ -7,6 +7,11 @@ suivantes de la même proposition désignent l'objet par `"$x"`. Dates : GEDCOM 
 Texte des notes : brut par défaut ; `"format_texte": "markdown"` sur l'opération pour gras, italique et liens
 ([texte enrichi](#texte-enrichi-des-notes-279)).
 
+`notes` (`ajouter_personne`) et `notes_ajout` (`modifier_personne`) acceptent une liste de textes,
+ou une chaîne pour une seule note : `"notes": "Test"` équivaut à `"notes": ["Test"]`.
+Une liste vide n'ajoute aucune note ; les autres types, dont `null` et les listes contenant autre chose
+que du texte, sont refusés.
+
 Citation : `{source, page, texte, qualite (0-3), type_source, information, preuve, consultation, note, tags}` —
 `qualite` : entier 0 à 3 (fiabilité QUAY), refusé sinon ; la nature originale/dérivée va dans `type_source`.
 `consultation` : `original` | `image` | `transcription` | `index` | `non_vu`.

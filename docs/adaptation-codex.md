@@ -91,7 +91,7 @@ profil Codex ne les lit pas, et une classe autorisée côté Claude (collecte co
 | Propositions, import et annulations | Fichiers de jetons ; l’import écrit aussi au journal avant l’application |
 | `arbre_appliquer`, bascule Gramps, classement des pièces | Arbre/fichiers/transac­tions ; certaines opérations rafraîchissent les notes |
 | `arbre_exporter`, `rapport_enregistrer`, `media_enregistrer` | Écritures directes, sans proposition ; exports masqués par défaut |
-| `notes_generer`, `notes_ajouter`, **`notes_lire`** | Écritures de notes ; `notes_lire` génère une fiche absente |
+| `notes_generer`, `notes_ajouter`, **`notes_lire`**, `notes_synchronisation` | Écritures de notes ; `notes_lire` génère une fiche absente ; avec `NOTES_BACKEND=simple_sync`, ces outils et ceux du courrier/répertoire envoient les Markdown au serveur SimpleSync configuré |
 | `piece_archiver` | Téléchargement, image et note locale |
 | `matchid_appariement_statut(sortie=…)` | Requête et écriture conditionnelle d’un fichier |
 | Journal, cache, synchronisations Gramps | Écritures auxiliaires ; même autorisées par les hooks Claude, elles demandent confirmation |

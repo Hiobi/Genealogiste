@@ -37,6 +37,72 @@ def test_diagnostic_hors_reseau(app):
     assert _controle(res, "configuration")["etat"] == "ok"
 
 
+@respx.mock
+def test_simple_sync_depuis_env_sans_changer_le_coffre_local(tmp_path, monkeypatch, app_factory):
+    from genealogiste_mcp.config import load_config
+
+    env_file = tmp_path / "simple-sync.env"
+    env_file.write_text(
+        "GENEALOGISTE_SIMPLE_SYNC_URL=https://sync.example/mcp\n"
+        "GENEALOGISTE_SIMPLE_SYNC_JETON=jeton-test-confidentiel\n"
+        "GENEALOGISTE_SIMPLE_SYNC_COFFRE=coffre-prive\n"
+        "GENEALOGISTE_SIMPLE_SYNC_PREFIXE=genealogie\n"
+        "GENEALOGISTE_HOTES_AUTORISES=sync.example\n", encoding="utf-8")
+    monkeypatch.setenv("GENEALOGISTE_ENV_FILE", str(env_file))
+    cfg = load_config()
+    app_factory(hotes_autorises=cfg.hotes_autorises)
+    res = server.diagnostic(reseau=False)
+    ctl = _controle(res, "simple_sync")
+    assert ctl["backend_distant"] is False
+    assert ctl["reseau_effectue"] is False
+    assert ctl["reglages"] == {"url": True, "jeton": True, "coffre": True, "prefixe": True}
+    texte = json.dumps(res)
+    assert "jeton-test-confidentiel" not in texte
+    assert "coffre-prive" not in texte
+    assert "jeton-test-confidentiel" not in repr(cfg)
+    assert not respx.calls
+    assert _controle(res, "configuration")["valeurs"]["backend"] == "fichier"
+
+
+@respx.mock
+def test_simple_sync_diagnostic_reseau_trace_sans_lire_les_notes(tmp_path, monkeypatch, app_factory):
+    coffre = tmp_path / "coffre"
+    coffre.mkdir()
+    note = coffre / "Note manuelle.md"
+    note.write_text("Texte privé à ne pas envoyer.", encoding="utf-8")
+    a = app_factory(notes_dir=coffre, hotes_autorises=["sync.example"])
+    monkeypatch.setenv("GENEALOGISTE_SIMPLE_SYNC_URL", "https://sync.example/mcp")
+    monkeypatch.setenv("GENEALOGISTE_SIMPLE_SYNC_JETON", "jeton-prive-test")
+    monkeypatch.setattr(diagnostic, "SOURCES", {})
+    methodes = []
+
+    def repondre(request):
+        appel = json.loads(request.content)
+        methodes.append(appel["method"])
+        assert "Texte privé" not in request.content.decode()
+        if appel["method"] == "notifications/initialized":
+            return httpx.Response(202)
+        if appel["method"] == "initialize":
+            resultat = {"protocolVersion": "2025-06-18", "serverInfo": {"name": "obsisync", "version": "0.9.0"},
+                        "capabilities": {"tools": {}}}
+        else:
+            assert appel["method"] == "tools/list"
+            resultat = {"tools": [{"name": n} for n in
+                                   ("list_vaults", "list_notes", "read_note", "search_notes", "recent_changes")]}
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": appel["id"], "result": resultat})
+
+    respx.post("https://sync.example/mcp").mock(side_effect=repondre)
+    res = server.diagnostic()
+    ctl = _controle(res, "simple_sync")
+    assert ctl["connexion"] == "ok" and ctl["backend_distant"] is False
+    assert methodes == ["initialize", "notifications/initialized", "tools/list"]
+    assert note.read_text(encoding="utf-8") == "Texte privé à ne pas envoyer."
+    entrees = a.journal.entries(source="simple_sync")
+    assert entrees and entrees[0]["statut"] == "positif"
+    texte = json.dumps({"diagnostic": res, "journal": entrees})
+    assert "jeton-prive-test" not in texte and "Texte privé" not in texte
+
+
 def test_propositions_expirees_signalees(app):
     jeton = app.tokens.create({"type": "modification", "resume": ["x"]})
     path = app.tokens._path(jeton)
