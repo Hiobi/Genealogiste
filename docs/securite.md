@@ -1334,7 +1334,19 @@ Le staging et les intentions sont privés sous `<données>/coffre-simple-sync/<e
 coffre local. Seuls les Markdown du préfixe sont réconciliés ; aucune importation automatique de
 `NOTES_DIR`, aucun téléversement de pièces/binaires ou de configuration Obsidian. Les pièces jointes
 restent locales et doivent être protégées et sauvegardées. Une sauvegarde de l'arbre ne vaut pas
-sauvegarde du serveur SimpleSync.
+sauvegarde du serveur SimpleSync : `make sauvegarde` n'embarque que le cache de travail
+`coffre-simple-sync/` (texte libre et courriers en clair, à protéger), pas le coffre de référence.
+
+Déclarer l'hôte SimpleSync dans `GENEALOGISTE_HOTES_AUTORISES` le soustrait aussi au contrôle des adresses
+internes pour les autres sources (un manifeste IIIF ou une redirection pointant vers cet hôte ne serait plus
+refusé) ; le jeton, lui, n'est envoyé que par `simple_sync.py`. Préférer la forme `hôte:port`.
+
+Avec `GENEALOGISTE_ECRITURE=interdite` : `notes_*` (dont `notes_synchronisation`, même pour `etat`) sont
+refusés ; `courrier_proposer` et `courrier_repondre` sont refusés en distant (`refus: ecriture_interdite`) ; la
+régénération automatique est refusée même avec `SIMPLE_SYNC_AUTO=oui`. Les outils de lecture qui consultent le
+coffre (`repertoire_services`, `courrier_boite`, `contexte_verifier` avec `note`) se connectent au serveur
+SimpleSync. Avec `GENEALOGISTE_OFFLINE=1`, le coffre distant est indisponible, sans repli local. Une
+configuration distante incomplète empêche le serveur de démarrer (aucun repli vers le coffre local).
 
 Les créations sont exclusives. Les mises à jour transmettent `base_hash` et vérifient le résultat relu :
 enregistrement, fusion vérifiée, conflit et issue indéterminée sont distingués. Le serveur peut fusionner

@@ -13,7 +13,13 @@ référence** : rien n'est écrit dans l'arbre depuis les notes (`arbre_proposer
 | Variable | Rôle |
 |---|---|
 | `GENEALOGISTE_NOTES_DIR` | répertoire des notes locales (vault Obsidian ou sous-dossier) ; vide = fonctionnalité locale désactivée |
-| `GENEALOGISTE_NOTES_BACKEND` | `local` par défaut, ou `simple_sync` avec la configuration distante ci-dessous |
+| `GENEALOGISTE_NOTES_BACKEND` | `local` (défaut, aussi si vide) ou `simple_sync` avec la configuration distante ci-dessous ; toute autre valeur est refusée au démarrage |
+| `GENEALOGISTE_SIMPLE_SYNC_URL` | `https://hôte[:port]/mcp` exactement (ni identifiants, ni paramètres, ni fragment) ; vide = aucun contrôle ni connexion SimpleSync |
+| `GENEALOGISTE_SIMPLE_SYNC_JETON` | jeton Bearer dédié (ASCII sans espace, 4096 caractères au plus) ; jamais renvoyé ni journalisé |
+| `GENEALOGISTE_SIMPLE_SYNC_COFFRE` | nom du coffre ; obligatoire avec `simple_sync` |
+| `GENEALOGISTE_SIMPLE_SYNC_PREFIXE` | dossier dédié, relatif, en NFC, sans segment caché ; obligatoire avec `simple_sync` |
+| `GENEALOGISTE_SIMPLE_SYNC_ACCORD_TRANSFERT` | `oui` (exactement, en minuscules) pour autoriser le transfert ; toute autre valeur = refus |
+| `GENEALOGISTE_SIMPLE_SYNC_AUTO` | `oui` (exactement) : régénération distante après `arbre_appliquer` / `journal_ajouter` ; défaut : génération explicite seulement |
 | `GENEALOGISTE_NOTES_VIVANTS` | `masquer` (défaut) : fiche réduite, sans nom dans le nom de fichier ; `complet` |
 | `GENEALOGISTE_NOTES_KIT` | `true` (défaut) : `notes_generer("tout")` dépose le kit Obsidian (voir « Kit Obsidian ») ; `false` : aucun fichier de kit |
 | `GENEALOGISTE_NOTES_AUTO` | `true` (défaut) : après `arbre_appliquer`, fiches des personnes, familles et sources modifiées régénérées ; après `journal_ajouter` avec `personne`, fiche de cette personne |
@@ -22,9 +28,6 @@ référence** : rien n'est écrit dans l'arbre depuis les notes (`arbre_proposer
 | `GENEALOGISTE_MARQUEURS` | forme écrite des balises des sections générées : `genealogiste` (défaut) ou `sosa` (ancienne forme, pour partager le vault avec une ancienne version) ; les deux formes sont toujours lues |
 
 ### Coffre distant SimpleSync (#493)
-
-Les copies de conflit créées par le serveur restent disponibles dans Obsidian, mais sont exclues des fiches
-actives du générateur, du courrier et du répertoire. Une régénération ne les réécrit pas.
 
 Le coffre **local reste le défaut** ; aucune variable SimpleSync ni dépendance nouvelle n'est requise
 pour le conserver. `GENEALOGISTE_NOTES_BACKEND` vide ou absent équivaut à `local`.
@@ -81,6 +84,9 @@ partie du contrat distant. Un lot peut réussir partiellement, avec les chemins 
 Aucune suppression distante automatique n'est propagée : les disparitions locales sont signalées comme
 suppressions manuelles à effectuer après relecture.
 
+Les copies de conflit créées par le serveur restent disponibles dans Obsidian, mais sont exclues des fiches
+actives du générateur, du courrier et du répertoire. Une régénération ne les réécrit pas.
+
 Après conflit ou réponse perdue, **aucun rejeu automatique** : les nouvelles écritures du coffre sont
 bloquées jusqu'à résolution explicite des intentions. Pour les examiner :
 
@@ -91,6 +97,25 @@ bloquées jusqu'à résolution explicite des intentions. Pour les examiner :
 4. Sinon, après résolution humaine, `notes_synchronisation(action="abandonner", chemin="personnes/I1.md")`
    archive l'intention locale sans modifier ni supprimer de note distante. Une nouvelle génération est alors
    possible ; l'archivage conserve la proposition locale pour consultation.
+
+Une suppression différée (fiche disparue localement), une écriture refusée par le serveur et une opération
+interrompue créent elles aussi une intention qui bloque les écritures suivantes. Pour une suppression différée,
+`verifier` ne clôt jamais l'intention : supprimer la note à la main dans Obsidian si elle doit disparaître, puis
+`notes_synchronisation(action="abandonner", chemin=…)`. Tant que la note distante existe, la génération suivante
+signalera de nouveau la suppression.
+
+Avec `GENEALOGISTE_NOTES_BACKEND=simple_sync`, une configuration incomplète (accord absent, coffre ou préfixe
+vide, hôte non déclaré, `NOTES_VIVANTS=complet`) empêche le serveur de démarrer : tous les outils, y compris
+ceux de l'arbre, répondent « Configuration du coffre SimpleSync invalide ou transfert non autorisé. » et
+`diagnostic` le signale au contrôle `configuration`. Aucun repli vers le coffre local : corriger le `.env` ou
+revenir à `local`.
+
+Avec `GENEALOGISTE_ECRITURE=interdite` : `notes_*` (dont `notes_synchronisation`, même pour `etat`) sont refusés
+comme en local ; `courrier_proposer` et `courrier_repondre`, d'ordinaire permis, sont refusés en distant
+(`refus: ecriture_interdite`) ; la régénération automatique est refusée même avec `SIMPLE_SYNC_AUTO=oui`. Les
+outils de lecture qui consultent le coffre (`repertoire_services`, `courrier_boite`, `contexte_verifier` avec
+`note`) ouvrent une session et se connectent au serveur SimpleSync. Avec `GENEALOGISTE_OFFLINE=1`, le coffre
+distant est indisponible : ces outils renvoient une erreur, sans repli local.
 
 La régénération distante automatique demande **un second accord**, `GENEALOGISTE_SIMPLE_SYNC_AUTO=oui`,
 en plus de `NOTES_AUTO=true`. Sans cet opt-in, utiliser `notes_generer` explicitement. Les erreurs des
@@ -319,6 +344,7 @@ les relire avant tout partage.
 | `notes_generer(id \| "tout")` | crée ou met à jour les fiches (sections générées et frontmatter seulement) ; réconcilie les patronymes et actualise un index existant, `tout` crée aussi `index.md` |
 | `notes_lire(id)` | fiche complète, texte libre compris (générée si absente) |
 | `notes_ajouter(id, texte, section)` | entrée datée dans le texte libre |
+| `notes_synchronisation(action, chemin)` | coffre distant seulement : `etat` (défaut, local, sans connexion), `verifier` (relit une note distante), `abandonner` (archive l'intention locale, aucune mutation distante) ; classe écriture : accord demandé à chaque appel, refusé avec `GENEALOGISTE_ECRITURE=interdite` |
 | `courrier_proposer(…)`, `courrier_envoyer(id)` | brouillon d'une demande dans `courriers/`, puis envoi SMTP après accord ([courrier.md](courrier.md)) |
 | `courrier_releve(jours)`, `courrier_reponse_enregistrer(id, reference)` | réponses reçues (IMAP, lecture seule), rangées dans la note du courrier avec leurs pièces jointes |
 | `courrier_non_rattaches(jours)`, `courrier_rattacher(id, reference, memoriser_adresse)` | messages sans lien avec un courrier : liste en en-têtes, puis rattachement manuel d'un message à sa note |

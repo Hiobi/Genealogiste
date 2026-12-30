@@ -113,6 +113,7 @@ def test_hooks_conditionnels(nom, tool_input, attendu):
     ("gramps_synchroniser", "collecte"), ("gramps_envoyer_medias", "ecriture"),
     ("media_enregistrer", "ecriture"), ("arbre_exporter", "ecriture"), ("cache_purger", "ecriture"),
     ("notes_generer", "ecriture"), ("notes_ajouter", "ecriture"), ("notes_lire", "ecriture"),
+    ("notes_synchronisation", "ecriture"),
     ("matchid_appariement_csv", "ecriture"), ("familysearch_exporter", "ecriture"),
 ])
 def test_classes_tranchees(nom, classe):

@@ -1,7 +1,7 @@
 # ADR 0003 — Accès au coffre par SimpleSync
 
 - **Date** : 2026-12-29 (UTC).
-- **Statut** : décision révisée pour le backend distant avec fusion vérifiée (voir révision ci-dessous).
+- **Statut** : révisée. Les sections « Décision initiale » à « Conditions de poursuite » décrivent le premier lot (qualification seule) et sont remplacées par la section « Révision » ; seule cette dernière décrit le code livré.
 - **Issue** : [#493](https://github.com/Hiobi/Genealogiste/issues/493).
 - **Sources** : [étude et références primaires figées](../etude-simple-sync.md).
 - **Recette** : [serveur officiel local jetable](../releves-simple-sync-local.md), dix cas validés sur données synthétiques.
@@ -18,7 +18,7 @@ identifiée. Le MCP expose la lecture et des mutations, mais `update_note(base_h
 crée des copies de conflit ou recrée une note supprimée. Aucun mode de comparaison stricte n'est
 exposé. Un renommage et la modification des liens entrants ne constituent pas une transaction.
 
-## Décision
+## Décision initiale (lot de qualification, remplacée)
 
 1. **Implémenter d'abord la qualification de connexion**, configurable dans `.env` et accessible par
    `diagnostic`. Elle ne réalise que `initialize`, la notification d'initialisation et `tools/list` :
@@ -37,7 +37,7 @@ exposé. Un renommage et la modification des liens entrants ne constituent pas u
    Le kit non Markdown et les notes compagnons des pièces restent locaux. Un faux `Path` distant
    et un miroir intégral envoyé après coup sont écartés.
 
-## Réglages du lot de qualification
+## Réglages du lot de qualification (historique)
 
 Réglages facultatifs dans le `.env` déjà chargé par Genealogiste :
 
@@ -52,7 +52,7 @@ Les erreurs ne reprennent aucune valeur reçue ni aucun corps de réponse. TLS e
 les redirections sont refusées, les tailles, délais, pages et nombres d'outils sont bornés.
 Une panne de ce service facultatif est rapportée sans casser les notes locales.
 
-## Vivants, permissions et garanties
+## Vivants, permissions et garanties (lot de qualification, historique)
 
 Aucune donnée du coffre, aucune personne et aucun texte de l'arbre ne sont transmis dans ce lot.
 Le diagnostic conserve sa classe actuelle ; les permissions des outils `notes_*` ne changent pas.
@@ -63,7 +63,7 @@ L'opérateur SimpleSync peut lire le serveur : aucun chiffrement de bout en bout
 Les garanties du coffre local restent tenues par le code existant. **Aucune garantie de génération,
 mise à jour, renommage ou sauvegarde d'un coffre distant n'est promise par ce premier lot.**
 
-## Conditions de poursuite
+## Conditions de poursuite (levées par la révision)
 
 - Le contrat de l'instance officielle jetable a été relevé sur données synthétiques. Qualifier encore la
   version et les droits de l'instance destinée à l'utilisateur lorsqu'elle sera configurée.
@@ -78,8 +78,7 @@ une version « Obsidian distant » tant que ces conditions ne sont pas remplies.
 
 ## Révision — backend distant avec fusion vérifiée
 
-Le mainteneur demande désormais de laisser AD59 en attente, de résoudre les conflits et de terminer
-le backend distant avant de préparer une version sans publier. Cette décision remplace le blocage
+Décision révisée : le backend distant complet est retenu, avec résolution des conflits. Cette décision remplace le blocage
 du backend complet ci-dessus : le distant adopte les garanties réelles de SimpleSync, sans prétendre
 les rendre identiques à un stockage local ou à une transaction atomique de coffre.
 

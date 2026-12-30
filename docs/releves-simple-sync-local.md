@@ -1,20 +1,20 @@
 # Relevé SimpleSync — serveur officiel jetable local
 
 - **Date de la vérification** : 2026-12-29, UTC ; relevé terminé à 07:15 UTC.
-- **Environnement** : Codex Cloud Linux x86-64, serveur lié exclusivement à `127.0.0.1` sur un port éphémère libre, sans aperçu publié.
+- **Environnement** : poste Linux x86-64 jetable, serveur lié exclusivement à `127.0.0.1` sur un port éphémère libre, sans aperçu publié.
 - **Produit** : [jirkacepelka/SimpleSync](https://github.com/jirkacepelka/SimpleSync), tag `0.9.0`, révision `5c7b0af24316539e5397fedd209988ec3b3a8809`.
 - **Périmètre autorisé** : instance créée pour cette recette, compte, coffre et textes entièrement synthétiques. Aucun coffre utilisateur ni aucune archive AD59 consultés.
 - **Question** : vérifier le contrat réellement exposé par le MCP avant de décider l'architecture de #493.
 
 ## Montage expérimental
 
-Le dépôt officiel a été cloné sous `/workspace/scratch/simplesync-contrat` et placé sur la révision ci-dessus. Son serveur Go a été compilé sans modification de son code, avec sa commande `server/cmd/obsisync` et le numéro de version `0.9.0`.
+Le dépôt officiel a été cloné dans un dossier de travail temporaire hors dépôt et placé sur la révision ci-dessus. Son serveur Go a été compilé sans modification de son code, avec sa commande `server/cmd/obsisync` et le numéro de version `0.9.0`.
 
-Le compilateur Go 1.26.0 a été installé dans un dossier utilisateur sous `scratch`, avec les caches Go dans ce même espace. L'archive officielle `go1.26.0.linux-amd64.tar.gz` provenait de [go.dev](https://go.dev/dl/go1.26.0.linux-amd64.tar.gz) ; son empreinte a été comparée au [catalogue officiel](https://go.dev/dl/?mode=json&include=all) : `aac1b08a0fb0c4e0a7c1555beb7b59180b05dfc5a3d62e40e9de90cd42f88235`. Aucune installation système n'a été effectuée.
+Le compilateur Go 1.26.0 a été installé dans ce dossier de travail, avec les caches Go dans ce même espace. L'archive officielle `go1.26.0.linux-amd64.tar.gz` provenait de [go.dev](https://go.dev/dl/go1.26.0.linux-amd64.tar.gz) ; son empreinte a été comparée au [catalogue officiel](https://go.dev/dl/?mode=json&include=all) : `aac1b08a0fb0c4e0a7c1555beb7b59180b05dfc5a3d62e40e9de90cd42f88235`. Aucune installation système n'a été effectuée.
 
-Le processus a été lancé avec `OBSISYNC_DATA` dans `scratch` et `OBSISYNC_ADDR=127.0.0.1:<port-éphémère>`. Le compte a été créé par le formulaire initial, le coffre par l'interface HTTP officielle, puis deux jetons limités à ce coffre par la page « AI agents » : lecture-écriture et lecture seule. Les mots de passe et jetons ont été générés pendant l'exécution, gardés en mémoire et ne figurent ni dans ce relevé ni dans les sorties. Les appels métier ont ensuite utilisé `POST /mcp`, sans proxy, avec les en-têtes JSON et l'authentification Bearer attendus.
+Le processus a été lancé avec `OBSISYNC_DATA` dans ce dossier de travail et `OBSISYNC_ADDR=127.0.0.1:<port-éphémère>`. Le compte a été créé par le formulaire initial, le coffre par l'interface HTTP officielle, puis deux jetons limités à ce coffre par la page « AI agents » : lecture-écriture et lecture seule. Les mots de passe et jetons ont été générés pendant l'exécution, gardés en mémoire et ne figurent ni dans ce relevé ni dans les sorties. Les appels métier ont ensuite utilisé `POST /mcp`, sans proxy, avec les en-têtes JSON et l'authentification Bearer attendus.
 
-Le harnais local est conservé hors dépôt sous `/workspace/scratch/simplesync-contrat-experiment.py` ; les résultats synthétiques sans identifiants sont dans `/workspace/scratch/simplesync-instance-contrat-final/resultats.json`. Le dernier passage a validé **10 cas**, avec un code de sortie nul. Les processus créés ont été arrêtés en fin d'essai.
+Le harnais local et ses résultats synthétiques, sans identifiants, sont conservés hors dépôt et ne sont pas versionnés. Le dernier passage a validé **10 cas**, avec un code de sortie nul. Les processus créés ont été arrêtés en fin d'essai.
 
 ## Résultats observés
 
@@ -71,9 +71,8 @@ valide **onze groupes expérimentaux**, avec un code de sortie nul, dont les dix
   du texte manuel, et conflit pendant un ajout. Ce conflit apparaît dans les erreurs, le rapport de
   synchronisation et l'état durable renvoyé par `notes_synchronisation`.
 
-Les résultats expurgés ne contiennent que les observations et identifiants synthétiques :
-`/workspace/scratch/simplesync-produit-reel-valide/resultats.json`. Le harnais reste hors dépôt sous
-`/workspace/scratch/simplesync-produit-experiment.py` ; les comptes et jetons sont créés en mémoire,
+Les résultats expurgés ne contiennent que les observations et identifiants synthétiques ; comme le
+harnais, ils restent hors dépôt et ne sont pas versionnés ; les comptes et jetons sont créés en mémoire,
 jamais affichés. Les processus créés sont arrêtés en fin d'essai.
 
 Pour ce test protocolaire, un transport `httpx` contrôlé remappe l'URL logique `https://sync.example/mcp`

@@ -4,7 +4,7 @@
 - **Statut** : étude initiale complétée par le backend optionnel avec fusion vérifiée ; décision actuelle dans l’[ADR révisée](adr/0003-coffre-simple-sync.md).
 - **Spécification** : [#493](https://github.com/Hiobi/Genealogiste/issues/493).
 - **Produit identifié** : [jirkacepelka/SimpleSync](https://github.com/jirkacepelka/SimpleSync), plugin Obsidian `simplesync`, version `0.9.0` dans le manifeste lu.
-- **Confirmation du mainteneur** : liens `obsidian://show-plugin?id=simplesync` et `https://github.com/jirkacepelka/SimpleSync` fournis dans cette session.
+- **Produit confirmé par le mainteneur** : `jirkacepelka/SimpleSync`, plugin Obsidian `simplesync`.
 - **Révision étudiée** : `5c7b0af24316539e5397fedd209988ec3b3a8809` ; les liens de code ci-dessous sont figés sur cette révision.
 - **Instance utilisateur** : aucune adresse, aucun coffre et aucun jeton privés fournis. Aucun coffre utilisateur n'a été consulté ni modifié. Une [recette complémentaire sur serveur officiel local jetable](releves-simple-sync-local.md) a depuis confirmé dix cas sur données synthétiques.
 
@@ -12,7 +12,7 @@
 
 Le [registre officiel des plugins communautaires Obsidian](https://github.com/obsidianmd/obsidian-releases/blob/master/community-plugins.json) contient `simplesync`, nom **SimpleSync**, auteur Jiří Čepelka, dépôt `jirkacepelka/SimpleSync`. Son [manifeste](https://github.com/jirkacepelka/SimpleSync/blob/5c7b0af24316539e5397fedd209988ec3b3a8809/manifest.json) et son [README, section AI agents](https://github.com/jirkacepelka/SimpleSync/blob/5c7b0af24316539e5397fedd209988ec3b3a8809/README.md#ai-agents-mcp) concordent : serveur auto-hébergé et accès MCP direct aux coffres.
 
-Les homonymes ne sont pas interchangeables : [pierrebeitz/obsidian-simple-sync](https://github.com/pierrebeitz/obsidian-simple-sync) et [devkirkir/obsidian-simple-sync-plugin](https://github.com/devkirkir/obsidian-simple-sync-plugin) décrivent des synchronisations CouchDB ; [Granola Meetings Simple Sync](https://github.com/philfreo/obsidian-granola-plugin) importe les réunions Granola dans Obsidian via le MCP de Granola. Ils ne constituent pas le contrat MCP de coffre étudié ici. L'issue #493 ne désigne pas encore explicitement un dépôt : l'identification doit être confirmée sur l'instance destinée à Genealogiste.
+Les homonymes ne sont pas interchangeables : [pierrebeitz/obsidian-simple-sync](https://github.com/pierrebeitz/obsidian-simple-sync) et [devkirkir/obsidian-simple-sync-plugin](https://github.com/devkirkir/obsidian-simple-sync-plugin) décrivent des synchronisations CouchDB ; [Granola Meetings Simple Sync](https://github.com/philfreo/obsidian-granola-plugin) importe les réunions Granola dans Obsidian via le MCP de Granola. Ils ne constituent pas le contrat MCP de coffre étudié ici. Le produit retenu a été confirmé par le mainteneur ; seule l'instance destinée à Genealogiste reste à qualifier.
 
 ## Ce que les sources primaires établissent
 
@@ -109,8 +109,7 @@ explicites, et la génération automatique possède un opt-in distinct.
 
 La configuration est documentée dans [notes.md](notes.md#coffre-distant-simplesync-493), la décision dans
 l'[ADR 0003 révisée](adr/0003-coffre-simple-sync.md). Les variables privées sont lues par le module de
-transport ; le jeton ne figure pas dans `Config`. Le numéro de version sera fixé à la publication (les
-0.45.0 et 0.45.1 sont sorties entre-temps avec un autre contenu) ; ce document n'annonce aucune publication.
+transport ; le jeton ne figure pas dans `Config`. Ce document n'annonce aucune publication.
 
 ## Recette restant à effectuer
 
