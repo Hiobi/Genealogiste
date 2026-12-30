@@ -13,7 +13,7 @@ Genealogiste vous aide à distinguer les faits étayés, les hypothèses et les 
 |---|---|
 | Retrouver une personne | Recherche dans plusieurs sources, variantes de noms et comparaison des candidats |
 | Vérifier une filiation | Citations, analyse des contradictions et vérification indépendante |
-| Trouver un acte | Registre retrouvé par commune et année (AD59, quatorze services Mnesys et, pour la Belgique, les Archives de l'État : [AGATHA](docs/archives-belges.md), images téléchargées une à une sur accord ; état civil des Archives nationales d'outre-mer par `anom_recherche`), vue repérée, pièce archivée |
+| Trouver un acte | Registre retrouvé par commune et année (AD59, quatorze services Mnesys et, pour la Belgique, les Archives de l'État : [AGATHA](docs/archives-belges.md), images téléchargées une à une sur accord ; état civil des Archives nationales d'outre-mer par `anom_recherche`), vue repérée, pièce archivée. Depuis décembre 2026, AD59 et dix services Mnesys vérifient le navigateur avant de répondre : le plugin ne franchit pas cette vérification et prépare la consultation manuelle ([ADR 0001](docs/adr/0001-defis-anti-robot.md)) |
 | Exploiter un acte | Aide à la transcription, relevé des témoins et classement des pièces |
 | Organiser votre travail | Fiches Markdown/Obsidian, journal et prochaines recherches prioritaires |
 | Mener une enquête longue | État d’enquête reprenable, budget, mode autonome et campagne sans surveillance ; propositions validées une à une |

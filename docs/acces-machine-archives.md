@@ -97,8 +97,7 @@ dans le [référentiel](archives.md).
   vers l'hôte avant qu'elles n'entament le plafond journalier, et remet la consultation à l'utilisateur
   (`bloque_antirobot`, champ `suite`). La voie retenue pour retrouver l'autonomie est un accès déclaré, demandé à
   l'éditeur et au service. Options étudiées, décision et conséquences :
-  [ADR 0001](adr/0001-defis-anti-robot.md) ; projet de courrier :
-  [annexe](adr/0001-annexe-demande-acces.md).
+  [ADR 0001](adr/0001-defis-anti-robot.md).
 
 - **File de parcours navigateur** (#491, 2026-12-26) : devant un service en défi, le plugin ne contourne rien
   et prépare la consultation manuelle. `file_navigateur(enquete)` rassemble hors ligne, sans aucune requête,
