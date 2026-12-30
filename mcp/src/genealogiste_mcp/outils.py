@@ -135,7 +135,7 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     # courrier aux mairies et aux archives (#470). proposer : brouillon dans une note nouvelle de
     # <notes>/courriers/ (création exclusive, jamais d'écrasement), rien n'est envoyé ; garde des vivants avant
     # toute écriture. envoyer : SEUL outil qui émet un courrier électronique, au nom de l'utilisateur et avec ses
-    # identifiants SMTP (lus par courrier/smtp.py, jamais renvoyés) : un courrier, un destinataire et un accord
+    # identifiants SMTP (lus par courrier/smtp.py, jamais renvoyés, hors adresse d'envoi) : un courrier, un destinataire et un accord
     # par appel ; refusé avec GENEALOGISTE_ECRITURE=interdite (campagne sans surveillance).
     "courrier_proposer": (PROPOSITION, PROPOSITION),
     "courrier_envoyer": (IDENTIFIANTS, ECRITURE),

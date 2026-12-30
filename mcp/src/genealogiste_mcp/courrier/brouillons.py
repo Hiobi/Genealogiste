@@ -25,6 +25,7 @@ from .smtp import adresse_valide
 
 DOSSIER = "courriers"
 SECTION = "## Texte envoyé"
+SANS_PERSONNE = "sans_personne"  # champ du frontmatter, à la place de personne et personne_id
 OBJET_MAX, CORPS_MAX = 200, 20000
 # statut d'un courrier (#478) : brouillon -> envoye -> repondu, posés par le serveur ; clos, posé par
 # l'utilisateur dans Obsidian, n'est jamais remplacé
@@ -104,21 +105,30 @@ def creer(notes_dir: Path, personne_id: str, lien_personne: str, destinataire: s
     while (dossier / f"{ident}.md").exists():
         n += 1
         ident = f"{base} ({n})"
-    champs = {"type": "courrier", "statut": BROUILLON, "personne": lien_personne, "personne_id": personne_id,
+    sujet = ({"personne": lien_personne, "personne_id": personne_id} if personne_id
+             else {SANS_PERSONNE: "oui"})  # courrier institutionnel sans personne de l'arbre
+    champs = {"type": "courrier", "statut": BROUILLON, **sujet,
               "destinataire": f"{nom} <{adresse}>" if nom else adresse, "objet": objet}
     if service:
         champs.update(service=service, contact=contact)
     champs.update({k: v for k, v in (suite or {}).items() if v})
     entete = _frontmatter(champs, ["envoye_le:", "reponse_le:"])
     garde = " ".join(re.sub(r"[`\[\]<>|#]", "", avertissement or "").split())
-    texte = (f"{entete}# {objet}\n\n## Demande\n\nBrouillon préparé le {jour.isoformat()} pour {lien_personne} "
-             f"({personne_id}). À relire et corriger avant l'envoi.\n\n"
+    pour = (f"pour {lien_personne} ({personne_id})" if personne_id
+            else "sans personne de l'arbre (courrier institutionnel)")
+    texte = (f"{entete}# {objet}\n\n## Demande\n\nBrouillon préparé le {jour.isoformat()} {pour}. "
+             "À relire et corriger avant l'envoi.\n\n"
              + (f"> **Attention.** {garde}\n\n" if garde else "")
              + f"{SECTION}\n\n{corps}\n\n## Réponse\n")
     chemin = dossier / f"{ident}.md"
     with chemin.open("x", encoding="utf-8") as f:  # création exclusive : jamais d'écrasement
         f.write(texte)
     return Courrier(ident, chemin, {**champs, "envoye_le": "", "reponse_le": ""}, corps)
+
+
+def sans_personne(courrier: Courrier) -> bool:
+    """Note d'un courrier institutionnel sans personne de l'arbre (``sans_personne: "oui"``)."""
+    return courrier.champs.get(SANS_PERSONNE, "").strip().lower() == "oui"
 
 
 def lire(notes_dir: Path, ident: str) -> Courrier:

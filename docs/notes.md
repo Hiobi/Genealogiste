@@ -162,7 +162,7 @@ formes sont **lues sans limite de durée** (sauvegardes, anciens vaults) :
 ├── modeles/Recherche.md         # fiche de recherche (question, sources consultées y compris négatives,
 │                                #   analyse, conclusion, prochaine source) : type: recherche
 ├── modeles/Courrier.md          # demande à un service d'archives : type: courrier, statut, envoye_le, relance_le,
-│                                #   reponse_le, personne_id
+│                                #   reponse_le, personne_id (ou sans_personne: "oui")
 ├── modeles/Service.md           # fiche du répertoire des services : type: service, contacts, formulaires
 └── .kit.json                    # empreintes des fichiers déposés
 <vault>/.obsidian/snippets/genealogiste.css
