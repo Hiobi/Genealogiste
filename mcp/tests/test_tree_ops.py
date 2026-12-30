@@ -1,6 +1,42 @@
 import pytest
 
 from genealogiste_mcp import server
+from genealogiste_mcp.models import Tree
+from genealogiste_mcp.tree.ops import OpError, apply_ops
+
+
+@pytest.mark.parametrize("valeur,attendu", [
+    ("Test", ["Test"]), (["Test", "Suite"], ["Test", "Suite"]), ([], []),
+])
+@pytest.mark.parametrize("format_texte", ["texte", "markdown"])
+def test_ajouter_personne_notes_entieres(valeur, attendu, format_texte):
+    ctx = apply_ops(Tree(), [{"op": "ajouter_personne", "noms": [{"nom": "EXEMPLE"}],
+                             "notes": valeur, "format_texte": format_texte}])
+    assert ctx.tree.personnes["I1"].notes == attendu
+
+
+@pytest.mark.parametrize("valeur,attendu", [
+    ("Test", ["Avant", "Test"]), (["Test", "Suite"], ["Avant", "Test", "Suite"]), ([], ["Avant"]),
+])
+@pytest.mark.parametrize("format_texte", ["texte", "markdown"])
+def test_modifier_personne_notes_entieres(valeur, attendu, format_texte):
+    ctx = apply_ops(Tree(), [
+        {"op": "ajouter_personne", "ref": "p", "noms": [{"nom": "EXEMPLE"}], "notes": ["Avant"]},
+        {"op": "modifier_personne", "id": "$p", "notes_ajout": valeur, "format_texte": format_texte},
+    ])
+    assert ctx.tree.personnes["I1"].notes == attendu
+
+
+@pytest.mark.parametrize("champ", ["notes", "notes_ajout"])
+@pytest.mark.parametrize("valeur", [None, 42, {"texte": "Test"}, ["Test", 42]])
+def test_notes_invalides_refusees_sans_modifier_arbre(champ, valeur):
+    arbre = apply_ops(Tree(), [{"op": "ajouter_personne", "noms": [{"nom": "EXEMPLE"}]}]).tree
+    op = ({"op": "ajouter_personne", "noms": [{"nom": "EXEMPLE"}]} if champ == "notes"
+          else {"op": "modifier_personne", "id": "I1"})
+    with pytest.raises(OpError, match=rf"{champ} : texte ou liste de textes attendu"):
+        apply_ops(arbre, [{**op, champ: valeur}])
+    assert len(arbre.personnes) == 1
+    assert arbre.personnes["I1"].notes == []
 
 
 def test_propose_does_not_write(app_famille):
