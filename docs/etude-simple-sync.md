@@ -109,8 +109,8 @@ explicites, et la génération automatique possède un opt-in distinct.
 
 La configuration est documentée dans [notes.md](notes.md#coffre-distant-simplesync-493), la décision dans
 l'[ADR 0003 révisée](adr/0003-coffre-simple-sync.md). Les variables privées sont lues par le module de
-transport ; le jeton ne figure pas dans `Config`. La version de préparation prévue est **0.45.0**, après
-0.44.0, avec AD59 laissé en attente ; ce document n'annonce aucune publication.
+transport ; le jeton ne figure pas dans `Config`. Le numéro de version sera fixé à la publication (les
+0.45.0 et 0.45.1 sont sorties entre-temps avec un autre contenu) ; ce document n'annonce aucune publication.
 
 ## Recette restant à effectuer
 
