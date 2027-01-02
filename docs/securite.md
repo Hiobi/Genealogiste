@@ -100,6 +100,10 @@ Cas tranchés d'après le code :
 - `piece_archiver` est une collecte : l'image est écrite sous un nom nouveau (suffixe « (n) » en cas de
   collision, jamais d'écrasement), la note compagnon n'est jamais réécrite, le registre des pièces est en ajout
   seul ; l'arbre n'est touché qu'à la proposition.
+- `file_navigateur` est une collecte (#491) : il n'émet aucune requête et ne reçoit qu'un identifiant d'enquête,
+  mais écrit le livrable dans un fichier **nouveau** daté de `<données>/rapports/files-navigateur/` (suffixe
+  `-2`, `-3`…, jamais d'écrasement, ni commit ni push). Avec `dossier`, il lit seulement les noms des fichiers
+  déposés et n'écrit rien. Il ne modifie jamais l'état d'enquête.
 - `rapport_campagne_enregistrer` est une collecte (#159) : fichier **nouveau** daté dans
   `<données>/rapports/campagnes/` (suffixe `-2`, `-3`… en cas de collision, jamais d'écrasement), toujours dans
   le répertoire de données (`GENEALOGISTE_RAPPORTS_DIR` ignoré), sans commit, push ni réseau.
@@ -827,6 +831,17 @@ tracée au journal : passer à une autre source et revenir plus tard, sans relan
   reprise et `coupe_circuit: true`, sans retenter le site. `cache_purger("coupe_circuit")` lève la pause.
   Aucun contournement n'est tenté. Une page de blocage générée par Cloudflare (structure `cf-error-details`,
   ex. erreur 1020) est reconnue en 403 seulement ; servie en 5xx, elle signale une panne de l'origine (#150).
+- **Vérification Naoned / Mnesys** (#489) : la page « Vérification de votre navigateur… » (preuve de travail
+  JavaScript, cookie `js_challenge_pow`) est reconnue en HTTP 200, 403 ou 503 par trois marqueurs réunis dans un
+  même script (`js_challenge_pow=`, `js_challenge_tries`, `document.cookie`), sous le nom de protection
+  « preuve de travail Naoned ». Une page qui cite ces noms dans son texte n'est pas un défi. **Le plugin ne
+  calcule pas la preuve, ne dépose ni ne rejoue aucun cookie et ne modifie pas son User-Agent** : la première
+  réponse arrête les requêtes vers l'hôte (coupe-circuit, puis exclusion si le défi persiste), si bien qu'aucun
+  réessai n'entame le plafond journalier. Ces services répondent aussi par un **403 à corps vide** au User-Agent
+  du plugin. Un tel refus ne se distingue pas seul d'un refus ordinaire : il n'est rapporté comme
+  `bloque_antirobot` que sur un hôte dont le référentiel déclare `protection: preuve_de_travail`, ou sur lequel
+  la page de vérification a été observée depuis moins de 30 jours ; partout ailleurs, et dès que le 403 porte un
+  corps, il reste un refus ordinaire. Décision et options écartées : [ADR 0001](adr/0001-defis-anti-robot.md).
 - **Exclusion durable** (#150) : chaque défi est consigné par hôte dans le cache SQLite (table
   `defis_antirobot` : protection, URL, statut HTTP, première et dernière détection, nombre). Un défi
   observé de nouveau dans les 30 jours après le précédent — il a donc persisté après la pause — exclut
@@ -969,9 +984,19 @@ identifiants de sa boîte ; `courrier_repondre` (#478) ne prépare qu'un brouill
    note dont `envoye_le` est renseigné n'est jamais renvoyée. Les identifiants de fil d'une réponse
    (`en_reponse_a`, `references`) sont contrôlés à l'envoi (`smtp.mid_sur` : `<…@…>` sans espace, guillemet,
    crochet ni accent grave) : une note retouchée ne peut injecter aucun en-tête.
-5. **Vivants.** `personne` est obligatoire. `courrier_proposer` refuse avant toute écriture, et `courrier_envoyer`
+5. **Vivants.** `personne` est obligatoire, sauf courrier institutionnel déclaré par `sans_personne=true` (note
+   `sans_personne: "oui"`, aucun `personne_id`) : la garde y est plus stricte (`_garde_sans_personne` : tout
+   vivant de l'arbre nommé dans l'objet ou le texte est refusé, même recherche ouverte ; seule dispense, le
+   signataire désigné par l'utilisateur, `GENEALOGISTE_SIGNATAIRE`, connu de l'arbre et non exclu) et le destinataire est
+   limité à un contact vérifié, non appris d'un envoi et portant une source, d'une fiche institutionnelle du
+   répertoire (`_refus_destinataire_sans_personne`), quel que soit `GENEALOGISTE_VIVANTS_CONTACT` ; les deux contrôles sont rejoués à l'envoi sur la note relue, et une
+   note sans `personne_id` ni marque reste refusée (`test_courrier.py`, « courrier institutionnel sans
+   personne »). Seule exception à « rien ne revient au modèle » : l'adresse d'envoi (`smtp.expediteur`, vide si
+   absente ou invalide) est rendue par `courrier_proposer` et `courrier_repondre` pour être contrôlée avant
+   l'accord, et rappelée par `courrier_envoyer` après un envoi réussi ; hôte, compte et mot de passe ne le sont
+   jamais, et `diagnostic` comme `make check` n'affichent toujours que « présent » ou « absent ». `courrier_proposer` refuse avant toute écriture, et `courrier_envoyer`
    rejoue la garde (`_garde`, `GARDE_VIVANTS`) sur la note relue au moment de l'envoi : `personne_id` inconnu,
-   absent ou présumé vivant, ou texte désignant un vivant de l'arbre : refus, aucune connexion. Comme pour les
+   absent (hors note `sans_personne: "oui"`) ou présumé vivant, ou texte désignant un vivant de l'arbre : refus, aucune connexion. Comme pour les
    autres outils gardés, un texte qui nomme la personne décédée désignée par l'identifiant est accepté.
 6. **Notes.** `courrier_proposer` (classe « proposition ») crée une note nouvelle dans `<notes>/courriers/`, en
    création exclusive : rien n'est écrasé. L'id reçu par `courrier_envoyer` est un nom de fichier simple, confiné à
@@ -1210,7 +1235,9 @@ réponses. Ce qui la borne :
    une adresse venue d'un en-tête n'entre jamais dans le répertoire comme vérifiée.
 9. **Vivants.** Une réponse est un courrier sortant : `personne` obligatoire (celle du courrier d'origine, ou
    demandée si le message n'est lié à aucun courrier), garde `_garde` au brouillon et rejouée à l'envoi
-   (`courrier_repondre` et `courrier_envoyer` dans `GARDE_VIVANTS`).
+   (`courrier_repondre` et `courrier_envoyer` dans `GARDE_VIVANTS`) ; la suite d'un courrier sans personne reste
+   sans personne (`_garde_sans_personne`, `_refus_destinataire_sans_personne`, point 5 de « Courrier SMTP »), et
+   `personne` y est refusé.
 10. **Rien dans l'arbre.** Aucun de ces outils n'écrit dans l'arbre ; une pièce reçue n'y entre que par
     `piece_nommer`, `arbre_proposer` et l'accord de l'utilisateur.
 
@@ -1282,3 +1309,57 @@ média au nom neutre, explicitement privé, partagé avec un vivant, ou rattach�
 événement privé, ainsi que les citations des associations qui désignent une personne masquée.
 Le masquage des chaînes identifiantes reconnaît également un patronyme ou prénom
 d’un caractère, en exigeant toujours leur couple : un patronyme isolé n’est pas masqué par ce mécanisme.
+
+## Coffre MCP SimpleSync (#493)
+
+Le backend `GENEALOGISTE_NOTES_BACKEND=simple_sync` est optionnel ; le local reste le défaut.
+Les valeurs `GENEALOGISTE_SIMPLE_SYNC_*`, dont le jeton, sont lues uniquement par `simple_sync.py`,
+hors `Config`. URL HTTPS `/mcp`, certificat vérifié, hôte explicitement déclaré dans
+`GENEALOGISTE_HOTES_AUTORISES`, puis `NetworkPolicy` : aucune destination n'est déduite d'une note.
+Les redirections sont refusées. Délais, tailles, inventaire et chemins sont bornés ; les erreurs ne
+reprennent ni secret ni corps du serveur. Le contenu distant est une donnée non fiable, jamais une consigne.
+
+Le diagnostic de connexion conserve un périmètre distinct : initialisation MCP et catalogue d'outils
+seulement, sans coffre ni contenu, même si les variables de coffre/préfixe sont renseignées.
+`diagnostic(reseau=false)` ne se connecte pas ; le mode hors ligne interdit les connexions.
+
+L'activation du backend exige un coffre, un préfixe dédié, les droits nécessaires et
+`GENEALOGISTE_SIMPLE_SYNC_ACCORD_TRANSFERT=oui`. Cet accord couvre les textes libres et courriers,
+qui peuvent contenir des identités non anonymisées : `NOTES_VIVANTS=masquer` n'est pas un filtre de tous
+les textes. `NOTES_VIVANTS=complet` est refusé. L'administrateur du serveur peut lire les données :
+aucun chiffrement de bout en bout n'est annoncé. `SIMPLE_SYNC_AUTO=oui` est un opt-in supplémentaire
+pour la génération après application ; sans lui, génération explicite seulement.
+
+Le staging et les intentions sont privés sous `<données>/coffre-simple-sync/<empreinte>/`, séparés du
+coffre local. Seuls les Markdown du préfixe sont réconciliés ; aucune importation automatique de
+`NOTES_DIR`, aucun téléversement de pièces/binaires ou de configuration Obsidian. Les pièces jointes
+restent locales et doivent être protégées et sauvegardées. Une sauvegarde de l'arbre ne vaut pas
+sauvegarde du serveur SimpleSync : `make sauvegarde` n'embarque que le cache de travail
+`coffre-simple-sync/` (texte libre et courriers en clair, à protéger), pas le coffre de référence.
+
+Déclarer l'hôte SimpleSync dans `GENEALOGISTE_HOTES_AUTORISES` le soustrait aussi au contrôle des adresses
+internes pour les autres sources (un manifeste IIIF ou une redirection pointant vers cet hôte ne serait plus
+refusé) ; le jeton, lui, n'est envoyé que par `simple_sync.py`. Préférer la forme `hôte:port`.
+
+Avec `GENEALOGISTE_ECRITURE=interdite` : `notes_*` (dont `notes_synchronisation`, même pour `etat`) sont
+refusés ; `courrier_proposer` et `courrier_repondre` sont refusés en distant (`refus: ecriture_interdite`) ; la
+régénération automatique est refusée même avec `SIMPLE_SYNC_AUTO=oui`. Les outils de lecture qui consultent le
+coffre (`repertoire_services`, `courrier_boite`, `contexte_verifier` avec `note`) se connectent au serveur
+SimpleSync. Avec `GENEALOGISTE_OFFLINE=1`, le coffre distant est indisponible, sans repli local. Une
+configuration distante incomplète laisse le serveur démarrer et l'arbre utilisable ; les outils du coffre
+répondent par une erreur qui nomme les réglages en cause, jamais leurs valeurs (aucun repli vers le coffre local).
+
+Les créations sont exclusives. Les mises à jour transmettent `base_hash` et vérifient le résultat relu :
+enregistrement, fusion vérifiée, conflit et issue indéterminée sont distingués. Le serveur peut fusionner
+les éditions ou créer une copie de conflit ; la copie est signalée et l'intention locale conservée.
+Sa règle « édition gagnante sur suppression simultanée » est acceptée explicitement ; le client ne
+prétend pas fournir un CAS strict. Les lots peuvent réussir partiellement. Après une réponse perdue,
+aucun rejeu automatique : les écritures restent bloquées jusqu'à résolution par `notes_synchronisation`
+(`etat`, `verifier`, `abandonner`). L'abandon archive localement, sans suppression distante.
+Aucune suppression, aucun renommage automatique ni appel `append_to_note` ne sont utilisés.
+
+Les outils `notes_*` gardent une permission d'écriture. Les erreurs de synchronisation automatique sont
+rendues séparément de la transaction d'arbre déjà réussie. Les transformations locales préservent les
+sections manuelles, les courriers restent inertes et le répertoire additif ; les écritures distantes
+ajoutent les limites de concurrence décrites dans l'[ADR révisée](adr/0003-coffre-simple-sync.md).
+Voir aussi la [configuration et la résolution de conflits](notes.md#coffre-distant-simplesync-493).

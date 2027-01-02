@@ -135,7 +135,7 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     # courrier aux mairies et aux archives (#470). proposer : brouillon dans une note nouvelle de
     # <notes>/courriers/ (création exclusive, jamais d'écrasement), rien n'est envoyé ; garde des vivants avant
     # toute écriture. envoyer : SEUL outil qui émet un courrier électronique, au nom de l'utilisateur et avec ses
-    # identifiants SMTP (lus par courrier/smtp.py, jamais renvoyés) : un courrier, un destinataire et un accord
+    # identifiants SMTP (lus par courrier/smtp.py, jamais renvoyés, hors adresse d'envoi) : un courrier, un destinataire et un accord
     # par appel ; refusé avec GENEALOGISTE_ECRITURE=interdite (campagne sans surveillance).
     "courrier_proposer": (PROPOSITION, PROPOSITION),
     "courrier_envoyer": (IDENTIFIANTS, ECRITURE),
@@ -223,9 +223,14 @@ OUTILS: dict[str, tuple[str, str]] = {  # nom -> (effet, classe)
     "enquete_noter": (ECRITURE, ECRITURE),  # état local ; CONDITIONS : collecte sans « budget » ni réouverture
     "enquete_etat": (LECTURE, LECTURE),
     "enquete_reprendre": (LECTURE, LECTURE),
+    # file de parcours navigateur (#491) : état d'enquête et référentiels lus, aucune requête ; fichier Markdown
+    # nouveau daté dans <données>/rapports/files-navigateur/ (suffixe « -n », jamais d'écrasement, ni commit ni
+    # push) ; avec dossier : noms de fichiers lus, rien d'écrit. Ne reçoit qu'un id d'enquête : hors GARDE_VIVANTS.
+    "file_navigateur": (ECRITURE, COLLECTE),
     "notes_generer": (ECRITURE, ECRITURE),  # réécrit les sections générées, renomme, retire des fiches
     "notes_lire": (ECRITURE, ECRITURE),  # fiche absente : génération partielle (renommages, index)
     "notes_ajouter": (ECRITURE, ECRITURE),  # modifie le texte libre de l'utilisateur
+    "notes_synchronisation": (RESEAU, ECRITURE),  # vérification distante ; intentions locales explicites
     # migration des marqueurs sosa -> genealogiste (#182) : fichiers et objets + diff + jeton, puis écriture
     # (fiches de notes + commit, transaction Gramps Web journalisée et annulable)
     "marqueurs_migrer_proposer": (PROPOSITION, PROPOSITION),

@@ -67,9 +67,18 @@ Le même parcours que `/genealogiste:acte` et la skill `genealogiste`.
 7. **Citer** : citation complète (service, cote, commune, date, n° d'acte, vue, ARK, `consultation: image`,
    transcription dans `texte`), témoins et parrains en `associations`.
 
-Défi anti-robot (`bloque_antirobot`) ou `consultation_manuelle` : ne pas relancer ni contourner. En mode
+Défi anti-robot (`bloque_antirobot`) ou `consultation_manuelle` : ne pas relancer ni contourner. Depuis
+décembre 2026, c'est le cas courant pour AD59 et la plupart des services Mnesys (vérification à preuve de
+travail) : `archives_registres`, `archives_naviguer` et `archive_image` y rendent ce statut dès le premier appel. En mode
 interactif, suivre la `consigne` (capture demandée à l'utilisateur, enregistrée par `media_enregistrer`, qui
-demande sa confirmation) ; en mode autonome, tâche manuelle.
+demande sa confirmation) ; en mode autonome, tâche manuelle. Dans une enquête, noter sur le registre ou la
+tâche ce qui permettra la consultation manuelle (`enquete_noter` : `cote`, `commune`, `annee`, `recherche`,
+`bornes` ou `nb_vues`), puis proposer la file de parcours navigateur dans le compte rendu :
+`file_navigateur(<id>)` rassemble hors ligne les tâches à faire et les vues restantes, par service puis par
+registre, dans un fichier Markdown que l'utilisateur parcourt lui-même. Au retour,
+`file_navigateur(<id>, dossier=…)` rapproche les images déposées ; reprise en lot par `pieces_inventaire`,
+`pieces_proposer`, accord et `pieces_appliquer`, puis `enquete_noter` avec `retour.a_noter` une fois chaque
+vue archivée et lue. Ne jamais composer l'adresse d'une vue.
 
 ## État d'enquête (reprise)
 Si un id d'enquête est fourni (sinon `enquete_ouvrir`), commencer par `enquete_reprendre(id)` : suivre

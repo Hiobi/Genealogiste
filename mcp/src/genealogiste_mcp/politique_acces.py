@@ -209,7 +209,8 @@ class PolitiqueAcces:
     def __init__(self, *, services: dict[str, Entree] | None = None, referentiel: dict[str, float] | None = None,
                  hotes_archives: frozenset[str] | set[str] = frozenset(), services_archives: dict[str, str] | None = None,
                  debits: dict[str, float] | None = None, debit_defaut: float = 0.0,
-                 plafond_archives: int = 0, plafond_defaut: int = 0, plafonds: dict[str, int] | None = None):
+                 plafond_archives: int = 0, plafond_defaut: int = 0, plafonds: dict[str, int] | None = None,
+                 protections: dict[str, str] | None = None):
         if services is None:  # table du plugin, complétée par les hôtes du référentiel de contexte (#285)
             services = {**services_contexte(), **SERVICES}
         self.services = {normaliser_hote(h): e for h, e in services.items()}
@@ -221,6 +222,9 @@ class PolitiqueAcces:
         self.plafond_archives = max(0, int(plafond_archives or 0))
         self.plafond_defaut = max(0, int(plafond_defaut or 0))
         self.plafonds = {normaliser_hote(h): max(0, int(v)) for h, v in (plafonds or {}).items()}
+        # Protection anti-robot déclarée par le référentiel des archives, par hôte (#489) : sert au client HTTP à
+        # qualifier un refus sans corps ; jamais à s'abstenir d'une requête ni à contourner un défi.
+        self.protections = {_sans_www(normaliser_hote(h)): p for h, p in (protections or {}).items() if p}
 
     @classmethod
     def depuis_config(cls, config) -> PolitiqueAcces:
@@ -230,7 +234,11 @@ class PolitiqueAcces:
                    services_archives=_noms_archives(archives),
                    debits=config.debits, debit_defaut=config.debit_defaut,
                    plafond_archives=config.plafond_jour_archives, plafond_defaut=config.plafond_jour_defaut,
-                   plafonds=config.plafonds_jour)
+                   plafonds=config.plafonds_jour, protections=archives.protections())
+
+    def protection_declaree(self, hote: str) -> str | None:
+        """Protection anti-robot que le référentiel des archives déclare pour cet hôte exact (« www. » ignoré)."""
+        return self.protections.get(_sans_www(normaliser_hote(hote)))
 
     def est_archive(self, hote: str) -> bool:
         h = _sans_www(normaliser_hote(hote))

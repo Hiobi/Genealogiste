@@ -13,7 +13,7 @@ Genealogiste vous aide à distinguer les faits étayés, les hypothèses et les 
 |---|---|
 | Retrouver une personne | Recherche dans plusieurs sources, variantes de noms et comparaison des candidats |
 | Vérifier une filiation | Citations, analyse des contradictions et vérification indépendante |
-| Trouver un acte | Registre retrouvé par commune et année (AD59, quatorze services Mnesys et, pour la Belgique, les Archives de l'État : [AGATHA](docs/archives-belges.md), images téléchargées une à une sur accord ; état civil des Archives nationales d'outre-mer par `anom_recherche`), vue repérée, pièce archivée |
+| Trouver un acte | Registre retrouvé par commune et année (AD59, quatorze services Mnesys et, pour la Belgique, les Archives de l'État : [AGATHA](docs/archives-belges.md), images téléchargées une à une sur accord ; état civil des Archives nationales d'outre-mer par `anom_recherche`), vue repérée, pièce archivée. Depuis décembre 2026, AD59 et dix services Mnesys vérifient le navigateur avant de répondre : le plugin ne franchit pas cette vérification et prépare la consultation manuelle ([ADR 0001](docs/adr/0001-defis-anti-robot.md)) |
 | Exploiter un acte | Aide à la transcription, relevé des témoins et classement des pièces |
 | Organiser votre travail | Fiches Markdown/Obsidian, journal et prochaines recherches prioritaires |
 | Mener une enquête longue | État d’enquête reprenable, budget, mode autonome et campagne sans surveillance ; propositions validées une à une |
@@ -160,6 +160,7 @@ dossier existant, base depuis zéro, arbre GEDCOM ou Gramps Web. Obsidian n’es
   | Variable | Valeurs | Défaut | Effet |
   |---|---|---|---|
   | `GENEALOGISTE_VIVANTS_RECHERCHE` | `non` \| `oui` \| `oui+autonome` | `non` | recherche externe sur une personne présumée vivante ; `oui+autonome` l’autorise aussi sans surveillance |
+  | `GENEALOGISTE_SIGNATAIRE` | identifiant de l'arbre | vide | vous-même, si vous figurez dans votre arbre : votre signature ne fait pas refuser un [courrier sans personne](docs/courrier.md#courrier-institutionnel-sans-personne) ; aucun autre effet |
   | `GENEALOGISTE_VIVANTS_CONTACT` | `non` \| `oui` | `non` | courrier à un particulier au sujet d'un vivant (`non` : vers une mairie, des archives ou une paroisse du répertoire seulement) ; `oui` exige `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert |
 
 [Confidentialité et limites](https://github.com/Hiobi/Genealogiste/wiki/Confidentialite) · [Sauvegarder et restaurer](https://github.com/Hiobi/Genealogiste/wiki/Sauvegardes)
@@ -171,6 +172,9 @@ dossier existant, base depuis zéro, arbre GEDCOM ou Gramps Web. Obsidian n’es
 Dans l’application **Claude Desktop**, utiliser l’onglet Code (le chat n’est pas pris en charge) : [guide Claude Desktop](https://github.com/Hiobi/Genealogiste/wiki/Claude-Desktop).
 Pour **Codex CLI**, suivre le [guide d’installation et d’approbation](https://github.com/Hiobi/Genealogiste/wiki/Codex) :
 le paquet fournit les skills ; un profil séparé active le MCP avec confirmation native de chaque outil.
+Les notes utilisent un coffre local par défaut. Un [coffre distant SimpleSync](docs/notes.md#coffre-distant-simplesync-493)
+est disponible sur option, avec accord de transfert et suivi explicite des conflits ; pièces et médias restent locaux.
+
 Le mode fichier fonctionne sans Gramps Web ni Obsidian. L’ancien exporteur FamilySearch est désactivé ;
 un GEDCOM obtenu séparément peut être importé.
 Versions testées en continu : Gramps Web (API 3.13.0 à 3.26.0) et Gramps Desktop 5.2, 6.0 et 6.1 pour les fichiers

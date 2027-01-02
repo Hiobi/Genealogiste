@@ -6,7 +6,7 @@ boîte, par SMTP, **un courrier à la fois et après votre accord**.
 
 | Outil | Classe | Effet |
 |---|---|---|
-| `courrier_proposer(personne, destinataire, objet, corps, service, contact)` | proposition (sans confirmation) | crée la note `<notes>/courriers/<id>.md` ; `destinataire` **ou** `service` (+ `contact`) du répertoire ; liste les courriers déjà adressés au service ; rien n'est envoyé |
+| `courrier_proposer(personne, destinataire, objet, corps, service, contact, sans_personne)` | proposition (sans confirmation) | crée la note `<notes>/courriers/<id>.md` ; `destinataire` **ou** `service` (+ `contact`) du répertoire ; liste les courriers déjà adressés au service ; `sans_personne=true` : courrier institutionnel sans personne de l'arbre, vers un service du répertoire seulement ; rien n'est envoyé |
 | `courrier_envoyer(id)` | écriture (accord demandé à chaque appel) | envoie le courrier de la note à son seul destinataire, renseigne `envoye_le`, puis met à jour la fiche du service |
 | `courrier_releve(jours)` | écriture (accord demandé à chaque appel) | liste, en lecture seule, les réponses reçues rattachées à un courrier envoyé ; aucun texte de message |
 | `courrier_reponse_enregistrer(id, reference)` | écriture (accord demandé à chaque appel) | range une réponse dans la note de son courrier, renseigne `reponse_le`, dépose les pièces jointes admises, met à jour la fiche du service |
@@ -29,7 +29,8 @@ relevée sur son site officiel ou dans l'Annuaire de l'administration, puis gard
 1. `communicabilite(document, …, lieu, personne)` dit si l'acte est communicable et en ligne, et rend sinon un
    modèle de texte.
 2. `courrier_proposer` enregistre le brouillon. `personne` est l'identifiant de l'arbre de la personne concernée :
-   obligatoire, et jamais une personne présumée vivante (sauf `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert, pour un
+   obligatoire (sauf [courrier institutionnel sans personne](#courrier-institutionnel-sans-personne),
+   `sans_personne=true`), et jamais une personne présumée vivante (sauf `GENEALOGISTE_VIVANTS_RECHERCHE` ouvert, pour un
    courrier à un service : la réponse porte alors une mise en garde, et le destinataire doit être un contact
    vérifié d'une fiche du répertoire de catégorie `mairie`, `archives` ou `paroisse`, `service=…`, tant que
    `GENEALOGISTE_VIVANTS_CONTACT` vaut `non` ; jamais
@@ -291,8 +292,10 @@ Le brouillon porte `suite_de` (le courrier d'origine), `nature` (`reponse` ou `r
 seul « Re: ». Chez votre correspondant, la réponse se range dans la même conversation. La copie dans « Envoyés »
 suit `GENEALOGISTE_SMTP_COPIE`, comme pour tout envoi.
 
-- **Personne.** Toute réponse concerne une personne de l'arbre, décédée : c'est celle du courrier d'origine, ou
-  `personne` si le message n'est lié à aucun courrier. La garde des vivants est appliquée au brouillon, puis de
+- **Personne.** Une réponse concerne la personne, décédée, du courrier d'origine, ou `personne` si le message
+  n'est lié à aucun courrier. Seule exception : la suite d'un
+  [courrier institutionnel sans personne](#courrier-institutionnel-sans-personne), qui reste sans personne et
+  garde ses règles. La garde des vivants est appliquée au brouillon, puis de
   nouveau à l'envoi. Recherche de vivants ouverte et `GENEALOGISTE_VIVANTS_CONTACT=non` : une réponse ou une
   relance qui concerne ou nomme un vivant ne part que vers un contact vérifié d'une fiche du répertoire de
   catégorie `mairie`, `archives` ou `paroisse`, à une adresse qui n'a pas été seulement apprise d'un envoi.
@@ -444,11 +447,37 @@ Madame, Monsieur, …
 ```
 
 Une note écrite à la main d'après le modèle du kit (`_genealogiste/modeles/Courrier.md`) est envoyable si elle
-porte `personne_id`. À l'envoi, seules les lignes `envoye_le`, `statut` et `message_id` changent, et `service` /
+porte `personne_id`, ou la ligne `sans_personne: "oui"` pour un courrier institutionnel (voir ci-dessous). À l'envoi, seules les lignes `envoye_le`, `statut` et `message_id` changent, et `service` /
 `contact` sont posées si elles manquent ; `reponse_le` et la section `## Réponse` sont à vous, ou remplies par
 `courrier_reponse_enregistrer` et `courrier_rattacher`, qui ajoutent toujours en fin de note et tiennent la ligne
 `rattaches` (messages déjà rangés). Une relance ou une réponse envoyée ajoute une ligne datée en fin de la note
 d'origine, et `relance_le`.
+
+### Courrier institutionnel sans personne
+
+Certains courriers ne concernent aucune personne de l'arbre : demande d'accès à un site d'archives, question sur
+un fonds ou sur les conditions de réutilisation. `courrier_proposer(sans_personne=true, service=…, objet=…,
+corps=…)` les prépare sans `personne` (les deux ensemble : erreur ; ni l'un ni l'autre : refus). La note porte
+`sans_personne: "oui"` à la place de `personne` et `personne_id`. Comme aucun sujet décédé ne peut alors justifier
+un nom, les règles sont plus strictes que pour un courrier ordinaire, au brouillon et de nouveau à l'envoi sur la
+note relue :
+
+- refus si l'objet ou le texte nomme une personne présumée vivante de l'arbre, quel que soit
+  `GENEALOGISTE_VIVANTS_RECHERCHE`. Votre signature compte : si vous figurez dans votre arbre, posez
+  `GENEALOGISTE_SIGNATAIRE=<votre identifiant>` dans votre configuration. Cette personne, et elle seule, peut
+  alors être nommée dans un courrier sans personne ; un homonyme vivant, un autre vivant ou une personne exclue
+  restent refusés, et le réglage n'a aucun effet sur les recherches ni sur les autres courriers ;
+- le destinataire est un contact vérifié d'une fiche du répertoire de catégorie mairie, archives ou paroisse,
+  enregistré avec sa source (`repertoire_rechercher` : annuaire officiel ; `repertoire_enregistrer` sinon). Une
+  adresse libre, une fiche « autre », un contact « à vérifier », un contact sans ligne « source » ou une adresse
+  seulement apprise d'un envoi sont refusés, quel que soit `GENEALOGISTE_VIVANTS_CONTACT` ;
+- une relance ou une réponse (`courrier_repondre`) dans le fil d'un tel courrier reste sans personne et suit les
+  mêmes règles ; y passer `personne` est une erreur.
+
+La réponse de `courrier_proposer` et de `courrier_repondre` porte `sans_personne` (vrai ou faux).
+
+Retirer `personne_id` d'une note ordinaire n'en fait pas un courrier sans personne : sans la ligne
+`sans_personne: "oui"`, l'envoi est refusé.
 
 `destinataire` porte toujours l'adresse **en clair**, même quand elle vient du répertoire : c'est elle que vous
 relisez et c'est à elle que le courrier part. Si la fiche change entre le brouillon et l'envoi, l'envoi suit la
@@ -479,16 +508,23 @@ Beaucoup de fournisseurs rangent eux-mêmes dans « Envoyés » ce qui part par 
 copie IMAP en échec n'annule pas l'envoi : la réponse le signale (`copie : ÉCHEC…`) et `envoye_le` est renseigné.
 
 `make check` et `diagnostic` n'affichent que « présent » ou « absent » pour chaque variable, hôte et compte
-compris.
+compris. L'adresse d'envoi (`GENEALOGISTE_SMTP_EXPEDITEUR`, sans le nom affiché) fait exception : `courrier_proposer`
+et `courrier_repondre` la rendent (champ `expediteur`, vide si la variable est absente ou invalide), et
+`courrier_envoyer` la rappelle après un envoi réussi. Elle figure dans l'en-tête de chaque courrier envoyé, et vous
+devez pouvoir vérifier, avant de donner votre accord, de quelle boîte le courrier partira. Hôte, compte et mot de passe ne sont jamais renvoyés.
 
 ## Ce qui est garanti
 
 Détail et tests : [securite.md](securite.md#courrier-smtp--identifiants-hors-du-modèle).
 
 - Les identifiants sont lus par `courrier/smtp.py` au moment de l'envoi. Ils n'entrent pas dans la configuration
-  du serveur et ne sont jamais renvoyés au modèle, journalisés ni écrits dans une note ; un message d'erreur passe
+  du serveur et ne sont jamais renvoyés au modèle, journalisés ni écrits dans une note (seule l'adresse d'envoi
+  est montrée, champ `expediteur`) ; un message d'erreur passe
   par un masquage du mot de passe (brut, base64, encodé dans une URL).
 - Connexion toujours chiffrée, certificat et nom d'hôte vérifiés ; sans STARTTLS, rien ne part.
+- Un courrier sans personne (`sans_personne`) ne nomme aucun vivant de l'arbre et ne part que vers un contact
+  vérifié et sourcé d'une mairie, d'archives ou d'une paroisse du répertoire, quels que soient les réglages des
+  vivants ; contrôles rejoués à l'envoi.
 - Un appel = un courrier, un destinataire, un accord. Pas de second envoi d'une note déjà envoyée. Aucune réponse
   automatique : `courrier_repondre` ne fait qu'un brouillon.
 - La boîte n'est jamais modifiée (lecture seule) ; la lecture d'un texte reçu et tout envoi demandent votre accord.
@@ -512,7 +548,7 @@ Détail et tests : [securite.md](securite.md#courrier-smtp--identifiants-hors-du
   une mairie ou des archives départementales, `repertoire_enregistrer` sinon) ; pour une adresse apprise d'un
   envoi, la contrôler sur le site officiel du service puis écrire vous-même sa source dans la fiche, à la place
   de « adresse du courrier envoyé… » (`repertoire_enregistrer` ne modifie pas un contact existant). Avec
-  `GENEALOGISTE_VIVANTS_CONTACT=oui`, l'adresse libre et la fiche `autre` sont admises. Un courrier au sujet d'un défunt qui ne nomme
+  `GENEALOGISTE_VIVANTS_CONTACT=oui`, l'adresse libre et la fiche `autre` sont admises (sauf courrier sans personne). Un courrier au sujet d'un défunt qui ne nomme
   aucun vivant n'est pas concerné. Une personne exclue (`marquer_exclu`), sujet du courrier ou nommée dans son
   destinataire, son objet ou son texte, est refusée dans tous les cas
   ([personnes vivantes](securite.md#recherche-de-personnes-vivantes--deux-réglages)).

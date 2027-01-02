@@ -10,6 +10,7 @@ suppression ou la perte d’un disque peut toucher simultanément l’arbre et s
 | Mode fichier | Dossier de données complet, y compris `.git`, arbre, journaux et médias |
 | Notes ou médias déplacés | Tous les dossiers configurés séparément et leur contenu manuel |
 | Gramps Web | Base et volumes Gramps, médias, comptes/configuration nécessaires et journaux du plugin |
+| Coffre de notes distant (SimpleSync) | Sauvegarde du serveur SimpleSync lui-même, à prévoir et tester à part ; l'archive du plugin ne contient que le cache de travail `coffre-simple-sync/` (texte libre et courriers en clair, à protéger), pas le coffre de référence |
 | Toute installation | Secrets utiles à la restauration, conservés séparément et chiffrés |
 
 Pour retrouver les chemins, vérifier votre configuration et `arbre_info`. Les détails des volumes et

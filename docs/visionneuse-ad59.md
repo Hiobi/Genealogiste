@@ -1,5 +1,12 @@
 # Visionneuse AD59 : contrat observé et recettes
 
+> **État au 26 décembre 2026 (#489).** Le service sert désormais une page de vérification anti-robot (preuve de
+> travail JavaScript) à la place des réponses décrites ici, et refuse en 403 le User-Agent du plugin. Le contrat
+> ci-dessous reste celui qui a été observé, mais il n'est plus atteignable par le plugin depuis un VPS : les
+> outils rendent `bloque_antirobot` avec le lien à ouvrir, et la consultation passe par l'utilisateur. Le plugin
+> ne résout pas la vérification ([relevé](releves-archives-2026-12-26.md),
+> [ADR 0001](adr/0001-defis-anti-robot.md)).
+
 Le 8 novembre 2026, quatre recettes natives ont réussi avec
 [`scripts/verifier_telechargements.py`](../scripts/verifier_telechargements.py) : deux
 ressources AD59, une ressource suisse et une de la Library of Congress. Pour AD59,

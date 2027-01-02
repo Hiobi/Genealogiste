@@ -84,6 +84,17 @@ def configure(env=None) -> bool:
     return all((env.get(v) or "").strip() for v in REQUISES)
 
 
+def expediteur(env=None) -> str:
+    """Adresse d'envoi configurée (GENEALOGISTE_SMTP_EXPEDITEUR), sans le nom affiché ; vide si absente ou
+    invalide. Ce n'est pas un secret : elle figure dans l'en-tête From de chaque courrier envoyé. L'utilisateur
+    doit pouvoir la contrôler avant un envoi ; hôte, utilisateur et mot de passe ne sont jamais renvoyés."""
+    env = os.environ if env is None else env
+    try:
+        return adresse_valide(env.get(EXPEDITEUR))[1]
+    except ValueError:
+        return ""
+
+
 def adresse_valide(valeur: str) -> tuple[str, str]:
     """(nom affiché, adresse) d'une seule adresse « Nom <a@b.fr> » ou « a@b.fr » ; lève ValueError sinon."""
     brut = (valeur or "").strip()

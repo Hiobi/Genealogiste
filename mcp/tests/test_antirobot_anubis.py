@@ -100,7 +100,9 @@ def test_archives_service_expose_consultation_manuelle():
     assert manuel["releve_le"] == archives.by_code("AD48")["visionneuse_acces"]["protection_releve_le"]
     assert "media_enregistrer" in manuel["consigne"]
     assert "cache_purger" in manuel["reessai"]  # une protection peut être levée : pas de blocage définitif
-    assert server.archives_service(code="AD59")["consultation_manuelle"]["protection"] == "cloudflare_hcaptcha"
+    # AD59 : vérification Naoned relevée le 2026-12-26 (#489) ; Cloudflare reste noté dans protection_note.
+    ad59 = server.archives_service(code="AD59")["consultation_manuelle"]
+    assert ad59["protection"] == "preuve_de_travail" and "Cloudflare" in ad59["note"]
     assert "consultation_manuelle" not in server.archives_service(code="AD25")
 
 

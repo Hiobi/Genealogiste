@@ -42,6 +42,7 @@ APPELS: dict[str, dict] = {
     "gramps_recherche": {"texte": "Durand"},
     "gramps_personne": {"handle": "h1"},
     "diagnostic": {},
+    "notes_synchronisation": {"action": "verifier", "chemin": "personnes/I1.md"},
     "archives_planche": {"source": "ark:/33518/registrefictif", "de": 1},
     "presse_recherche": {"texte": "grève", "lieu": "Courrières"},
     "contexte_bibliographie": {"sujet": "mines", "lieu": "Courrières"},

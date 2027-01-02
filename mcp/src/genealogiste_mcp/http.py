@@ -4,6 +4,7 @@ reprises réservées aux requêtes idempotentes (#50)."""
 
 from __future__ import annotations
 
+import re
 import sqlite3
 import threading
 import time
@@ -78,6 +79,29 @@ ARKOTHEQUE_MARQUEURS = ("window.location.href='/redirect_", "this website requir
 # Page 403 de WikiTree contre les robots d'IA (#253) : le filtre porte notamment sur le User-Agent ; ne pas le
 # contourner, demander l'autorisation à WikiTree.
 WIKITREE_MARQUEURS = ("<title>error 403 - access blocked</title>", "ai-scraping bots")
+# Vérification de navigateur de la plateforme Naoned / Mnesys (#489, relevé du 2026-12-26) : page servie à la place
+# du contenu, dont le script calcule une preuve de travail, la dépose dans le cookie js_challenge_pow puis recharge
+# (compteur d'essais js_challenge_tries). Les trois marqueurs sont exigés dans un même bloc <script> : une page qui
+# cite ces noms dans son texte n'est pas un défi. Le plugin ne calcule pas la preuve et ne rejoue aucun cookie.
+NAONED = "preuve de travail Naoned"
+NAONED_MARQUEURS = ("js_challenge_pow=", "js_challenge_tries", "document.cookie")
+# Valeur du référentiel des archives (acces_archives.PROTECTIONS) qui déclare cette vérification sur un service.
+NAONED_REFERENTIEL = "preuve_de_travail"
+_SCRIPTS = re.compile(r"<script\b[^>]*>(.*?)(?:</script>|\Z)", re.S)
+
+
+def defi_naoned(corps: str) -> bool:
+    """Vrai si ``corps`` (HTML) porte le script de vérification Naoned ; lecture seule, rien n'est exécuté."""
+    bas = corps.lower()
+    if not all(m in bas for m in NAONED_MARQUEURS):
+        return False
+    return any(all(m in script for m in NAONED_MARQUEURS) for script in _SCRIPTS.findall(bas))
+
+
+def _corps_vide(resp: httpx.Response) -> bool:
+    if resp.is_stream_consumed:
+        return not resp.content.strip()
+    return resp.headers.get("content-length", "").strip() == "0"
 
 
 def _protection(resp: httpx.Response) -> str | None:
@@ -101,6 +125,8 @@ def _protection(resp: httpx.Response) -> str | None:
         return None
     if all(m in corps for m in ARKOTHEQUE_MARQUEURS):
         return "redirection JS"
+    if defi_naoned(corps):
+        return NAONED
     if resp.status_code == 403 and all(m in corps for m in WIKITREE_MARQUEURS):
         return "blocage robots IA"
     if ("window._cf_chl_opt" in corps
@@ -436,6 +462,21 @@ class HttpClient:
         except sqlite3.Error:
             return {}
 
+    def _refus_muet(self, host: str) -> str | None:
+        """Protection à laquelle rattacher un 403 à corps vide reçu de ``host`` (#489), sinon None. Un tel refus
+        ne se distingue pas seul d'un refus ordinaire : il n'est attribué à la vérification Naoned que si le
+        référentiel la déclare pour cet hôte, ou si elle y a été observée depuis moins de FENETRE_RECIDIVE."""
+        hote = self._hote(host)
+        if self.politique.protection_declaree(hote) == NAONED_REFERENTIEL:
+            return NAONED
+        try:
+            defi = self.cache.defi_antirobot(hote)
+        except sqlite3.Error:
+            return None
+        if defi and defi["protection"] == NAONED and 0 <= self.horloge_murale() - defi["derniere"] < FENETRE_RECIDIVE:
+            return NAONED
+        return None
+
     def _couper(self, host: str, raison: str, exc: SourceError) -> None:
         if self.coupe_circuit_ttl > 0:
             self.cache.set(Cache.key("coupe_circuit", self._hote(host)),
@@ -493,6 +534,12 @@ class HttpClient:
             if parse == "status":
                 resp.close()  # disponibilité : ne jamais consommer le corps
             protection = _protection(resp)
+            muet = False
+            if not protection and resp.status_code == 403 and _corps_vide(resp):
+                # Refus sans corps (#489) : rapporté comme blocage anti-robot seulement sur un hôte où la
+                # vérification Naoned est déclarée ou vient d'être observée ; ailleurs, 403 ordinaire.
+                protection = self._refus_muet(urlparse(str(resp.url)).netloc)
+                muet = bool(protection)
             if protection:
                 url_blocage = self.masque(str(resp.url))
                 hote_blocage = urlparse(url_blocage).netloc
@@ -500,7 +547,8 @@ class HttpClient:
                 exclu = obs.get("exclu_jusqu_a") if obs.get("recidive") else None
                 fin = datetime.fromtimestamp(exclu, UTC).isoformat(timespec="seconds") if exclu else None
                 exc = SourceError(
-                    f"{hote_blocage} : blocage anti-robot ({protection}, HTTP {resp.status_code}). "
+                    f"{hote_blocage} : blocage anti-robot ({protection}, HTTP {resp.status_code}"
+                    f"{', refus sans corps' if muet else ''}). "
                     f"Consultation par l'utilisateur : {url_blocage} ; aucune tentative de contournement."
                     + (f" Défi persistant ({obs['detections']} détections) : service exclu jusqu'au {fin} "
                        "(cache_purger('coupe_circuit') pour lever l'exclusion)." if fin else ""),

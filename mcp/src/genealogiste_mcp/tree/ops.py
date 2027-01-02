@@ -279,6 +279,15 @@ def _find_event(ctx: Ctx, uid: str) -> tuple[Person | Family, Event]:
 
 # ---------------------------------------------------------------------------- opérations
 
+def _notes(valeur, champ: str) -> list[str]:
+    """Une chaîne est une note entière, jamais une suite de caractères (#469)."""
+    if isinstance(valeur, str):
+        return [valeur]
+    if not isinstance(valeur, list) or not all(isinstance(n, str) for n in valeur):
+        raise OpError(f"{champ} : texte ou liste de textes attendu")
+    return list(valeur)
+
+
 def op_ajouter_personne(ctx: Ctx, o: dict) -> None:
     pid = ctx.tree.next_id("personnes")
     sexe = o.get("sexe", "U").upper()
@@ -290,7 +299,7 @@ def op_ajouter_personne(ctx: Ctx, o: dict) -> None:
         raise OpError("ajouter_personne : au moins un nom requis")
     p.evenements = [_event(ctx, e) for e in o.get("evenements", [])]
     p.citations = [_citation(ctx, c) for c in o.get("citations", [])]
-    p.notes = list(o.get("notes", []))
+    p.notes = _notes(o.get("notes", []), "notes")
     ctx.tree.personnes[pid] = p
     if o.get("ref"):
         ctx.refs[o["ref"]] = pid
@@ -356,8 +365,7 @@ def op_modifier_personne(ctx: Ctx, o: dict) -> None:
         _fixer_vivant(ctx, p, o["vivant"])
     if "noms" in o:
         p.noms = [_name(ctx, n) for n in o["noms"]]
-    for n in o.get("notes_ajout", []):
-        p.notes.append(n)
+    p.notes.extend(_notes(o.get("notes_ajout", []), "notes_ajout"))
     ctx.summary.append(f"Modification de {p.label()}")
     _etiqueter(ctx, p, o, p.id)
 

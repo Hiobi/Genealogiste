@@ -19,8 +19,11 @@ def _json(ctx, host, params, *, caches=None):
                                source="visionneuse", headers={"Accept": "application/json"})
     except SourceError as exc:
         cause = str(exc)
-        # Distinguer une protection (Cloudflare/captcha) d'un simple échec technique, sans contournement.
-        if exc.status in (401, 403) or "cloudflare" in cause.lower() or "captcha" in cause.lower():
+        # Distinguer une protection (Cloudflare/captcha) d'un simple échec technique, sans contournement. Un défi
+        # reconnu par le client HTTP garde son détail : il nomme la protection et le lien à ouvrir (#489).
+        if exc.bloque_antirobot:
+            cause = f"accès protégé. {cause}"
+        elif exc.status in (401, 403) or "cloudflare" in cause.lower() or "captcha" in cause.lower():
             cause = "accès protégé (Cloudflare/captcha) : le service refuse ce client."
         if caches is None:
             ctx.journal.add(source="visionneuse", operation="resolution_api", parametres=params,

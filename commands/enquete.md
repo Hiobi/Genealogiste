@@ -38,7 +38,7 @@ recherche sur une personne présumée vivante sauf si `diagnostic(reseau=false)`
    `recherche_multi`, `archives_registres`, `archives_naviguer`, `archives_planche`, `archive_image`,
    `piece_archiver`, sources… ; pistes, lectures, verdicts et tâches manuelles par `enquete_noter`), id, lien avec le
    sujet, lacunes (`arbre_lacunes`), sources à interroger et **parcours d'archives** pour chaque fait à établir :
-   service et couverture (`archives_service`), registre (`archives_registres` pour AD59 et les services Mnesys du référentiel, `ark_resoudre` pour un
+   service et couverture (`archives_service`), registre (`archives_registres` pour AD59 et les services Mnesys du référentiel, tâche manuelle s'ils opposent un défi anti-robot ; `ark_resoudre` pour un
    ARK déjà connu), sondage (`archives_naviguer`, `archives_planche`, `archives_sonder`), lecture (`archive_image`), transcription,
    archivage (`piece_archiver`), citation. En mode interactif : rendre un dossier de pièces classées +
    opérations `arbre_proposer` suggérées (non appliquées) ; au-delà de 6 personnes, procéder par vagues et
@@ -58,13 +58,22 @@ recherche sur une personne présumée vivante sauf si `diagnostic(reseau=false)`
 5. **Rendu** :
    - en mode autonome : un seul compte rendu à format fixe (`docs/enquetes.md`, « Compte rendu autonome »)
      fusionnant ceux des chercheurs : `## Trouvé`, `## Négatif`, `## Bloqué`, `## À valider` (ids de la file,
-     verdict du vérificateur), `## À faire à la main` (`enquete_reprendre(id).taches_manuelles`), puis
+     verdict du vérificateur), `## À faire à la main` (`enquete_reprendre(id).taches_manuelles` ; quand un
+     service est en défi anti-robot, joindre le chemin de la file de parcours navigateur écrite par
+     `file_navigateur(id)`), puis
      `Budget : …` (reste, d'après `enquete_reprendre(id).budget`). Rien n'est appliqué : la validation se fait
      plus tard avec `/genealogiste:valide`.
    - en mode interactif (concis) :
      - tableau par personne : faits nouveaux (statut, source), contradictions, homonymes écartés ;
      - recherches négatives (notées dans l'enquête, tracées au journal) ;
      - tâches manuelles en attente (`enquete_reprendre(id).taches_manuelles`) ;
+     - si un service a opposé un défi anti-robot (`bloque_antirobot`, `consultation_manuelle`) et que des
+       tâches ou des vues de registre restent à consulter : proposer la file de parcours navigateur.
+       `file_navigateur(id)` écrit la liste (par service, puis par registre) dans un fichier Markdown à
+       remettre à l'utilisateur (`SendUserFile` si la session le propose, sinon son chemin) ; il ouvre
+       lui-même les liens et dépose les vues dans un dossier, puis `file_navigateur(id, dossier=…)` les
+       rapproche avant la reprise en lot (`pieces_inventaire`, `pieces_proposer`, accord, `pieces_appliquer`)
+       et le marquage par `enquete_noter` (`retour.a_noter`). Aucun contournement, aucune adresse devinée ;
      - plan de recherche priorisé et regroupé par service d'archives (cotes typiques) ;
      - pistes de contexte rendues par les chercheurs (`pistes_contexte`) : pistes à tester proposées au
        versement dans l'enquête (`enquete_noter`, après accord), pistes « contexte seul » présentées comme
