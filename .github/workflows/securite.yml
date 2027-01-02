@@ -48,11 +48,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.11.14'
           python-version: '3.11'
       - name: Exporter toutes les dépendances verrouillées
         run: uv --directory mcp export --locked --all-groups --no-emit-project --no-hashes --output-file "$RUNNER_TEMP/requirements.txt"
       - name: Vérifier les avis de sécurité publics
-        run: uvx pip-audit==2.10.1 --disable-pip --no-deps -r "$RUNNER_TEMP/requirements.txt"
+        # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940, pillow) : plantage d'ImageMath sur une division ou un
+        # modulo par -1 d'une image mode I issue d'un TIFF forgé. Aucune version corrigée publiée (relevé le
+        # 2026-12-26 : 13.0.0 est la dernière). Le plugin n'importe jamais ImageMath (vérifié : 0 occurrence
+        # dans mcp/src) et ne calcule aucune expression sur une image reçue : la faille n'est pas atteignable.
+        # Exception à retirer dès qu'une version corrigée de pillow paraît.
+        run: >-
+          uvx pip-audit==2.10.1 --disable-pip --no-deps
+          --ignore-vuln GHSA-rr9w-vmjp-9cg9
+          -r "$RUNNER_TEMP/requirements.txt"

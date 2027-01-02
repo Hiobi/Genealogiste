@@ -80,7 +80,8 @@ ne sont jamais proposés.
   `visionneuse_maison`, `images_statiques`, `authentifie` ; `editeur`, `logiciel`, `iiif`, `protection`,
   `reference`, `releve_le` facultatifs). `protection` vaut `null` ou l'une des valeurs `anubis`, `cloudflare`,
   `cloudflare_hcaptcha`, `hcaptcha`, `recaptcha`, `datadome`, `attente`, `redirection_js` (page qui
-  redirige en JavaScript avant tout contenu, relevée par `scripts/sonder_visionneuses.py`) : défi opposé aux requêtes
+  redirige en JavaScript avant tout contenu, relevée par `scripts/sonder_visionneuses.py`), `preuve_de_travail`
+  (page « Vérification de votre navigateur… » de la plateforme Naoned / Mnesys, cookie `js_challenge_pow`, #489) : défi opposé aux requêtes
   automatisées du plugin et constaté sur une ressource précise, même s'il se résout seul dans un navigateur.
   `protection_releve_le` (date ISO), `protection_reference` (URL HTTP(S) observée) et `protection_note`
   documentent ce constat ; `archives.validate()` refuse une autre valeur. `par_type` décrit un accès propre à un type de document quand il
@@ -188,6 +189,15 @@ Le [relevé du 10 novembre](releves-archives-2026-11-10.md) classe les 101 servi
 (sonde `scripts/sonder_visionneuses.py`). L’adaptateur `visualizer_api` (Naoned, logiciel Mnesys Expo) est
 générique : 14 services Mnesys Expo (AD14, AD19, AD25, AD37, AD39, AD51, AD55, AD58, AD59, AD69,
 AD80, AD90, AD91, AD972) sont déclarés pour l’adaptateur générique. Tous ont une recette de référence réussie enregistrée (`recettes_archives.json`), y compris AD37 depuis le relevé du 18 novembre 2026 (#242). Aucun fonds supplémentaire n’est qualifié par cette déclaration. Ajouter un service Mnesys Expo = renseigner `resolution_image` après recette, sans code.
+
+**État au 26 décembre 2026 (#489)** : onze de ces services (AD14, AD19, AD39, AD51, AD55, AD58, AD59, AD69,
+AD90, AD91, AD972) servent une page de vérification à preuve de travail à la place de `/visualizer/api`, et
+refusent en 403 le User-Agent du plugin. L'adaptateur et la recherche de registres y sont donc suspendus depuis
+le VPS : les outils rendent `bloque_antirobot` (protection « preuve de travail Naoned ») dès la première réponse
+et la consultation passe par l'utilisateur. Leurs recettes réussies datent du 18 novembre ; `acces_vps` vaut
+`defi` depuis la sonde du 26 décembre. AD25 et AD27 répondaient encore normalement ; AD37 et AD80 restent à
+qualifier. Détail : [relevé du 26 décembre 2026](releves-archives-2026-12-26.md) ; conduite à tenir :
+[ADR 0001](adr/0001-defis-anti-robot.md).
 
 ## Recette depuis un VPS et accès protégé — #150
 
@@ -325,11 +335,17 @@ formulaire qui ne le type pas (AD25 : classe des matricules en texte libre).
   `annee_fin` = période ; AD25, AD27, AD37 (bureau = canton), AD58, AD69, AD90, AD91. AD59 : formulaire dédié,
   hors de ce référentiel, et fiches décès `FD` (#377, ci-dessous).
 - Relevé et recette : [relevé du 18 novembre 2026](releves-archives-2026-11-18.md).
+- Depuis le 26 décembre 2026, la plupart de ces services opposent une vérification anti-robot à la recherche
+  comme à la visionneuse : l'outil rend alors `bloque_antirobot` et la recherche se fait dans le navigateur
+  ([relevé du 26 décembre 2026](releves-archives-2026-12-26.md), #489).
 
 ## Localisation des registres AD59 — #121
 
 `archives_registres(service="AD59", commune="Saint-Vaast-en-Cambrésis", annee=1860, type_acte="N")`
 interroge la recherche publique pour obtenir la cote et l'ARK du registre, sans navigateur ni ARK initial.
+Depuis le 26 décembre 2026, le service oppose une vérification anti-robot à ces requêtes (#489) : l'appel rend
+`bloque_antirobot` avec le lien à ouvrir, et les référentiels embarqués (classeur 3 E, recensements) restent
+utilisables pour préparer la consultation manuelle.
 Une seule page par appel, avec cache ; les pages suivantes sont demandées explicitement. Les tables
 décennales (`type_acte="TD"`) et les intervalles d'années (`annee_fin`) sont pris en charge depuis #221. Le serveur
 ne cherche pas la vue contenant l'acte : poursuivre avec `archives_naviguer`, puis `archives_sonder`.

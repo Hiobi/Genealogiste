@@ -1,11 +1,13 @@
 ---
-description: Trouver le registre d'un acte (naissance, mariage, décès ; recherche automatisée AD59, guidée ailleurs), y repérer la vue, transcrire et archiver ; --autonome pour une recherche sans question déposée dans la file de propositions
+description: Trouver le registre d'un acte (naissance, mariage, décès ; recherche par l'outil pour AD59 et les services Mnesys quand ils l'acceptent, guidée ailleurs ou en cas de défi anti-robot), y repérer la vue, transcrire et archiver ; --autonome pour une recherche sans question déposée dans la file de propositions
 argument-hint: <id|nom> [naissance|mariage|deces] [--autonome] [budget images=… requetes=…]
 ---
 Recherche d'acte : **$ARGUMENTS**
 
-La recherche du registre n'est automatisée que pour AD59 ; ailleurs, l'utilisateur relève la cote ou l'ARK
-sur le site du service. La vue de l'acte se repère en parcourant le registre (aucun index nominatif). Le
+La recherche du registre par l'outil ne vaut que pour AD59 et les services Mnesys du référentiel, et seulement
+tant que le service l'accepte : depuis décembre 2026, la plupart opposent une vérification anti-robot
+(`bloque_antirobot`, `consultation_manuelle` dans `archives_service`). Dans ce cas, comme pour les autres
+services, l'utilisateur relève la cote ou l'ARK sur le site du service. La vue de l'acte se repère en parcourant le registre (aucun index nominatif). Le
 téléchargement dépend du service (IIIF, visionneuse qualifiée) ; sinon, partir d'une capture fournie.
 
 Applique les skills `methodologie-gps`, `sources-francaises`, `droit-communicabilite` et `paleographie`.
@@ -46,10 +48,21 @@ autonome, aucune recherche si la personne est présumée vivante, sauf si `diagn
      (`liens_recherche`, `cotes_a_consulter` pour la cote
      typique), relever l'ARK du registre ou la cote + commune + années, puis tracer avec `source_collee`.
      Ne jamais deviner une cote ni contourner un captcha. En mode autonome : tâche manuelle.
-   - En cas de `bloque_antirobot`, garder la tâche manuelle au journal et poursuivre les autres pistes.
+   - En cas de `bloque_antirobot` (cas courant pour AD59 et les services Mnesys depuis décembre 2026), ne pas
+     relancer : donner à l'utilisateur le lien de `suite.ouvrir`, garder la tâche manuelle au journal et
+     poursuivre les autres pistes.
      En mode interactif, suivre la `consigne` : demander à l'utilisateur une capture ou l'image de la vue,
      l'enregistrer avec `media_enregistrer(chemin, nom, classer=true)` (confirmation demandée), puis la
      transcrire (étape 5) sans réessayer le site. En mode autonome, la tâche manuelle suffit.
+     Quand la recherche est liée à une enquête et que plusieurs vues ou plusieurs registres restent à
+     consulter sur un service en défi, proposer plutôt la file de parcours navigateur :
+     `file_navigateur(enquete)` écrit la liste des consultations (par service, puis par registre) dans un
+     fichier Markdown à remettre à l'utilisateur (`SendUserFile` si la session le propose, sinon son chemin).
+     Il ouvre lui-même les liens, enregistre les vues dans un dossier sous les noms indiqués, puis
+     `file_navigateur(enquete, dossier=…)` les rapproche avant la reprise en lot (`pieces_inventaire`,
+     `pieces_proposer`, accord, `pieces_appliquer`) et le marquage par `enquete_noter` (`retour.a_noter`).
+     Noter `commune`, `annee` et `recherche` sur le registre ou la tâche (`enquete_noter`) pour que la file
+     soit complète. Ne jamais composer soi-même l'adresse d'une vue.
 4. **Localiser la vue de l'acte** : `archives_naviguer(ark_registre, page=…)` pour parcourir les vues
    (ou la table décennale pour retrouver année et n° d'acte avant d'aller à l'acte). Pour un registre AD59
    chronologique, `archives_planche(ark_registre, de, a, pas, bandeau="pct:0,0,100,35")` : une seule image de

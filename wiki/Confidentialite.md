@@ -61,6 +61,11 @@ Les notes générées utilisent `masquer` par défaut. Le mode `complet` est pou
 Revoir le [guide des notes](../docs/notes.md), notamment le traitement des fichiers déjà créés et des médias
 confidentiels connus ; les fichiers manuels ne sont pas nettoyés automatiquement.
 
+Avec le coffre distant SimpleSync, les Markdown du préfixe (fiches, texte libre, courriers, répertoire) sont
+envoyés à votre serveur, dont l'administrateur peut les lire : pas de chiffrement de bout en bout. Le masquage
+des fiches n'anonymise ni le texte libre ni les courriers ; l'accord
+`GENEALOGISTE_SIMPLE_SYNC_ACCORD_TRANSFERT=oui` couvre l'ensemble.
+
 ## Secrets et serveur HTTP
 
 Placer identifiants et jetons dans l’environnement ou dans un `.env` privé. Ne pas les mettre dans

@@ -41,6 +41,8 @@ class ServeurMCP(MCPServer):
         # Garde-fou d'appel (#159) : garde(nom, fn, args, kwargs) -> réponse de refus ou None, appelé avant la
         # fonction de l'outil, y compris quand elle est appelée directement (hors protocole MCP).
         self.garde = None
+        # Exécution métier facultative, après le garde-fou, dans le worker de l'outil synchrone.
+        self.execution = None
         # Cadre d'appel : ouvrir() -> jeton avant chaque appel d'outil (direct ou par le protocole, dans le fil
         # d'exécution de l'outil), completer(résultat) -> résultat rendu, clore(jeton) dans tous les cas (exception
         # comprise). Sert l'état propre à un appel (variables de contexte) et ce qui en découle dans la réponse.
@@ -90,6 +92,8 @@ class ServeurMCP(MCPServer):
                         return refus
                     if enquete and self.mesure is not None:
                         return self.mesure(nom, fn, a, kw, eid)
+                    if self.execution is not None:
+                        return self.execution(nom, fn, a, kw)
                     return fn(*a, **kw)
 
                 @functools.wraps(fn)

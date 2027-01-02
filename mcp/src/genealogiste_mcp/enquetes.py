@@ -65,6 +65,16 @@ def _lien_tache(element: dict, d: dict) -> None:
         raise EnqueteError("tache_gramps : identifiant de la tâche de Gramps Web (S12…), ou \"\" pour délier.")
 
 
+def _annee(element: dict, d: dict) -> None:
+    """``annee`` (#491) : année de l'acte cherché, reprise par la file de parcours navigateur."""
+    if d.get("annee") in (None, ""):
+        return
+    try:
+        element["annee"] = int(d["annee"])
+    except (TypeError, ValueError):
+        raise EnqueteError(f"annee : année entière attendue, reçu {d['annee']!r}.") from None
+
+
 # Piste « contexte seul » (#290, #325) : hypothèse tirée du seul contexte historique (pistes_contexte, règle
 # element_de_contexte), sans source individuelle connue. Elle se note dans l'enquête, mais ne devient jamais une
 # tâche (ni tâche manuelle, ni tâche de Gramps Web) et ne va jamais dans la file de propositions, même désignée
@@ -487,9 +497,10 @@ class Enquetes:
                  "nb_vues": None, "bornes": None, "vues_lues": [], "lectures": [], "verdict": "",
                  "statut": "en_cours", "journal": []}
             regs.append(r)
-        for k in ("service", "cote", "titre", "piste", "verdict"):
+        for k in ("service", "cote", "titre", "piste", "verdict", "commune", "recherche"):
             if d.get(k):
                 r[k] = d[k]
+        _annee(r, d)
         if d.get("periode"):
             r["periode"] = list(d["periode"]) if isinstance(d["periode"], list | tuple) else d["periode"]
         if not r.get("source") and (d.get("source") or d.get("ark")):
@@ -541,9 +552,10 @@ class Enquetes:
             t = {"id": d.get("id") or self._nouvel_id(taches, "t"), "description": "", "service": "", "piste": "",
                  "statut": "a_faire", "creee": maintenant()}
             taches.append(t)
-        for k in ("description", "service", "piste", "resultat", "url"):
+        for k in ("description", "service", "piste", "resultat", "url", "cote", "commune", "recherche"):
             if d.get(k):
                 t[k] = d[k]
+        _annee(t, d)
         _lien_tache(t, d)
         if "statut" in d:
             if d["statut"] not in STATUTS_TACHE:

@@ -25,6 +25,8 @@ Les contrôles ci-dessous évitent de réinstaller une autre copie ou de créer 
 | Un envoi a un « résultat indéterminé » | Contrôler son résultat côté service avant de recommencer |
 | Une pièce ne s’affiche pas dans Obsidian | Vérifier le chemin et le nom de fichier ; les fiches générées utilisent des liens Markdown encodés, valides même avec des crochets dans le nom ([#75](https://github.com/Hiobi/Genealogiste/issues/75)) |
 | Une personne vivante apparaît comme décédée, ou l’inverse, après une fusion faite dans Gramps | Marqueurs `Genealogiste-Vivant` en double : le plugin retient la valeur la plus protectrice et le signale ; `arbre_coherence` ou `/genealogiste:diagnostic vivants`, puis proposition `dedoublonner_marqueurs` ([détails](../docs/gramps-web.md#marqueurs-en-double-après-une-fusion-faite-hors-du-plugin-311)) |
+| Les outils de notes, de courrier et du répertoire répondent « Coffre SimpleSync indisponible, réglage manquant ou à corriger : … » | `GENEALOGISTE_NOTES_BACKEND=simple_sync` avec un réglage manquant ; le message nomme chacun (URL, jeton, coffre, préfixe, accord `oui`, hôte dans `GENEALOGISTE_HOTES_AUTORISES`, `GENEALOGISTE_NOTES_VIVANTS=masquer`) ; l'arbre reste utilisable ; corriger le `.env` puis redémarrer, ou revenir à `local` ; [coffre distant](../docs/notes.md#coffre-distant-simplesync-493) |
+| Notes : « Synchronisation en attente » | Un conflit, une écriture incertaine ou refusée, ou une suppression différée bloque les écritures ; `notes_synchronisation()` liste les chemins, puis `verifier` ou `abandonner` après relecture dans Obsidian ; rien n'est rejoué ni supprimé automatiquement |
 
 ## Peut-on utiliser Codex ?
 

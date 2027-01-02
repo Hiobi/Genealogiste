@@ -169,6 +169,10 @@ def controles_locaux(a, probleme: dict | None, config) -> list[dict]:
         out.append(_ctl("configuration", "attention", f"backend {config.backend} ; " + " ; ".join(details),
                         " ".join(remedes), valeurs=valeurs) if details
                    else _ctl("configuration", "ok", f"backend {config.backend}", valeurs=valeurs))
+    if a is not None and (motif := getattr(getattr(a, "notes", None), "motif", "")):
+        out.append(_ctl("notes_distantes", "erreur", motif,
+                        "Compléter les réglages nommés dans le .env puis redémarrer le serveur MCP, ou revenir à "
+                        "GENEALOGISTE_NOTES_BACKEND=local."))
     git = _version_outil(["git", "--version"])
     out.append(_ctl("git", "ok", git) if git else _ctl(
         "git", "erreur", "git introuvable", "Installer git (ex. sudo apt install git) dans le PATH du serveur."))
@@ -686,6 +690,17 @@ def executer(app_ou_exc, probleme: dict | None, reseau: bool = True, vivants: bo
     controles = controles_locaux(a, probleme, a.config if a else None)
     if reseau and a is not None and not a.config.offline:
         controles += controles_reseau(a, vivants)
+    if a is not None:
+        from . import simple_sync
+
+        if simple_sync.configure():
+            controle = simple_sync.controle(a.config, reseau=reseau)
+            controles.append(controle)
+            if controle["reseau_effectue"]:
+                a.journal.add(source="simple_sync", operation="qualification_mcp", parametres={},
+                              statut="positif" if controle.get("connexion") == "ok" else "negatif",
+                              nb_resultats=sum(controle.get("outils", {}).values()),
+                              resume="Qualification MCP sans lecture ni écriture de notes", references=[])
     etats = {c["etat"] for c in controles}
     etat = "erreur" if "erreur" in etats else "attention" if "attention" in etats else "ok"
     return {"etat": etat, "version": version_serveur(), "guide": GUIDE, "controles": controles,

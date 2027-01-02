@@ -90,6 +90,7 @@ class Config:
     # Gramps Web, fichiers de l'utilisateur), quel que soit le mode de permission du client.
     ecriture: str = "autorisee"
     notes_dir: Path | None = None  # notes de recherche Markdown (Obsidian) ; None = désactivées
+    notes_backend: str = "local"  # local | simple_sync ; aucun transfert implicite d'un coffre local
     notes_vivants: str = "masquer"  # masquer | complet
     # Recherche de personnes vivantes (lot 1), fermée par défaut. vivants_recherche : non | oui | oui+autonome
     # (oui+autonome : aussi sans surveillance) ; vivants_contact : non | oui, exige vivants_recherche ouvert.
@@ -106,6 +107,9 @@ class Config:
     cles_contexte: dict[str, str] = field(default_factory=dict, repr=False)
     crossref_mailto: str = field(default="", repr=False)  # vide par défaut : donnée personnelle
     sosa_racine: str = ""  # personne n° 1 de la numérotation Sosa des notes
+    # GENEALOGISTE_SIGNATAIRE : identifiant de l'arbre de l'utilisateur qui signe ses courriers. Seul effet : son
+    # propre nom ne fait pas refuser un courrier sans personne (server._garde_sans_personne). Vide : aucune dispense.
+    signataire: str = ""
     # millésime 2026 du COG (publié le 2026-02-24, référencé par data.gouv.fr ; #350) : mettre à jour à chaque
     # nouveau millésime, les deux fichiers ensemble (même dossier INSEE)
     cog_mvt_url: str = "https://www.insee.fr/fr/statistiques/fichier/8740222/v_mvt_commune_2026.csv"
@@ -353,6 +357,13 @@ def ecriture_mode(value: str | None) -> str:
     return ECRITURE[v]
 
 
+def notes_backend_mode(value: str | None) -> str:
+    v = (value or "").strip().lower() or "local"
+    if v not in ("local", "simple_sync"):
+        raise ValueError("GENEALOGISTE_NOTES_BACKEND : valeurs possibles local | simple_sync")
+    return v
+
+
 def notes_vivants_mode(value: str | None) -> str:
     v = (value or "masquer").strip().lower()
     if v not in ("masquer", "complet"):
@@ -534,6 +545,7 @@ def load_config() -> Config:
         ecriture=ecriture_mode(env("GENEALOGISTE_ECRITURE")),
         offline=env("GENEALOGISTE_OFFLINE", "0") in ("1", "true", "oui"),
         notes_dir=Path(env("GENEALOGISTE_NOTES_DIR")).expanduser() if env("GENEALOGISTE_NOTES_DIR") else None,
+        notes_backend=notes_backend_mode(env("GENEALOGISTE_NOTES_BACKEND")),
         notes_vivants=notes_vivants_mode(env("GENEALOGISTE_NOTES_VIVANTS")),
         vivants_recherche=vivants_recherche,
         vivants_contact=vivants_contact_mode(env("GENEALOGISTE_VIVANTS_CONTACT"), vivants_recherche),
@@ -545,6 +557,7 @@ def load_config() -> Config:
         cles_contexte=services_ctx.cles_depuis_env(env),
         crossref_mailto=services_ctx.parser_mailto(env(services_ctx.VARIABLE_MAILTO)),
         sosa_racine=env("GENEALOGISTE_SOSA_RACINE", ""),
+        signataire=env("GENEALOGISTE_SIGNATAIRE", "").strip(),
         hotes_autorises=[h for h in env("GENEALOGISTE_HOTES_AUTORISES", "").split(",") if h.strip()],
         http_timeout=secondes(env("GENEALOGISTE_HTTP_TIMEOUT"), 30.0, "GENEALOGISTE_HTTP_TIMEOUT") or 30.0,
         http_tentatives=entier_positif(env("GENEALOGISTE_HTTP_TENTATIVES"), 5, "GENEALOGISTE_HTTP_TENTATIVES"),

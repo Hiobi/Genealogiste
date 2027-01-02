@@ -15,7 +15,7 @@ description: Rechercher une personne, importer un GEDCOM, préparer une édition
      et `import.non_repris_detail` (objets du fichier concernés, par identifiant Gramps).
    - **Acte** : pour retrouver un acte depuis une personne, suivre le parcours `archives_service` (service et
      couverture) → recherche du registre (`ark_resoudre` pour un ARK déjà cité ; `archives_registres` pour
-     AD59 et les services Mnesys du référentiel, avec commune, année, type d'acte et identifiant local `personne` ; sinon `liens_recherche`,
+     AD59 et les services Mnesys du référentiel, avec commune, année, type d'acte et identifiant local `personne` ; sinon, ou si le service oppose un défi anti-robot (`bloque_antirobot`, courant depuis décembre 2026 : consultation manuelle par l'utilisateur), `liens_recherche`,
      `cotes_a_consulter`) → `archives_naviguer` (sonder, parcourir les vues) → `archive_image` (lire) →
      transcription → `piece_archiver` (archiver) → citation. Appliquer `paleographie` pour la transcription
      et `organisation-pieces` pour le classement. La commande `/genealogiste:acte` et l'agent `chercheur`

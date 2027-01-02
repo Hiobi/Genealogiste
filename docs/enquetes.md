@@ -27,7 +27,7 @@ notée.
 | enquête | `id` (stable, minuscules, chiffres, `-`, `_`), `sujet`, `personnes` (ids de l'arbre), `statut` (`ouverte` / `bloque` / `close`) |
 | piste | `id` (`p1`…), `question`, `hypotheses`, `sources` à consulter dans l'ordre (`{libelle, outil, parametres, fait}`), `statut`, `note`, `journal` |
 | registre | `id` (`r1`…), `source` (ARK, URL de visionneuse ou manifeste), `cle` (ARK du registre sans vue), `service`, `cote`, `titre`, `piste`, `nb_vues`, `bornes` `[de, a]`, `vues_lues` (intervalles fusionnés), `lectures` (`{vue, date, date_fin, type, numero, note}`), `periode` (notée par `archives_naviguer`), `sondages` (`{cible, type_acte, historique, statut}`, #156), `verdict`, `statut`, `journal` |
-| tâche manuelle | `id` (`t1`…), `description`, `service`, `piste`, `url` (lien à ouvrir), `statut` (`a_faire` / `faite` / `abandonnee`) ; un défi anti-robot rencontré avec `enquete=<id>` en crée une d'office, une par URL bloquée (#150) |
+| tâche manuelle | `id` (`t1`…), `description`, `service`, `piste`, `url` (lien à ouvrir), `statut` (`a_faire` / `faite` / `abandonnee`), et pour la file de parcours navigateur `cote`, `commune`, `annee`, `recherche` (facultatifs) ; un défi anti-robot rencontré avec `enquete=<id>` en crée une d'office, une par URL bloquée (#150) |
 | requête faite | `outil`, `parametres`, `cle` normalisée, `date`, `resultat` (`positif` / `negatif` / `erreur` / `manuel`), `journal` |
 | budget | `budget` (limites), `consomme` (`requetes` par hôte, `images`), `blocage` (`motif`, `limite`, `date`, `message`), `reste_a_faire` (`outil`, `parametres`, `cle`, `date`, `limite`) |
 
@@ -44,6 +44,7 @@ ouvert sans action automatique.
 | `enquete_etat(enquete)` | état complet + `coherence_journal` ; sans argument : liste des enquêtes |
 | `archives_sonder(source, date_cible, type_acte, lecture, conclusion, enquete)` | sondage guidé d'un registre (#156) : note la lecture d'une vue et propose la suivante ; arrêt `localise`, `absent` (registre négatif journalisé avec les bornes examinées) ou `budget` ; voir `docs/archives.md` |
 | `enquete_reprendre(enquete, taches, elements)` | `a_faire` (outil et paramètres prêts, dans l'ordre ; d'abord le reste à faire refusé faute de budget), pistes ouvertes, registres en cours avec `vues_restantes`, tâches manuelles, `deja_fait`, `budget`, `blocage` |
+| `file_navigateur(enquete, service, dossier)` | file de parcours navigateur (#491) : consultations manuelles de l'enquête, par service puis par registre, livrable Markdown ; avec `dossier`, rapprochement des images déposées ; voir « File de parcours navigateur » |
 
 Pour cadrer une enquête, `/genealogiste:enquete` appelle `arbre_cercle(id, cercle)` (lecture) : le sujet et
 ses proches, selon `cercle` = `personne`, `famille` (parents, conjoints, enfants, fratrie, valeur par défaut)
@@ -278,6 +279,84 @@ arrêté (même `date_cible` et `type_acte`) et propose la vue suivante.
 
 L'identifiant d'enquête est une chaîne simple et stable : il peut être repris tel quel comme « enquête
 d'origine » par d'autres fonctions (file de propositions).
+
+## File de parcours navigateur (#491)
+
+Quand un service oppose un défi anti-robot, la recherche automatisée s'arrête sur ce service, mais l'enquête
+sait encore où chercher : la tâche manuelle créée par le défi porte l'adresse bloquée, et chaque registre en
+cours garde sa cote, ses bornes et ses vues déjà lues. `file_navigateur(enquete)` rassemble ce reste à faire en
+une seule liste que l'utilisateur parcourt lui-même dans son navigateur. La vérification du service passe dans
+son navigateur, une fois par site ; le plugin ne résout aucun défi et n'ouvre rien à sa place.
+
+L'export est un travail hors ligne. Il lit l'état d'enquête, le référentiel des services et la planification
+locale du sondage ; il n'émet aucune requête (vérifié par `tests/test_file_navigateur.py`).
+
+### Ce que contient la file
+
+La file reprend les tâches manuelles `a_faire` et les vues restantes des registres ni `trouve` ni `negatif`
+(bornes, ou `1..nb_vues`, moins les vues lues ; un registre dont le nombre de vues est inconnu donne une seule
+entrée). Elle est regroupée par service, puis par registre, les intervalles de vues dans l'ordre. Une tâche
+dont l'adresse désigne un registre de l'enquête (même ARK) rejoint le groupe de ce registre. `service`
+restreint la file à un service.
+
+| Champ d'une entrée | Contenu |
+|---|---|
+| `ref` | repère de la ligne : `t1`, `r1_v11-20`, `r1` |
+| `tache`, `registre` | identifiants de l'enquête, pour le retour |
+| `service`, `cote`, `commune`, `annee` | repris de la tâche ou du registre ; `annee` vient à défaut de la date cible du sondage ou de la période du registre |
+| `vues`, `page_estimee` | intervalle `[de, a]` à consulter ; vue par laquelle commencer d'après le sondage en cours (`archives_sonder`) |
+| `cherche` | `recherche` de l'élément, sinon la question de sa piste, sinon la cible du sondage, sinon le sujet de l'enquête |
+| `url`, `url_exacte`, `url_origine` | adresse à ouvrir et sa provenance (`tache`, `registre`, `service`) |
+| `consigne`, `fichier` | navigation à faire ; nom sous lequel enregistrer la vue |
+
+Pour que les entrées soient complètes, noter la commune, l'année et l'objet de la recherche au moment où la
+tâche ou le registre est créé : `enquete_noter` accepte `commune`, `annee` et `recherche` sur un registre comme
+sur une tâche, et `cote` sur une tâche.
+
+### Aucune adresse construite
+
+Une entrée ne porte que l'adresse notée dans l'enquête : `url` de la tâche, ou `source` du registre quand
+c'est une adresse http(s). Le plugin ne compose jamais l'adresse d'une vue à partir de celle du registre, et ne
+résout pas un ARK noté sans hôte. Quand l'adresse précise est inconnue (registre connu par sa seule cote, tâche
+sans lien), `url_exacte` vaut `false` : `url` est alors le lien public du service tiré du référentiel
+(`archives_service`), et la consigne dit quoi retrouver à partir de là. Un service absent du référentiel ne
+reçoit aucun lien. La réponse liste ces entrées dans `sans_url_exacte`.
+
+L'adresse d'une tâche créée par un défi est celle de la requête bloquée. Pour un service dont le plugin
+interroge une API, ce peut être une adresse technique peu lisible dans un navigateur : le lien du site, donné
+en tête de chaque service, reste alors le point de départ.
+
+### Livrable
+
+Sans `dossier`, l'outil écrit un fichier Markdown nouveau,
+`<données>/rapports/files-navigateur/AAAA-MM-JJ-<enquete>.md` (suffixe `-2`, `-3`… en cas de collision, jamais
+d'écrasement, ni commit ni push), et rend son chemin dans `fichier`. Le fichier présente un titre par service
+avec le lien du site, un sous-titre par registre, et pour chaque entrée une case à cocher, le lien cliquable,
+ce qui est cherché, la consigne et le nom de fichier attendu. La session le remet à l'utilisateur
+(`SendUserFile` quand elle le propose, sinon le chemin). Une file vide n'écrit rien.
+
+Parce qu'il écrit ce fichier, l'outil est classé « collecte » et non « lecture » (`docs/securite.md`) : il
+reste permis sans accord, y compris en campagne sans surveillance.
+
+### Retour : du dossier d'images à l'enquête
+
+1. L'utilisateur enregistre chaque vue dans un même dossier, sous le nom indiqué par la file : `t1.jpg` pour
+   la tâche `t1`, `r1_v12.jpg` pour la vue 12 du registre `r1`. La casse est indifférente et la suite du nom
+   est libre (`r1_v12 naissance Dupont.jpg`).
+2. `file_navigateur(enquete, dossier="<dossier>")` rapproche les fichiers des entrées, sans rien écrire :
+   `retour.rapproches` (fichier, tâche ou registre, vue), `non_rapproches` (nom sans repère), `ambigus`,
+   `sans_fichier` (entrées encore à faire) et `a_noter`. Un fichier non rapproché se rattache avec
+   l'utilisateur.
+3. Reprise en lot du dossier : `pieces_inventaire`, `pieces_proposer` (renommages selon la convention), accord,
+   `pieces_appliquer` (`docs/pieces.md`). Chaque vue est ensuite lue et transcrite comme une pièce fournie par
+   l'utilisateur.
+4. Une fois la pièce archivée et lue, passer chaque élément de `a_noter` à `enquete_noter` : la tâche devient
+   `faite` (avec le nom du fichier dans `resultat`), les vues rapportées s'ajoutent aux `vues_lues` du
+   registre, avec la lecture de chaque vue (`registre.lectures`) et le verdict quand l'acte est trouvé. La
+   file suivante ne redemande alors ni ces tâches ni ces vues.
+
+Le marquage reste un appel explicite à `enquete_noter` : `file_navigateur` ne modifie jamais l'enquête, et une
+image déposée n'est pas encore une vue lue.
 
 ## Mode autonome
 

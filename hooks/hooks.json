@@ -12,7 +12,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*genealogiste.*__(anom_recherche|archive_image|archives_naviguer|archives_planche|archives_registres|archives_sonder|ark_resoudre|contexte_bibliographie|contexte_local|diagnostic|gallica_alto|gallica_fascicules|gallica_notice|gallica_pagination|gallica_recherche|gallica_recherche_document|gallica_texte|geo_commune|geo_historique|gramps_personne|gramps_recherche|gramps_synchroniser|lieu_historique|matchid_recherche|piece_archiver|pistes_contexte|presse_recherche|rapport_campagne_enregistrer|recherche_multi|wikidata_personne|wikidata_sparql|wikitree_ascendants|wikitree_descendants|wikitree_personne|wikitree_profil|wikitree_recherche)$",
+        "matcher": "mcp__.*genealogiste.*__(anom_recherche|archive_image|archives_naviguer|archives_planche|archives_registres|archives_sonder|ark_resoudre|contexte_bibliographie|contexte_local|diagnostic|file_navigateur|gallica_alto|gallica_fascicules|gallica_notice|gallica_pagination|gallica_recherche|gallica_recherche_document|gallica_texte|geo_commune|geo_historique|gramps_personne|gramps_recherche|gramps_synchroniser|lieu_historique|matchid_recherche|piece_archiver|pistes_contexte|presse_recherche|rapport_campagne_enregistrer|recherche_multi|wikidata_personne|wikidata_sparql|wikitree_ascendants|wikitree_descendants|wikitree_personne|wikitree_profil|wikitree_recherche)$",
         "hooks": [
           {
             "type": "command",
@@ -30,7 +30,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*genealogiste.*__(agatha_connexion|agatha_image|arbre_appliquer|arbre_exporter|cache_purger|cassini_desinstaller|cassini_installer|courrier_envoyer|courrier_non_rattaches|courrier_rattacher|courrier_releve|courrier_reponse_enregistrer|courrier_synchroniser|familysearch_exporter|gramps_bascule_appliquer|gramps_tirer|marqueurs_migrer_appliquer|matchid_appariement_csv|media_enregistrer|notes_ajouter|notes_generer|notes_lire|pieces_appliquer|presse_importer|rapport_enregistrer|repertoire_enregistrer|visages_comparer|visages_comparer_dossier|visages_suggerer)$",
+        "matcher": "mcp__.*genealogiste.*__(agatha_connexion|agatha_image|arbre_appliquer|arbre_exporter|cache_purger|cassini_desinstaller|cassini_installer|courrier_envoyer|courrier_non_rattaches|courrier_rattacher|courrier_releve|courrier_reponse_enregistrer|courrier_synchroniser|familysearch_exporter|gramps_bascule_appliquer|gramps_tirer|marqueurs_migrer_appliquer|matchid_appariement_csv|media_enregistrer|notes_ajouter|notes_generer|notes_lire|notes_synchronisation|pieces_appliquer|presse_importer|rapport_enregistrer|repertoire_enregistrer|visages_comparer|visages_comparer_dossier|visages_suggerer)$",
         "hooks": [
           {
             "type": "command",
