@@ -100,9 +100,14 @@ bloquées jusqu'à résolution explicite des intentions. Pour les examiner :
 
 Une suppression différée (fiche disparue localement), une écriture refusée par le serveur et une opération
 interrompue créent elles aussi une intention qui bloque les écritures suivantes. Pour une suppression différée,
-`verifier` ne clôt jamais l'intention : supprimer la note à la main dans Obsidian si elle doit disparaître, puis
-`notes_synchronisation(action="abandonner", chemin=…)`. Tant que la note distante existe, la génération suivante
-signalera de nouveau la suppression.
+le plugin ne supprime jamais la note distante. Deux issues :
+
+- la note doit disparaître : la supprimer à la main dans Obsidian, puis
+  `notes_synchronisation(action="verifier", chemin=…)`, qui constate son absence, retire la copie de travail et
+  clôt l'intention (`confirme`, `suppression: true`) ;
+- la note doit rester : `notes_synchronisation(action="abandonner", chemin=…)`.
+
+Tant que la note distante existe, `verifier` laisse l'intention en place et le dit.
 
 Avec `GENEALOGISTE_NOTES_BACKEND=simple_sync`, une configuration incomplète (accord absent, coffre ou préfixe
 vide, hôte non déclaré, `NOTES_VIVANTS=complet`) empêche le serveur de démarrer : tous les outils, y compris
@@ -344,7 +349,7 @@ les relire avant tout partage.
 | `notes_generer(id \| "tout")` | crée ou met à jour les fiches (sections générées et frontmatter seulement) ; réconcilie les patronymes et actualise un index existant, `tout` crée aussi `index.md` |
 | `notes_lire(id)` | fiche complète, texte libre compris (générée si absente) |
 | `notes_ajouter(id, texte, section)` | entrée datée dans le texte libre |
-| `notes_synchronisation(action, chemin)` | coffre distant seulement : `etat` (défaut, local, sans connexion), `verifier` (relit une note distante), `abandonner` (archive l'intention locale, aucune mutation distante) ; classe écriture : accord demandé à chaque appel, refusé avec `GENEALOGISTE_ECRITURE=interdite` |
+| `notes_synchronisation(action, chemin)` | coffre distant seulement : `etat` (défaut, local, sans connexion), `verifier` (relit une note distante ; clôt une suppression différée quand la note a disparu du coffre), `abandonner` (archive l'intention locale, aucune mutation distante) ; classe écriture : accord demandé à chaque appel, refusé avec `GENEALOGISTE_ECRITURE=interdite` |
 | `courrier_proposer(…)`, `courrier_envoyer(id)` | brouillon d'une demande dans `courriers/`, puis envoi SMTP après accord ([courrier.md](courrier.md)) |
 | `courrier_releve(jours)`, `courrier_reponse_enregistrer(id, reference)` | réponses reçues (IMAP, lecture seule), rangées dans la note du courrier avec leurs pièces jointes |
 | `courrier_non_rattaches(jours)`, `courrier_rattacher(id, reference, memoriser_adresse)` | messages sans lien avec un courrier : liste en en-têtes, puis rattachement manuel d'un message à sa note |
