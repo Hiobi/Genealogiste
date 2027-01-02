@@ -2007,3 +2007,52 @@ def test_signataire_sans_effet_hors_courrier_sans_personne(capp, faux_smtp):
     externe sur lui, restent refusés."""
     assert "refus" in server.courrier_proposer("I9", DEST, OBJET, CORPS)
     assert server._garde(personne="I9") is not None and server._garde(texte="Lucas MARTIN") is not None
+
+
+def test_sans_personne_avec_coffre_distant(tmp_path, fixtures, faux_smtp, monkeypatch):
+    """Courrier institutionnel sans personne quand les notes vivent dans le coffre SimpleSync (faux serveur) :
+    fiche du répertoire, brouillon et état d'envoi sont publiés dans le coffre distant, aucun coffre local."""
+    from test_notes_distantes import Coffre
+
+    from genealogiste_mcp.notes_distantes import NotesDistantes
+    for nom, valeur in {"URL": "https://sync.example/mcp", "JETON": "jeton-synthetique-secret",
+                        "COFFRE": "coffre-test", "PREFIXE": "genealogie", "ACCORD_TRANSFERT": "oui"}.items():
+        monkeypatch.setenv("GENEALOGISTE_SIMPLE_SYNC_" + nom, valeur)
+    cfg = Config(data_dir=tmp_path / "donnees", cache_path=tmp_path / "cache.sqlite", notes_backend="simple_sync",
+                 hotes_autorises=["sync.example"], wikitree_app_id="genealogiste-tests")
+    a = server.App(cfg, sleeper=lambda s: None)
+    coffre = Coffre()
+    a.notes = NotesDistantes(cfg, a.journal, client_factory=coffre)
+    a.notes._local.today = lambda: date(2026, 12, 17)
+    server.set_app(a)
+    try:
+        shutil.copy(fixtures / "famille.ged", a.store.path)
+        a.store.write(a.store.load())
+        a.store.commit("fixture")
+        _fiche_archives()
+        assert any(nom.startswith("repertoire/") for nom in coffre.notes)
+        r = server.courrier_proposer(service="Archives départementales du Nord", objet=OBJET_AD, corps=CORPS_AD,
+                                     sans_personne=True)
+        assert r["mode"] == "distant" and r["sans_personne"] is True and r["envoye"] is False, r
+        chemin = f"courriers/{r['id']}.md"
+        assert 'sans_personne: "oui"' in coffre.notes[chemin].contenu and faux_smtp.instances == []
+        avant = coffre.notes[chemin].contenu
+        e = server.courrier_envoyer(r["id"])
+        assert e["envoye"] is True and e["mode"] == "distant", e
+        (_, de, vers), = faux_smtp.instances[0].messages
+        assert de == "moi@fournisseur.example" and vers == [ADRESSE_AD]
+        assert coffre.notes[chemin].contenu != avant  # l'état d'envoi est publié
+        assert server.notes_synchronisation()["conflits"] == []
+        assert cfg.notes_dir is None
+        # un vivant nommé reste refusé, et rien n'est publié
+        nombre = len(coffre.ecritures)
+        refus = server.courrier_proposer(service="Archives départementales du Nord", objet=OBJET_AD,
+                                         corps=CORPS_AD + "\nJe cherche aussi Lucas MARTIN.", sans_personne=True)
+        assert refus["vivant"] == "I9" and len(coffre.ecritures) == nombre
+        assert server.notes_synchronisation()["conflits"] == []
+        traces = json.dumps([r, e, a.journal.entries()], ensure_ascii=False, default=str)
+        traces += "".join(n.contenu for n in coffre.notes.values())
+        _sans_secret(traces)
+        assert "jeton-synthetique-secret" not in traces
+    finally:
+        server.set_app(None)
