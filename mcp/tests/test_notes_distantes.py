@@ -349,3 +349,23 @@ def test_copie_de_conflit_patronyme_reste_intacte(distant, tree):
     assert coffre.notes[chemin] == copie
     visibles = notes.executer(lambda: {"notes": [p.relative_to(notes.dir).as_posix() for p in notes.dir.rglob("*.md")]})
     assert chemin not in visibles["notes"]
+
+
+def test_verification_clot_suppression_differee_confirmee(distant, tree):
+    """Une suppression différée se clôt par verifier dès que la note a disparu du coffre distant ; tant qu'elle
+    existe, l'intention reste. Aucune écriture ni suppression distante n'est émise."""
+    notes, coffre, _ = distant
+    notes.generate(tree, "I1")
+    chemin = "personnes/I1.md"
+    notes.executer(lambda: (notes.dir / chemin).unlink())
+    assert [c["etat"] for c in notes.synchronisation("etat")["conflits"]] == ["suppression_differee"]
+    nombre = len(coffre.ecritures)
+    r = notes.synchronisation("verifier", chemin)
+    assert "confirme" not in r and r["conflits"][0]["etat"] == "suppression_differee"
+    assert "supprimer" in r["note"] and chemin in coffre.notes
+    del coffre.notes[chemin]  # suppression faite à la main dans Obsidian
+    r = notes.synchronisation("verifier", chemin)
+    assert r["confirme"] == chemin and r["suppression"] is True
+    assert notes.synchronisation("etat")["conflits"] == []
+    assert not (notes.dir / chemin).exists() and len(coffre.ecritures) == nombre
+    assert "erreurs" not in notes.generate(tree, "I2")  # les écritures reprennent

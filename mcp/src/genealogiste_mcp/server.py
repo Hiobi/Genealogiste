@@ -4982,7 +4982,8 @@ def _notes(fn):
 
 @mcp.tool()
 def notes_synchronisation(action: str = "etat", chemin: str = "") -> dict:
-    """État local de la synchronisation SimpleSync ; verifier relit une note après une écriture incertaine,
+    """État local de la synchronisation SimpleSync ; verifier relit une note après une écriture incertaine, ou
+    constate qu'une note à supprimer a bien disparu du coffre distant (suppression faite à la main) ;
     abandonner archive explicitement son intention locale sans supprimer de note distante. Les conflits et
     copies créées par SimpleSync restent à relire ; aucune suppression ni nouvelle écriture distante ici."""
     a = app()

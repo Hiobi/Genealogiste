@@ -439,6 +439,15 @@ class NotesDistantes:
                     note = client.lire(chemin)
             except simple_sync.SimpleSyncError as exc:
                 raise NotesError(str(exc)) from None
+            if obj["empreinte"] is None:  # suppression différée : close dès que la note a disparu du coffre distant
+                if note is None:
+                    (self.dir / chemin).unlink(missing_ok=True)
+                    self._intention_path(chemin).unlink()
+                    self._memoriser_cache()
+                    return {"mode": "distant", "confirme": chemin, "suppression": True, "conflits": []}
+                return {"mode": "distant", "conflits": [{k: obj[k] for k in ("chemin", "etat", "copie") if k in obj}],
+                        "note": "La note distante existe encore : la supprimer à la main dans Obsidian puis relancer "
+                                "verifier, ou abandonner pour la conserver. Aucune suppression distante n'est émise."}
             if note is not None and obj["empreinte"] == note.empreinte:
                 ecrire_atomique(self.dir / chemin, note.contenu)
                 self._intention_path(chemin).unlink()
