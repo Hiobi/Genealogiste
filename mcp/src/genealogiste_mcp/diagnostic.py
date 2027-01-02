@@ -169,6 +169,10 @@ def controles_locaux(a, probleme: dict | None, config) -> list[dict]:
         out.append(_ctl("configuration", "attention", f"backend {config.backend} ; " + " ; ".join(details),
                         " ".join(remedes), valeurs=valeurs) if details
                    else _ctl("configuration", "ok", f"backend {config.backend}", valeurs=valeurs))
+    if a is not None and (motif := getattr(getattr(a, "notes", None), "motif", "")):
+        out.append(_ctl("notes_distantes", "erreur", motif,
+                        "Compléter les réglages nommés dans le .env puis redémarrer le serveur MCP, ou revenir à "
+                        "GENEALOGISTE_NOTES_BACKEND=local."))
     git = _version_outil(["git", "--version"])
     out.append(_ctl("git", "ok", git) if git else _ctl(
         "git", "erreur", "git introuvable", "Installer git (ex. sudo apt install git) dans le PATH du serveur."))
