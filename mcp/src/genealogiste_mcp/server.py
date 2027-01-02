@@ -74,7 +74,7 @@ from .journal import Journal
 from .normalize import dates as d
 from .normalize.names import normalize_name, surname_similarity
 from .normalize.places import normalize_place
-from .notes import Notes, NotesError, touched
+from .notes import Notes, NotesError, NotesIndisponibles, touched
 from .politique_acces import PolitiqueAcces, normaliser_hote
 from .reseau import NetworkPolicy
 from .serveur_mcp import ServeurMCP
@@ -158,8 +158,12 @@ class App:
                            kit=self.config.notes_kit, marqueurs=self.config.marqueurs,
                            media_racines=lambda: self.config.media_racines)
         if self.config.notes_backend == "simple_sync":
+            from . import simple_sync
             from .notes_distantes import NotesDistantes
-            self.notes = NotesDistantes(self.config, self.journal)
+            try:
+                self.notes = NotesDistantes(self.config, self.journal)
+            except NotesError as exc:  # le serveur démarre : l'arbre reste utilisable, les notes disent pourquoi
+                self.notes = NotesIndisponibles(simple_sync.motif_backend(self.config) or str(exc), self.journal)
         elif self.config.notes_backend != "local":
             raise ValueError("GENEALOGISTE_NOTES_BACKEND : valeurs possibles local | simple_sync")
         self._gramps_transport = gramps_transport
@@ -242,6 +246,8 @@ class App:
 
     def refresh_notes(self, ids: list[str]) -> dict | None:
         """Hook : fiches de notes régénérées après une écriture ou une entrée de journal (jamais bloquant)."""
+        if (motif := getattr(self.notes, "motif", "")) and self.config.notes_auto and ids:
+            return {"ecrites": [], "erreurs": [motif]}
         if not (self.notes.enabled() and self.config.notes_auto and ids):
             return None
         if self.config.notes_backend == "simple_sync":

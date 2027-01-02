@@ -123,3 +123,47 @@ def test_proposition_courrier_distante_bloquee_sans_ecriture(monkeypatch, nom):
     monkeypatch.setattr(server, "app", lambda: a)
     out = server._execution_coffre(nom, lambda: pytest.fail("aucun appel"), (), {})
     assert out["refus"] == "ecriture_interdite"
+
+
+def test_configuration_distante_incomplete_laisse_le_serveur_demarrer(config_factory, monkeypatch):
+    """Réglage SimpleSync manquant : l'arbre reste utilisable, les outils de notes nomment le réglage manquant,
+    sans valeur ni jeton dans le message, et rien ne se replie sur un coffre local."""
+    for nom in ("URL", "JETON", "COFFRE", "PREFIXE", "ACCORD_TRANSFERT"):
+        monkeypatch.delenv("GENEALOGISTE_SIMPLE_SYNC_" + nom, raising=False)
+    for nom, valeur in {"URL": "https://sync.example/mcp", "JETON": "jeton-synthetique-secret",
+                        "COFFRE": "coffre-test"}.items():
+        monkeypatch.setenv("GENEALOGISTE_SIMPLE_SYNC_" + nom, valeur)
+    a = server.App(config_factory(notes_backend="simple_sync", hotes_autorises=["sync.example"]),
+                   sleeper=lambda _: None)
+    server.set_app(a)
+    try:
+        assert "erreur" not in server.arbre_info()
+        assert a.notes.enabled() is False and a.notes.dir is None
+        reponses = [server.notes_generer("tout"), server.notes_synchronisation(),
+                    server.courrier_proposer(destinataire="x@y.example", objet="o", corps="c", sans_personne=True),
+                    server.repertoire_services()]
+        for r in reponses:
+            assert "GENEALOGISTE_SIMPLE_SYNC_PREFIXE" in r["erreur"], r
+            assert "GENEALOGISTE_SIMPLE_SYNC_ACCORD_TRANSFERT" in r["erreur"]
+            assert "GENEALOGISTE_SIMPLE_SYNC_COFFRE" not in r["erreur"]
+            assert "jeton-synthetique-secret" not in r["erreur"] and "sync.example" not in r["erreur"]
+        assert a.refresh_notes(["I1"])["erreurs"]
+        controle = next(c for c in server.diagnostic()["controles"] if c["controle"] == "notes_distantes")
+        assert controle["etat"] == "erreur" and "GENEALOGISTE_SIMPLE_SYNC_PREFIXE" in controle["detail"]
+    finally:
+        server.set_app(None)
+
+
+@pytest.mark.parametrize("reglage,attendu", [
+    ({"hotes_autorises": []}, "GENEALOGISTE_HOTES_AUTORISES"),
+    ({"hotes_autorises": ["sync.example"], "notes_vivants": "complet"}, "GENEALOGISTE_NOTES_VIVANTS"),
+])
+def test_motif_nomme_les_reglages_generaux(config_factory, monkeypatch, reglage, attendu):
+    from genealogiste_mcp import simple_sync
+    for nom, valeur in {"URL": "https://sync.example/mcp", "JETON": "jeton-synthetique-secret",
+                        "COFFRE": "coffre-test", "PREFIXE": "genealogie", "ACCORD_TRANSFERT": "oui"}.items():
+        monkeypatch.setenv("GENEALOGISTE_SIMPLE_SYNC_" + nom, valeur)
+    motif = simple_sync.motif_backend(config_factory(notes_backend="simple_sync", **reglage))
+    assert attendu in motif and "SIMPLE_SYNC_" not in motif
+    assert simple_sync.motif_backend(config_factory(notes_backend="simple_sync",
+                                                    hotes_autorises=["sync.example"])) == ""

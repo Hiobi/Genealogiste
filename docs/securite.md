@@ -1346,7 +1346,8 @@ refusés ; `courrier_proposer` et `courrier_repondre` sont refusés en distant (
 régénération automatique est refusée même avec `SIMPLE_SYNC_AUTO=oui`. Les outils de lecture qui consultent le
 coffre (`repertoire_services`, `courrier_boite`, `contexte_verifier` avec `note`) se connectent au serveur
 SimpleSync. Avec `GENEALOGISTE_OFFLINE=1`, le coffre distant est indisponible, sans repli local. Une
-configuration distante incomplète empêche le serveur de démarrer (aucun repli vers le coffre local).
+configuration distante incomplète laisse le serveur démarrer et l'arbre utilisable ; les outils du coffre
+répondent par une erreur qui nomme les réglages en cause, jamais leurs valeurs (aucun repli vers le coffre local).
 
 Les créations sont exclusives. Les mises à jour transmettent `base_hash` et vérifient le résultat relu :
 enregistrement, fusion vérifiée, conflit et issue indéterminée sont distingués. Le serveur peut fusionner

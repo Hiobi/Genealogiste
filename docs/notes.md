@@ -110,10 +110,12 @@ le plugin ne supprime jamais la note distante. Deux issues :
 Tant que la note distante existe, `verifier` laisse l'intention en place et le dit.
 
 Avec `GENEALOGISTE_NOTES_BACKEND=simple_sync`, une configuration incomplète (accord absent, coffre ou préfixe
-vide, hôte non déclaré, `NOTES_VIVANTS=complet`) empêche le serveur de démarrer : tous les outils, y compris
-ceux de l'arbre, répondent « Configuration du coffre SimpleSync invalide ou transfert non autorisé. » et
-`diagnostic` le signale au contrôle `configuration`. Aucun repli vers le coffre local : corriger le `.env` ou
-revenir à `local`.
+vide, hôte non déclaré, `NOTES_VIVANTS=complet`) n'empêche pas le serveur de démarrer : les outils de l'arbre
+et des sources restent disponibles. Les outils qui touchent au coffre (`notes_*`, `courrier_*`, `repertoire_*`,
+`contexte_verifier` sur une note, `marqueurs_migrer_*`) répondent « Coffre SimpleSync indisponible, réglage
+manquant ou à corriger : … » en nommant chaque réglage en cause, jamais sa valeur ; une écriture dans l'arbre
+aboutit et signale la même erreur pour ses fiches. `diagnostic` le signale au contrôle `notes_distantes`. Aucun
+repli vers le coffre local : corriger le `.env` puis redémarrer, ou revenir à `local`.
 
 Avec `GENEALOGISTE_ECRITURE=interdite` : `notes_*` (dont `notes_synchronisation`, même pour `etat`) sont refusés
 comme en local ; `courrier_proposer` et `courrier_repondre`, d'ordinaire permis, sont refusés en distant

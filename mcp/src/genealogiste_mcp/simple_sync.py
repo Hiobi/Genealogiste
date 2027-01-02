@@ -267,6 +267,33 @@ def _parametres_backend(config):
         raise SimpleSyncError("Configuration du coffre SimpleSync invalide ou transfert non autorisé.") from None
 
 
+def motif_backend(config) -> str:
+    """Pourquoi le coffre distant est inutilisable : noms des réglages à corriger, jamais leurs valeurs."""
+    try:
+        _parametres_backend(config)
+        return ""
+    except SimpleSyncError:
+        pass
+    lus = {n: os.environ.get(PREFIXE + n, "") for n in ("URL", "JETON", "COFFRE", "PREFIXE", "ACCORD_TRANSFERT")}
+    noms = [PREFIXE + n for n in ("URL", "JETON", "COFFRE", "PREFIXE") if not lus[n].strip()]
+    if lus["ACCORD_TRANSFERT"] != "oui":
+        noms.append(PREFIXE + "ACCORD_TRANSFERT (valeur attendue : oui)")
+    if getattr(config, "notes_vivants", "masquer") != "masquer":
+        noms.append("GENEALOGISTE_NOTES_VIVANTS (valeur attendue : masquer)")
+    if lus["URL"].strip():
+        try:
+            hote, port = urlsplit(lus["URL"]).hostname, urlsplit(lus["URL"]).port or 443
+        except ValueError:
+            hote, port = None, 443
+        permis = [h.strip().lower() for h in getattr(config, "hotes_autorises", [])]
+        if hote and hote.lower() not in permis and f"{hote.lower()}:{port}" not in permis:
+            noms.append("GENEALOGISTE_HOTES_AUTORISES (hôte du coffre à déclarer)")
+    detail = ("réglage manquant ou à corriger : " + ", ".join(noms) if noms else
+              "valeur refusée parmi " + ", ".join(PREFIXE + n for n in ("URL", "JETON", "COFFRE", "PREFIXE")))
+    return ("Coffre SimpleSync indisponible, " + detail + ". Corriger le .env puis redémarrer, ou revenir à "
+            "GENEALOGISTE_NOTES_BACKEND=local. Aucun repli automatique vers un coffre local.")
+
+
 def verifier_backend(config) -> None:
     _parametres_backend(config)
 

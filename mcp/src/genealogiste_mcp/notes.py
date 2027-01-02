@@ -1021,3 +1021,21 @@ def touched(before: Tree, after: Tree) -> list[str]:
                 out.append(oid)
     out += [sid for sid in before.sources if sid not in after.sources]
     return out
+
+
+class NotesIndisponibles(Notes):
+    """Coffre demandé mais inutilisable (configuration distante incomplète) : le serveur démarre, l'arbre reste
+    disponible et chaque accès aux notes répond par le motif, sans repli vers un autre coffre."""
+
+    def __init__(self, motif: str, journal=None):
+        super().__init__(None, journal=journal, kit=False)
+        self.motif = motif
+
+    def _require(self) -> Path:
+        raise NotesError(self.motif)
+
+    def executer(self, fonction, **_):
+        raise NotesError(self.motif)
+
+    def synchronisation(self, action="etat", chemin=""):
+        raise NotesError(self.motif)
