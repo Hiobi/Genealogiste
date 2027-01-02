@@ -90,7 +90,7 @@ automatisé aux autres chemins.
 
 La conduite à tenir est décrite dans l'[ADR 0001](adr/0001-defis-anti-robot.md) : le plugin ne résout aucun
 défi et ne modifie pas son User-Agent ; la consultation passe par l'utilisateur, et un accès déclaré est demandé
-à l'éditeur et au service ([projet de courrier](adr/0001-annexe-demande-acces.md)).
+à l'éditeur et au service.
 
 ## Limites
 
